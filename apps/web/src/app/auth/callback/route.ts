@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { DEMO_COOKIE_NAME, DEFAULT_DEMO_USER } from '@/lib/demo-auth';
+import { signSessionCookie } from '@/lib/session-crypto';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 function sanitizeNextPath(raw: string | null): string {
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
   const response = NextResponse.redirect(`${origin}/welcome?next=${encodeURIComponent(nextPath)}`);
   response.cookies.set({
     name: DEMO_COOKIE_NAME,
-    value: encodeURIComponent(JSON.stringify(DEFAULT_DEMO_USER)),
+    value: signSessionCookie(DEFAULT_DEMO_USER),
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',

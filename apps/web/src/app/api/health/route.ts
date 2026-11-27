@@ -36,6 +36,7 @@ export async function GET() {
     {
       status: 'ok',
       service: 'tokenlift-web',
+      authMode: hasSupabase ? 'supabase' : 'native-scrypt-hmac',
       storage: hasSupabase ? 'supabase+sqlite' : sqliteReady ? 'sqlite' : 'json-cache',
       queueMode: hasRedis ? 'bullmq-redis' : 'in-process-direct',
       llmMode: process.env.GEMINI_API_KEY

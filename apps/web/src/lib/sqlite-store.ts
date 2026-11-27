@@ -47,6 +47,13 @@ function getDb(): SqliteDbLike | null {
         updated_at TEXT NOT NULL,
         payload_json TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS users (
+        email TEXT PRIMARY KEY,
+        id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
       CREATE INDEX IF NOT EXISTS idx_extractions_created_at ON extractions(created_at DESC);
     `);
     cachedDb = db;
@@ -143,5 +150,45 @@ export function deleteFromSqlite(id: string): void {
     db.prepare('DELETE FROM extractions WHERE id = ?').run(id);
   } catch {
     // Graceful no-op
+  }
+}
+
+export interface LocalUserRow {
+  email: string;
+  id: string;
+  name: string;
+  password_hash: string;
+  created_at: string;
+}
+
+export function findLocalUserByEmail(email: string): LocalUserRow | null {
+  const db = getDb();
+  if (!db) return null;
+  try {
+    const row = db
+      .prepare('SELECT email, id, name, password_hash, created_at FROM users WHERE email = ?')
+      .get(email.toLowerCase());
+    if (!row || typeof row.email !== 'string') return null;
+    return row as unknown as LocalUserRow;
+  } catch {
+    return null;
+  }
+}
+
+export function createLocalUser(user: {
+  email: string;
+  id: string;
+  name: string;
+  passwordHash: string;
+}): boolean {
+  const db = getDb();
+  if (!db) return false;
+  try {
+    db.prepare(
+      'INSERT INTO users (email, id, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)'
+    ).run(user.email.toLowerCase(), user.id, user.name, user.passwordHash, new Date().toISOString());
+    return true;
+  } catch {
+    return false;
   }
 }

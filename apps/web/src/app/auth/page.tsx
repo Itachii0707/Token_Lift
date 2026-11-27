@@ -42,7 +42,12 @@ function AuthFormInner() {
   const [busy, setBusy] = useState(false);
   const supabaseConfigured = isSupabaseConfigured();
 
-  const loginViaDemo = async (opts?: { email?: string; provider?: string }) => {
+  const loginViaDemo = async (opts?: {
+    email?: string;
+    provider?: string;
+    mode?: 'demo' | 'signin' | 'signup';
+    password?: string;
+  }) => {
     setBusy(true);
     setError(null);
     try {
@@ -50,18 +55,21 @@ function AuthFormInner() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          mode: opts?.mode || 'demo',
           email: opts?.email || email || 'designer@tokenlift.dev',
+          password: opts?.password,
           provider: opts?.provider || 'github',
         }),
       });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (res.ok) {
         router.push(`/welcome?next=${encodeURIComponent(nextPath)}`);
         router.refresh();
       } else {
-        setError('Failed to initialize demo workspace.');
+        setError(json.error || 'Failed to initialize workspace session.');
       }
     } catch {
-      setError('Network error initializing demo workspace.');
+      setError('Network error initializing workspace.');
     } finally {
       setBusy(false);
     }
@@ -76,8 +84,8 @@ function AuthFormInner() {
     try {
       const supabase = createSupabaseBrowserClient();
       if (!supabase) {
-        // Instant seamless access via demo session
-        await loginViaDemo({ email, provider: 'email' });
+        // Standalone SQLite + scrypt + HMAC session auth (zero Supabase dependency)
+        await loginViaDemo({ email, password, mode, provider: 'email' });
         return;
       }
 

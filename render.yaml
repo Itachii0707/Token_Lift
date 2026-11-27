@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: tokenlift
+    runtime: docker
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: AI_PROVIDER
+        value: free-auto
+      - key: FREE_LLM_ENABLED
+        value: "true"
+      - key: AUTH_SECRET
+        generateValue: true

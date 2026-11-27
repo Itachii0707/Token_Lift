@@ -1,0 +1,74 @@
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import type { DemoUser } from './demo-auth';
+
+function getSessionSecret(): string {
+  return (
+    process.env.AUTH_SECRET?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    `tokenlift-${process.env.VERCEL_PROJECT_ID || 'local'}-hmac-session-v1`
+  );
+}
+
+/**
+ * Signs a session payload into a compact `<base64url>.<hmac>` token.
+ */
+export function signSessionCookie(user: DemoUser): string {
+  const payload = Buffer.from(JSON.stringify(user), 'utf-8').toString('base64url');
+  const sig = createHmac('sha256', getSessionSecret()).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+/**
+ * Verifies an HMAC-signed session cookie and returns the embedded DemoUser, or null if invalid.
+ */
+export function verifySessionCookie(raw?: string | null): DemoUser | null {
+  if (!raw) return null;
+  const parts = raw.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, providedSig] = parts;
+  if (!payload || !providedSig) return null;
+
+  try {
+    const expectedSig = createHmac('sha256', getSessionSecret()).update(payload).digest('base64url');
+    const a = Buffer.from(providedSig, 'utf-8');
+    const b = Buffer.from(expectedSig, 'utf-8');
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      return null;
+    }
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8')) as Partial<DemoUser>;
+    if (!parsed.id || !parsed.email) return null;
+    return {
+      id: parsed.id,
+      email: parsed.email,
+      name: parsed.name || parsed.email.split('@')[0] || 'User',
+      provider: parsed.provider || 'email',
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Hashes a user password using salted Node scrypt.
+ */
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const derived = scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+/**
+ * Verifies a plaintext password against a stored `salt:hash` string in constant time.
+ */
+export function verifyPassword(password: string, storedHash: string): boolean {
+  const [salt, expectedHex] = storedHash.split(':');
+  if (!salt || !expectedHex) return false;
+  try {
+    const derived = scryptSync(password, salt, 64);
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (derived.length !== expected.length) return false;
+    return timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}

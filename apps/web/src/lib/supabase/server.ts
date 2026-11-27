@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
-import { DEFAULT_DEMO_USER, DEMO_COOKIE_NAME, isSupabaseConfigured, parseDemoCookie } from '@/lib/demo-auth';
+import { DEFAULT_DEMO_USER, DEMO_COOKIE_NAME, isSupabaseConfigured } from '@/lib/demo-auth';
+import { verifySessionCookie } from '@/lib/session-crypto';
 
 export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
@@ -24,9 +25,9 @@ export async function createSupabaseServerClient() {
     });
   }
 
-  // Demo Workspace Fallback when remote Supabase credentials are not configured
+  // Native Signed Session Fallback when external Supabase is not used
   const demoCookie = cookieStore.get(DEMO_COOKIE_NAME);
-  const demoUser = parseDemoCookie(demoCookie?.value);
+  const demoUser = verifySessionCookie(demoCookie?.value);
   const activeUser = demoUser || DEFAULT_DEMO_USER;
 
   return {
