@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import {
@@ -48,7 +49,9 @@ export interface LocalExtractionRecord {
 export const extractionEvents = new EventEmitter();
 extractionEvents.setMaxListeners(100);
 
-const CACHE_DIR = path.resolve(process.cwd(), '.extractions-cache');
+const CACHE_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'tokenlift-cache')
+  : path.resolve(process.cwd(), '.extractions-cache');
 
 function ensureCacheDir() {
   try {

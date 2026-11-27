@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import type { LocalExtractionRecord } from './extractions-store';
 
@@ -15,7 +16,9 @@ interface SqliteDbLike {
 let cachedDb: SqliteDbLike | null | undefined;
 
 function getDbPath(): string {
-  const dataDir = path.resolve(process.cwd(), '.data');
+  const dataDir = process.env.VERCEL
+    ? path.join(os.tmpdir(), 'tokenlift-data')
+    : path.resolve(process.cwd(), '.data');
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
   }
