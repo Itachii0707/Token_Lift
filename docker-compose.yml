@@ -1,0 +1,60 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      AI_PROVIDER: free-auto
+      FREE_LLM_ENABLED: "true"
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+    volumes:
+      - tokenlift_data:/app/apps/web/.data
+      - tokenlift_cache:/app/apps/web/.extractions-cache
+    shm_size: "1gb"
+    restart: unless-stopped
+
+  redis:
+    profiles: ["worker-queue"]
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  worker:
+    profiles: ["worker-queue"]
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    depends_on:
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      REDIS_URL: redis://redis:6379
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    shm_size: "1gb"
+    restart: unless-stopped
+
+volumes:
+  tokenlift_data:
+  tokenlift_cache:
+  redis_data:

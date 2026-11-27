@@ -1,0 +1,157 @@
+import { ViewportKindSchema } from '@tokenlift/extractor/browser';
+import { assertSafePublicDestination } from '@tokenlift/extractor/url';
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { checkRateLimit, enqueueExtractionJob, refundRateLimit } from '@/lib/queue';
+import { createSupabaseAdminClient, signScreenshotUrl } from '@/lib/supabase/admin';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { listLocalExtractions, runDirectExtraction } from '@/lib/extractions-store';
+
+const StartExtractionSchema = z.object({
+  url: z.string().min(1),
+  viewports: z.array(ViewportKindSchema).min(1).max(2).default(['desktop']),
+});
+
+export async function GET() {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return NextResponse.json({ extractions: [] });
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ extractions: [] });
+  }
+
+  const localExtractions = listLocalExtractions(user.id);
+
+  const { data, error } = await supabase
+    .from('extractions')
+    .select('id, url, viewports, status, step, error, title, screenshot_url, pages_scanned, is_public, created_at, updated_at')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false })
+    .limit(50);
+
+  if (error) {
+    return NextResponse.json({ extractions: localExtractions });
+  }
+
+  const items = await Promise.all(
+    (data ?? []).map(async (row) => ({
+      ...row,
+      signed_screenshot_url: await signScreenshotUrl(row.screenshot_url),
+    }))
+  );
+
+  // Merge local extractions with database extractions (prevent duplicate IDs)
+  const existingIds = new Set(items.map((i) => i.id));
+  const merged = [...items];
+  for (const loc of localExtractions) {
+    if (!existingIds.has(loc.id)) {
+      merged.push({
+        id: loc.id,
+        url: loc.url,
+        viewports: loc.viewports,
+        status: loc.status,
+        step: loc.step,
+        error: loc.error,
+        title: loc.title,
+        screenshot_url: null,
+        signed_screenshot_url: loc.signed_screenshot_url,
+        pages_scanned: loc.pages_scanned ?? 1,
+        is_public: loc.is_public,
+        created_at: loc.created_at,
+        updated_at: loc.updated_at,
+      });
+    }
+  }
+
+  merged.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+  return NextResponse.json({ extractions: merged });
+}
+
+export async function POST(req: Request) {
+  let user: { id: string } | null = null;
+  const supabase = await createSupabaseServerClient();
+  if (supabase) {
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+    user = authUser;
+  }
+  const userId = user?.id || 'usr_demo_studio';
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  }
+
+  const parsed = StartExtractionSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid input.' }, { status: 400 });
+  }
+
+  const rate = await checkRateLimit(userId);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'Hourly extraction limit reached. Please wait a bit before starting another scan.' },
+      { status: 429 }
+    );
+  }
+
+  let safeUrl: URL;
+  try {
+    const res = await assertSafePublicDestination(parsed.data.url);
+    safeUrl = res.url;
+  } catch (err) {
+    await refundRateLimit(userId);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Invalid or blocked URL.' },
+      { status: 400 }
+    );
+  }
+
+  const admin = createSupabaseAdminClient();
+
+  // If Supabase Admin is not configured or in local direct mode, trigger direct in-process extraction
+  if (!admin) {
+    const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    void runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId);
+    return NextResponse.json({ id: directId, status: 'running' }, { status: 201 });
+  }
+
+  const { data: extractionId, error: rpcError } = await admin.rpc('start_extraction', {
+    p_user_id: userId,
+    p_url: safeUrl.toString(),
+    p_viewports: parsed.data.viewports,
+  });
+
+  if (rpcError || !extractionId) {
+    // If DB RPC is not available, gracefully fallback to direct in-process extraction!
+    console.warn('[Extraction] Supabase start_extraction RPC unavailable, running direct fallback:', rpcError?.message);
+    const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    void runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId);
+    return NextResponse.json({ id: directId, status: 'running' }, { status: 201 });
+  }
+
+  try {
+    await enqueueExtractionJob({
+      extractionId: String(extractionId),
+      userId,
+      url: safeUrl.toString(),
+      viewports: parsed.data.viewports,
+    });
+  } catch {
+    // If queue/Redis is unavailable, fallback to direct in-process extraction for this extractionId
+    console.warn('[Extraction] Redis queue unavailable, running direct fallback for', extractionId);
+    void runDirectExtraction(String(extractionId), safeUrl.toString(), parsed.data.viewports, userId);
+    return NextResponse.json({ id: String(extractionId), status: 'running' }, { status: 201 });
+  }
+
+  return NextResponse.json({ id: extractionId, status: 'queued' }, { status: 201 });
+}

@@ -1,0 +1,626 @@
+import {
+  generateDesignSystemMarkdown,
+  generateFigmaPayload,
+  type FigmaPayload,
+  type SvgIcon,
+  type TokensPayload,
+} from '@tokenlift/extractor/browser';
+
+export interface ShowcasePreset {
+  id: string;
+  label: string;
+  tagline: string;
+  tokens: TokensPayload;
+  icons: SvgIcon[];
+  markdown: string;
+  figma: FigmaPayload;
+}
+
+export const SHOWCASE_TOKENS: TokensPayload = {
+  meta: {
+    url: 'https://linear.app',
+    finalUrl: 'https://linear.app/',
+    title: 'Linear — Plan and build products (Showcase Spec)',
+    extractedAt: '2026-11-25T10:00:00.000Z',
+    viewports: ['desktop', 'mobile'],
+    pagesScanned: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'],
+    stylesheetsLoaded: 6,
+  },
+  colors: [
+    { name: 'surface-primary', role: 'surface-primary', hex: '#08090a', hsl: 'hsl(210, 11%, 4%)', oklch: 'oklch(0.14 0.005 250)', usageCount: 48, contexts: ['background'], sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'], provenance: { introducedOn: 'https://linear.app/', inheritedBy: ['https://linear.app/features', 'https://linear.app/pricing'] } },
+    { name: 'surface-secondary', role: 'surface-secondary', hex: '#111316', hsl: 'hsl(216, 12%, 7%)', oklch: 'oklch(0.18 0.007 250)', usageCount: 24, contexts: ['background'], sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/features'], provenance: { introducedOn: 'https://linear.app/', inheritedBy: ['https://linear.app/features'] } },
+    { name: 'text-primary', role: 'text-primary', hex: '#f7f8f8', hsl: 'hsl(180, 7%, 97%)', oklch: 'oklch(0.97 0.003 200)', usageCount: 41, contexts: ['text'], sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'], provenance: { introducedOn: 'https://linear.app/', inheritedBy: ['https://linear.app/features', 'https://linear.app/pricing'] } },
+    { name: 'text-muted', role: 'text-muted', hex: '#8a8f98', hsl: 'hsl(218, 7%, 57%)', oklch: 'oklch(0.64 0.015 260)', usageCount: 31, contexts: ['text'], sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/pricing'], provenance: { introducedOn: 'https://linear.app/', inheritedBy: ['https://linear.app/pricing'] } },
+    { name: 'accent-primary', role: 'accent-primary', hex: '#5e6ad2', hsl: 'hsl(234, 57%, 60%)', oklch: 'oklch(0.57 0.16 272)', usageCount: 14, contexts: ['accent'], sourcePage: 'https://linear.app/pricing', sourcePages: ['https://linear.app/', 'https://linear.app/pricing'], provenance: { introducedOn: 'https://linear.app/pricing', inheritedBy: ['https://linear.app/'] } },
+    { name: 'border-subtle', role: 'border-subtle', hex: '#22252a', hsl: 'hsl(218, 11%, 15%)', oklch: 'oklch(0.26 0.008 255)', usageCount: 29, contexts: ['border'], sourcePage: 'https://linear.app/features', sourcePages: ['https://linear.app/features', 'https://linear.app/pricing'], provenance: { introducedOn: 'https://linear.app/features', inheritedBy: ['https://linear.app/pricing'] } },
+  ],
+  gradients: [
+    {
+      value: 'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 100%)',
+      type: 'linear',
+      stops: ['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)'],
+      usageCount: 5,
+    },
+  ],
+  cssVariables: {
+    '--color-bg': '#08090a',
+    '--color-surface': '#111316',
+    '--color-accent': '#5e6ad2',
+    '--radius-card': '8px',
+  },
+  fonts: {
+    families: ['Inter', 'JetBrains Mono'],
+    fontFiles: [],
+    scale: [
+      { role: 'h1', fontFamily: 'Inter, sans-serif', fontSize: '64px', fontSizePx: 64, mobileFontSizePx: 40, breakpoint: 'shared', fontWeight: 500, lineHeight: '68px', letterSpacing: '-0.03em', sampleText: 'Built for modern product teams', sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/features'], provenance: { introducedOn: 'https://linear.app/', inheritedBy: ['https://linear.app/features'] } },
+      { role: 'h2', fontFamily: 'Inter, sans-serif', fontSize: '40px', fontSizePx: 40, mobileFontSizePx: 28, breakpoint: 'shared', fontWeight: 500, lineHeight: '44px', letterSpacing: '-0.02em', sampleText: 'Made for speed and precision', sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'], provenance: { introducedOn: 'https://linear.app/', inheritedBy: ['https://linear.app/features', 'https://linear.app/pricing'] } },
+      { role: 'body', fontFamily: 'Inter, sans-serif', fontSize: '16px', fontSizePx: 16, mobileFontSizePx: 15, breakpoint: 'shared', fontWeight: 400, lineHeight: '24px', letterSpacing: '-0.01em', sampleText: 'Streamline issues, projects, and roadmaps.', sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'], provenance: { introducedOn: 'https://linear.app/', inheritedBy: ['https://linear.app/features', 'https://linear.app/pricing'] } },
+      { role: 'button', fontFamily: 'Inter, sans-serif', fontSize: '14px', fontSizePx: 14, breakpoint: 'desktop', fontWeight: 500, lineHeight: '20px', letterSpacing: '0px', sampleText: 'Start building', sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/pricing'], provenance: { introducedOn: 'https://linear.app/', inheritedBy: ['https://linear.app/pricing'] } },
+      { role: 'caption', fontFamily: 'JetBrains Mono, monospace', fontSize: '12px', fontSizePx: 12, breakpoint: 'desktop', fontWeight: 500, lineHeight: '16px', letterSpacing: '0.06em', sampleText: 'RELEASE 2.4', sourcePage: 'https://linear.app/features', sourcePages: ['https://linear.app/features'], provenance: { introducedOn: 'https://linear.app/features', inheritedBy: [] } },
+    ],
+    modularRatio: 4,
+  },
+  layout: {
+    baseGridPx: 4,
+    spacing: [
+      { name: 'space-1', px: 4, rem: '0.25rem', usageCount: 40, sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'] },
+      { name: 'space-2', px: 8, rem: '0.5rem', usageCount: 62, sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'] },
+      { name: 'space-3', px: 16, rem: '1rem', usageCount: 54, sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'] },
+      { name: 'space-4', px: 24, rem: '1.5rem', usageCount: 38, sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/pricing'] },
+      { name: 'space-5', px: 48, rem: '3rem', usageCount: 22, sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/'] },
+      { name: 'space-6', px: 96, rem: '6rem', usageCount: 12, sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/'] },
+    ],
+    containerMaxWidths: ['1200px'],
+    gridTemplates: ['repeat(3, minmax(0, 1fr))', 'repeat(2, minmax(0, 1fr))'],
+    breakpoints: ['(min-width: 768px)', '(min-width: 1024px)'],
+    radii: [
+      { name: 'radius-sm', value: '6px', px: 6, usageCount: 18, sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'] },
+      { name: 'radius-md', value: '8px', px: 8, usageCount: 22, sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/features'] },
+      { name: 'radius-lg', value: '12px', px: 12, usageCount: 9, sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/pricing'] },
+    ],
+    shadows: [{ name: 'shadow-1', value: '0 8px 30px rgba(0, 0, 0, 0.45)', usageCount: 6, sourcePage: 'https://linear.app/', sourcePages: ['https://linear.app/', 'https://linear.app/pricing'] }],
+    backdropFilters: ['blur(12px)'],
+    zIndexLayers: [10, 40, 50],
+  },
+  motion: {
+    easings: [{ name: 'ease-1', value: 'cubic-bezier(0.22, 1, 0.36, 1)', usageCount: 14 }],
+    durations: [
+      { name: 'duration-1', ms: 160, value: '160ms', usageCount: 11 },
+      { name: 'duration-2', ms: 240, value: '240ms', usageCount: 7 },
+    ],
+    keyframes: [{ name: 'fadeRise', cssText: '@keyframes fadeRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }' }],
+    interactions: [
+      {
+        elementType: 'button',
+        selectorHint: 'button',
+        trigger: 'hover',
+        transition: 'all 160ms cubic-bezier(0.22, 1, 0.36, 1)',
+        changes: [
+          { property: 'backgroundColor', before: 'rgb(94, 106, 210)', after: 'rgb(110, 122, 224)' },
+          { property: 'transform', before: 'none', after: 'translateY(-1px)' },
+        ],
+      },
+    ],
+    scroll: {
+      stickyHeader: true,
+      stickyHeaderHeightPx: 56,
+      scrollRevealCount: 6,
+      observedProperties: ['opacity', 'transform'],
+      notes: ['Sticky blurred header (56px) on scroll.', 'Detected 6 scroll-triggered opacity/transform reveals.'],
+    },
+  },
+  components: [
+    {
+      id: 'bp-1',
+      kind: 'header',
+      name: 'Navigation Header',
+      layout: 'Flexbox (row, gap 24px)',
+      anatomy: ['Brand mark', '6 inline nav links', 'Primary/secondary CTA buttons'],
+      tokensUsed: ['bg(#08090a)', 'padding(12px 24px)', 'gap(24px)'],
+      responsiveNotes: 'Horizontal bar on desktop; drawer toggle on mobile.',
+      sourcePage: 'https://linear.app/',
+      sourcePages: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'],
+    },
+    {
+      id: 'bp-2',
+      kind: 'hero',
+      name: 'Hero Band',
+      layout: 'Block container (padding 96px 24px)',
+      anatomy: ['Display heading (-0.03em tracking)', '2-line muted subhead', 'Primary CTA + Changelog link', '16:9 product canvas'],
+      tokensUsed: ['bg(#08090a)', 'radius(12px)', 'padding(96px 24px)'],
+      responsiveNotes: 'H1 steps down from 64px to 40px below 768px.',
+      sourcePage: 'https://linear.app/',
+      sourcePages: ['https://linear.app/'],
+    },
+    {
+      id: 'bp-3',
+      kind: 'feature-grid',
+      name: 'Feature / Bento Grid',
+      layout: 'CSS Grid (repeat(3, minmax(0, 1fr)), gap 16px)',
+      anatomy: ['Section heading', '3-column dark hairline cards', '1px top gradient highlight'],
+      tokensUsed: ['bg(#111316)', 'radius(8px)', 'gap(16px)'],
+      responsiveNotes: 'Collapses from 3 columns to 1 column below 768px.',
+      sourcePage: 'https://linear.app/features',
+      sourcePages: ['https://linear.app/features'],
+    },
+  ],
+  componentLibrary: [
+    {
+      id: 'lib-1-header',
+      name: 'Navigation Header',
+      kind: 'header',
+      canonical: {
+        id: 'bp-1',
+        kind: 'header',
+        name: 'Navigation Header',
+        layout: 'Flexbox (row, gap 24px)',
+        anatomy: ['Brand mark', '6 inline nav links', 'Primary/secondary CTA buttons'],
+        tokensUsed: ['bg(#08090a)', 'padding(12px 24px)', 'gap(24px)'],
+        responsiveNotes: 'Horizontal bar on desktop; drawer toggle on mobile.',
+        sourcePage: 'https://linear.app/',
+        sourcePages: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'],
+      },
+      variants: [
+        {
+          id: 'var-header-1',
+          pageUrl: 'https://linear.app/pricing',
+          kind: 'header',
+          layout: 'Flexbox (row, gap 16px)',
+          tokensUsed: ['bg(#08090a)', 'padding(16px 20px)'],
+          differences: ['Layout: tighter gap (16px vs 24px)', 'Padding: 16px 20px vs 12px 24px'],
+        },
+      ],
+      usageCount: 3,
+      pages: ['https://linear.app/', 'https://linear.app/features', 'https://linear.app/pricing'],
+    },
+    {
+      id: 'lib-2-hero',
+      name: 'Hero Band',
+      kind: 'hero',
+      canonical: {
+        id: 'bp-2',
+        kind: 'hero',
+        name: 'Hero Band',
+        layout: 'Block container (padding 96px 24px)',
+        anatomy: ['Display heading (-0.03em tracking)', '2-line muted subhead', 'Primary CTA + Changelog link', '16:9 product canvas'],
+        tokensUsed: ['bg(#08090a)', 'radius(12px)', 'padding(96px 24px)'],
+        responsiveNotes: 'H1 steps down from 64px to 40px below 768px.',
+        sourcePage: 'https://linear.app/',
+        sourcePages: ['https://linear.app/'],
+      },
+      variants: [],
+      usageCount: 1,
+      pages: ['https://linear.app/'],
+    },
+    {
+      id: 'lib-3-feature-grid',
+      name: 'Feature / Bento Grid',
+      kind: 'feature-grid',
+      canonical: {
+        id: 'bp-3',
+        kind: 'feature-grid',
+        name: 'Feature / Bento Grid',
+        layout: 'CSS Grid (repeat(3, minmax(0, 1fr)), gap 16px)',
+        anatomy: ['Section heading', '3-column dark hairline cards', '1px top gradient highlight'],
+        tokensUsed: ['bg(#111316)', 'radius(8px)', 'gap(16px)'],
+        responsiveNotes: 'Collapses from 3 columns to 1 column below 768px.',
+        sourcePage: 'https://linear.app/features',
+        sourcePages: ['https://linear.app/features'],
+      },
+      variants: [],
+      usageCount: 1,
+      pages: ['https://linear.app/features'],
+    },
+  ],
+  pageSpecs: [
+    {
+      url: 'https://linear.app/',
+      type: 'homepage',
+      tokensCount: { colors: 5, typography: 4, spacing: 5, components: 2 },
+      uniqueTokens: ['hero-band'],
+      components: [
+        {
+          id: 'bp-1',
+          kind: 'header',
+          name: 'Navigation Header',
+          layout: 'Flexbox (row, gap 24px)',
+          anatomy: ['Brand mark', '6 inline nav links', 'Primary/secondary CTA buttons'],
+          tokensUsed: ['bg(#08090a)', 'padding(12px 24px)', 'gap(24px)'],
+          responsiveNotes: 'Horizontal bar on desktop; drawer toggle on mobile.',
+          sourcePage: 'https://linear.app/',
+        },
+        {
+          id: 'bp-2',
+          kind: 'hero',
+          name: 'Hero Band',
+          layout: 'Block container (padding 96px 24px)',
+          anatomy: ['Display heading (-0.03em tracking)', '2-line muted subhead', 'Primary CTA + Changelog link', '16:9 product canvas'],
+          tokensUsed: ['bg(#08090a)', 'radius(12px)', 'padding(96px 24px)'],
+          responsiveNotes: 'H1 steps down from 64px to 40px below 768px.',
+          sourcePage: 'https://linear.app/',
+        },
+      ],
+    },
+    {
+      url: 'https://linear.app/features',
+      type: 'features',
+      tokensCount: { colors: 4, typography: 4, spacing: 4, components: 2 },
+      uniqueTokens: ['bento-grid'],
+      components: [
+        {
+          id: 'bp-1',
+          kind: 'header',
+          name: 'Navigation Header',
+          layout: 'Flexbox (row, gap 24px)',
+          anatomy: ['Brand mark', '6 inline nav links', 'Primary/secondary CTA buttons'],
+          tokensUsed: ['bg(#08090a)', 'padding(12px 24px)', 'gap(24px)'],
+          responsiveNotes: 'Horizontal bar on desktop; drawer toggle on mobile.',
+          sourcePage: 'https://linear.app/features',
+        },
+        {
+          id: 'bp-3',
+          kind: 'feature-grid',
+          name: 'Feature / Bento Grid',
+          layout: 'CSS Grid (repeat(3, minmax(0, 1fr)), gap 16px)',
+          anatomy: ['Section heading', '3-column dark hairline cards', '1px top gradient highlight'],
+          tokensUsed: ['bg(#111316)', 'radius(8px)', 'gap(16px)'],
+          responsiveNotes: 'Collapses from 3 columns to 1 column below 768px.',
+          sourcePage: 'https://linear.app/features',
+        },
+      ],
+    },
+    {
+      url: 'https://linear.app/pricing',
+      type: 'pricing',
+      tokensCount: { colors: 4, typography: 3, spacing: 4, components: 1 },
+      uniqueTokens: ['color:accent-divergence'],
+      components: [
+        {
+          id: 'bp-1',
+          kind: 'header',
+          name: 'Navigation Header',
+          layout: 'Flexbox (row, gap 16px)',
+          anatomy: ['Brand mark', '6 inline nav links', 'Primary CTA button'],
+          tokensUsed: ['bg(#08090a)', 'padding(16px 20px)'],
+          responsiveNotes: 'Horizontal bar on desktop; drawer toggle on mobile.',
+          sourcePage: 'https://linear.app/pricing',
+        },
+      ],
+    },
+  ],
+  responsiveMap: {
+    viewports: ['desktop', 'mobile'],
+    overrides: [
+      { role: 'h1', property: 'fontSize', desktop: '64px', mobile: '40px' },
+      { role: 'h2', property: 'fontSize', desktop: '40px', mobile: '28px' },
+      { role: 'body', property: 'fontSize', desktop: '16px', mobile: '15px' },
+    ],
+  },
+  images: [{ aspectRatio: '16:9 (landscape)', count: 4, placement: 'main, section', altExamples: ['Product roadmap view'] }],
+  vision: {
+    layoutSummary: 'High-contrast obsidian canvas with crisp 1px borders, tight negative headline tracking, and modular bento grids.',
+    visualStyle: 'Precision developer-tool aesthetic relying on surface luminance steps (#08090a -> #111316) rather than heavy drop shadows.',
+    imageryAndIllustration: 'Clean UI product mockups framed inside 1px subtle border containers with faint top-edge light gradients.',
+    rebuildTips: [
+      'Use -0.03em letter-spacing on H1/H2 display sizes to preserve density.',
+      'Separate cards with 1px #22252a hairline borders instead of large elevation shadows.',
+    ],
+  },
+  synthesis: {
+    designPhilosophy: 'Low-glare dark workspace built on subtle luminance steps, tight geometric sans typography, and razor-thin hairline dividers.',
+    keywords: ['obsidian-surface', 'hairline-bento', 'tight-tracking', '4px-grid'],
+    colorUsageRules: [
+      'Keep primary canvas at #08090a and elevate cards only to #111316 with #22252a borders.',
+      'Reserve #5e6ad2 strictly for primary CTAs and focus rings.',
+    ],
+    typographyRules: [
+      'Tighten display tracking (-0.03em) on headlines >= 40px.',
+      'Pair Inter UI copy with JetBrains Mono micro-labels.',
+    ],
+    motionGuidelines: ['Limit transitions to 160ms–240ms cubic-bezier(0.22, 1, 0.36, 1) on opacity and transform.'],
+    aiDirective: 'Use #08090a background, #111316 cards, #22252a 1px borders, and #5e6ad2 accents exclusively.',
+    source: 'ai',
+    drift: [
+      {
+        tokenType: 'color',
+        tokenName: 'accent-divergence',
+        pages: [
+          { url: 'https://linear.app/', value: '#5e6ad2' },
+          { url: 'https://linear.app/pricing', value: '#4ea7fc' },
+        ],
+        severity: 'medium',
+        recommendation: 'Standardize primary CTA accents to #5e6ad2 across /pricing instead of introducing #4ea7fc.',
+      },
+      {
+        tokenType: 'radius',
+        tokenName: 'border-radius',
+        pages: [
+          { url: 'https://linear.app/', value: '8px' },
+          { url: 'https://linear.app/pricing', value: '12px' },
+        ],
+        severity: 'low',
+        recommendation: 'Reuse 8px card radius from the root spec on /pricing tier cards.',
+      },
+    ],
+  },
+};
+
+const STRIPE_TOKENS: TokensPayload = {
+  meta: {
+    url: 'https://stripe.com',
+    finalUrl: 'https://stripe.com/',
+    title: 'Stripe — Financial Infrastructure (Showcase Spec)',
+    extractedAt: '2026-11-25T10:05:00.000Z',
+    viewports: ['desktop', 'mobile'],
+    pagesScanned: ['https://stripe.com/', 'https://stripe.com/payments', 'https://stripe.com/docs'],
+    stylesheetsLoaded: 9,
+  },
+  colors: [
+    { name: 'surface-primary', role: 'surface-primary', hex: '#ffffff', hsl: 'hsl(0, 0%, 100%)', oklch: 'oklch(1 0 0)', usageCount: 64, contexts: ['background'] },
+    { name: 'surface-secondary', role: 'surface-secondary', hex: '#f6f9fc', hsl: 'hsl(210, 46%, 98%)', oklch: 'oklch(0.978 0.006 245)', usageCount: 38, contexts: ['background'] },
+    { name: 'text-primary', role: 'text-primary', hex: '#0a2540', hsl: 'hsl(210, 73%, 15%)', oklch: 'oklch(0.26 0.06 250)', usageCount: 52, contexts: ['text'] },
+    { name: 'text-muted', role: 'text-muted', hex: '#425466', hsl: 'hsl(210, 21%, 33%)', oklch: 'oklch(0.44 0.035 245)', usageCount: 41, contexts: ['text'] },
+    { name: 'accent-primary', role: 'accent-primary', hex: '#635bff', hsl: 'hsl(243, 100%, 68%)', oklch: 'oklch(0.56 0.23 277)', usageCount: 22, contexts: ['accent'] },
+    { name: 'accent-secondary', role: 'accent-secondary', hex: '#00d4ff', hsl: 'hsl(190, 100%, 50%)', oklch: 'oklch(0.81 0.14 215)', usageCount: 11, contexts: ['accent'] },
+    { name: 'border-subtle', role: 'border-subtle', hex: '#e6ebf1', hsl: 'hsl(213, 30%, 92%)', oklch: 'oklch(0.93 0.01 245)', usageCount: 28, contexts: ['border'] },
+  ],
+  gradients: [
+    {
+      value: 'linear-gradient(120deg, #a960ee 0%, #ff333d 40%, #ffcb57 75%, #90e0ff 100%)',
+      type: 'linear',
+      stops: ['#a960ee', '#ff333d', '#ffcb57', '#90e0ff'],
+      usageCount: 3,
+    },
+  ],
+  cssVariables: {
+    '--navy': '#0a2540',
+    '--slate': '#425466',
+    '--blurple': '#635bff',
+    '--surface-tint': '#f6f9fc',
+  },
+  fonts: {
+    families: ['Sohne', 'Source Code Pro'],
+    fontFiles: [],
+    scale: [
+      { role: 'h1', fontFamily: 'Sohne, system-ui, sans-serif', fontSize: '72px', fontSizePx: 72, mobileFontSizePx: 44, fontWeight: 700, lineHeight: '76px', letterSpacing: '-0.035em', sampleText: 'Financial infrastructure to grow your revenue' },
+      { role: 'h2', fontFamily: 'Sohne, system-ui, sans-serif', fontSize: '42px', fontSizePx: 42, mobileFontSizePx: 30, fontWeight: 600, lineHeight: '48px', letterSpacing: '-0.025em', sampleText: 'A modular suite of financial tools' },
+      { role: 'body', fontFamily: 'Sohne, system-ui, sans-serif', fontSize: '18px', fontSizePx: 18, mobileFontSizePx: 16, fontWeight: 400, lineHeight: '28px', letterSpacing: '0px', sampleText: 'Millions of companies use Stripe to accept payments and automate workflows.' },
+      { role: 'button', fontFamily: 'Sohne, system-ui, sans-serif', fontSize: '15px', fontSizePx: 15, fontWeight: 600, lineHeight: '20px', letterSpacing: '0px', sampleText: 'Start now' },
+      { role: 'code', fontFamily: 'Source Code Pro, monospace', fontSize: '13px', fontSizePx: 13, fontWeight: 500, lineHeight: '20px', letterSpacing: '0px', sampleText: 'stripe.paymentIntents.create({ amount: 2000 })' },
+    ],
+    modularRatio: 4,
+  },
+  layout: {
+    baseGridPx: 8,
+    spacing: [
+      { name: 'space-1', px: 8, rem: '0.5rem', usageCount: 44 },
+      { name: 'space-2', px: 16, rem: '1rem', usageCount: 51 },
+      { name: 'space-3', px: 24, rem: '1.5rem', usageCount: 39 },
+      { name: 'space-4', px: 32, rem: '2rem', usageCount: 28 },
+      { name: 'space-5', px: 64, rem: '4rem', usageCount: 19 },
+      { name: 'space-6', px: 128, rem: '8rem', usageCount: 10 },
+    ],
+    containerMaxWidths: ['1080px'],
+    gridTemplates: ['repeat(4, minmax(0, 1fr))', '1fr 1fr'],
+    breakpoints: ['(min-width: 600px)', '(min-width: 900px)'],
+    radii: [
+      { name: 'radius-sm', value: '6px', px: 6, usageCount: 14 },
+      { name: 'radius-md', value: '8px', px: 8, usageCount: 25 },
+      { name: 'radius-pill', value: '9999px', px: 9999, usageCount: 16 },
+    ],
+    shadows: [{ name: 'shadow-1', value: '0 30px 60px -12px rgba(50, 50, 93, 0.25), 0 18px 36px -18px rgba(0, 0, 0, 0.3)', usageCount: 8 }],
+    backdropFilters: ['blur(8px)'],
+    zIndexLayers: [1, 10, 30],
+  },
+  motion: {
+    easings: [{ name: 'ease-1', value: 'cubic-bezier(0.215, 0.61, 0.355, 1)', usageCount: 16 }],
+    durations: [{ name: 'duration-1', ms: 150, value: '150ms', usageCount: 19 }],
+    keyframes: [],
+    interactions: [
+      {
+        elementType: 'button',
+        selectorHint: 'button',
+        trigger: 'hover',
+        transition: 'all 150ms cubic-bezier(0.215, 0.61, 0.355, 1)',
+        changes: [
+          { property: 'backgroundColor', before: 'rgb(99, 91, 255)', after: 'rgb(10, 37, 64)' },
+        ],
+      },
+    ],
+    scroll: { stickyHeader: false, scrollRevealCount: 4, observedProperties: ['opacity'], notes: ['Diagonal band transitions between light and #f6f9fc sections.'] },
+  },
+  components: [
+    {
+      id: 'bp-1',
+      kind: 'hero',
+      name: 'Diagonal Gradient Hero',
+      layout: 'CSS Grid (1fr 1fr, gap 48px)',
+      anatomy: ['Display headline', 'Lead paragraph', 'Pill CTA + Contact sales link', 'Floating UI card stack'],
+      tokensUsed: ['bg(#ffffff)', 'radius(8px)', 'padding(128px 24px)'],
+      responsiveNotes: '2-column desktop split collapses cleanly to single stack below 900px.',
+    },
+    {
+      id: 'bp-2',
+      kind: 'feature-grid',
+      name: 'Modular Suite Grid',
+      layout: 'CSS Grid (repeat(4, minmax(0, 1fr)), gap 24px)',
+      anatomy: ['Cyan accent eyebrow', 'Deep navy heading', '4-column metric/feature cards'],
+      tokensUsed: ['bg(#f6f9fc)', 'radius(8px)', 'gap(24px)'],
+      responsiveNotes: '4 columns -> 2 columns on tablet -> 1 column on mobile.',
+    },
+  ],
+  images: [{ aspectRatio: '4:3 (standard)', count: 5, placement: 'main, section', altExamples: ['Checkout UI preview'] }],
+  vision: {
+    layoutSummary: 'Crisp white & cool-slate (#f6f9fc) alternating bands anchored by deep navy (#0a2540) typography and angled mesh hero backdrop.',
+    visualStyle: 'Editorial fintech clarity pairing generous vertical rhythm (128px section spacing) with soft multi-layered card elevation.',
+    imageryAndIllustration: 'Elevated interactive product cards and syntax-highlighted API code snippets.',
+    rebuildTips: [
+      'Anchor body text in #0a2540 and #425466 instead of neutral black/gray.',
+      'Use pill-shaped buttons (9999px) on marketing CTAs and 8px radius on cards.',
+    ],
+  },
+  synthesis: {
+    designPhilosophy: 'Crisp daylight fintech grid using deep navy ink (#0a2540), cool slate surfaces (#f6f9fc), and blurple (#635bff) pill CTAs.',
+    keywords: ['daylight-fintech', '8px-grid', 'navy-ink', 'elevated-cards'],
+    colorUsageRules: ['Alternate #ffffff and #f6f9fc bands; keep #635bff for primary CTAs and #00d4ff for dark-section eyebrows.'],
+    typographyRules: ['Display H1 at 72px (-0.035em tracking); pair with Source Code Pro API snippets.'],
+    motionGuidelines: ['Fast 150ms button state shifts from #635bff to #0a2540 on hover.'],
+    aiDirective: 'Use #ffffff, #f6f9fc, #0a2540, #425466, and #635bff exclusively on an 8px spacing scale.',
+    source: 'ai',
+  },
+};
+
+const APPLE_TOKENS: TokensPayload = {
+  meta: {
+    url: 'https://www.apple.com',
+    finalUrl: 'https://www.apple.com/',
+    title: 'Apple (Showcase Spec)',
+    extractedAt: '2026-11-25T10:10:00.000Z',
+    viewports: ['desktop', 'mobile'],
+    pagesScanned: ['https://www.apple.com/', 'https://www.apple.com/mac/', 'https://www.apple.com/iphone/'],
+    stylesheetsLoaded: 7,
+  },
+  colors: [
+    { name: 'surface-primary', role: 'surface-primary', hex: '#fbfbfd', hsl: 'hsl(240, 33%, 99%)', oklch: 'oklch(0.988 0.002 260)', usageCount: 70, contexts: ['background'] },
+    { name: 'surface-secondary', role: 'surface-secondary', hex: '#f5f5f7', hsl: 'hsl(240, 12%, 96%)', oklch: 'oklch(0.968 0.003 260)', usageCount: 44, contexts: ['background'] },
+    { name: 'surface-elevated', role: 'surface-elevated', hex: '#000000', hsl: 'hsl(0, 0%, 0%)', oklch: 'oklch(0 0 0)', usageCount: 25, contexts: ['background'] },
+    { name: 'text-primary', role: 'text-primary', hex: '#1d1d1f', hsl: 'hsl(240, 3%, 12%)', oklch: 'oklch(0.23 0.003 260)', usageCount: 61, contexts: ['text'] },
+    { name: 'text-muted', role: 'text-muted', hex: '#6e6e73', hsl: 'hsl(240, 2%, 44%)', oklch: 'oklch(0.54 0.005 260)', usageCount: 34, contexts: ['text'] },
+    { name: 'accent-primary', role: 'accent-primary', hex: '#0071e3', hsl: 'hsl(210, 100%, 45%)', oklch: 'oklch(0.56 0.19 252)', usageCount: 19, contexts: ['accent'] },
+  ],
+  gradients: [],
+  cssVariables: {
+    '--apple-bg': '#fbfbfd',
+    '--apple-tile': '#f5f5f7',
+    '--apple-ink': '#1d1d1f',
+    '--apple-blue': '#0071e3',
+  },
+  fonts: {
+    families: ['SF Pro Display', 'SF Pro Text'],
+    fontFiles: [],
+    scale: [
+      { role: 'h1', fontFamily: 'SF Pro Display, -apple-system, sans-serif', fontSize: '56px', fontSizePx: 56, mobileFontSizePx: 32, fontWeight: 600, lineHeight: '60px', letterSpacing: '-0.02em', sampleText: 'Designed to be loved.' },
+      { role: 'h2', fontFamily: 'SF Pro Display, -apple-system, sans-serif', fontSize: '40px', fontSizePx: 40, mobileFontSizePx: 28, fontWeight: 600, lineHeight: '44px', letterSpacing: '-0.015em', sampleText: 'Pro performance, refined.' },
+      { role: 'body', fontFamily: 'SF Pro Text, -apple-system, sans-serif', fontSize: '17px', fontSizePx: 17, mobileFontSizePx: 16, fontWeight: 400, lineHeight: '25px', letterSpacing: '-0.01em', sampleText: 'Precision engineering across every surface and interaction.' },
+      { role: 'button', fontFamily: 'SF Pro Text, -apple-system, sans-serif', fontSize: '17px', fontSizePx: 17, fontWeight: 400, lineHeight: '20px', letterSpacing: '0px', sampleText: 'Learn more' },
+    ],
+    modularRatio: 3.29,
+  },
+  layout: {
+    baseGridPx: 4,
+    spacing: [
+      { name: 'space-1', px: 12, rem: '0.75rem', usageCount: 42 },
+      { name: 'space-2', px: 20, rem: '1.25rem', usageCount: 35 },
+      { name: 'space-3', px: 44, rem: '2.75rem', usageCount: 28 },
+      { name: 'space-4', px: 88, rem: '5.5rem', usageCount: 15 },
+    ],
+    containerMaxWidths: ['980px'],
+    gridTemplates: ['repeat(2, minmax(0, 1fr))'],
+    breakpoints: ['(max-width: 734px)', '(max-width: 1068px)'],
+    radii: [
+      { name: 'radius-card', value: '18px', px: 18, usageCount: 18 },
+      { name: 'radius-pill', value: '980px', px: 980, usageCount: 24 },
+    ],
+    shadows: [],
+    backdropFilters: ['saturate(180%) blur(20px)'],
+    zIndexLayers: [9999],
+  },
+  motion: {
+    easings: [{ name: 'ease-1', value: 'cubic-bezier(0.28, 0.11, 0.32, 1)', usageCount: 12 }],
+    durations: [{ name: 'duration-1', ms: 320, value: '320ms', usageCount: 10 }],
+    keyframes: [],
+    interactions: [
+      {
+        elementType: 'button',
+        selectorHint: 'button',
+        trigger: 'hover',
+        transition: 'background-color 200ms cubic-bezier(0.28, 0.11, 0.32, 1)',
+        changes: [{ property: 'backgroundColor', before: 'rgb(0, 113, 227)', after: 'rgb(0, 119, 237)' }],
+      },
+    ],
+    scroll: { stickyHeader: true, stickyHeaderHeightPx: 44, scrollRevealCount: 8, observedProperties: ['opacity', 'transform'], notes: ['44px frosted global nav bar with saturate(180%) blur(20px).'] },
+  },
+  components: [
+    {
+      id: 'bp-1',
+      kind: 'header',
+      name: 'Frosted Global Nav',
+      layout: 'Flexbox (row, gap 24px)',
+      anatomy: ['Centered 980px nav strip', '11 text links + search/bag icons'],
+      tokensUsed: ['bg(#fbfbfd)', 'padding(0 22px)', 'gap(24px)'],
+      responsiveNotes: '44px compact strip on desktop; full-height drawer below 833px.',
+    },
+    {
+      id: 'bp-2',
+      kind: 'feature-grid',
+      name: '2-Column Promo Tiles',
+      layout: 'CSS Grid (repeat(2, minmax(0, 1fr)), gap 12px)',
+      anatomy: ['Centered headline + subtitle', 'Dual pill CTAs (Solid + Outlined)', 'Full-bleed product photography'],
+      tokensUsed: ['bg(#f5f5f7)', 'radius(0px)', 'gap(12px)'],
+      responsiveNotes: 'Edge-to-edge 2-up tiles separated by 12px gutters; 1-up below 734px.',
+    },
+  ],
+  images: [{ aspectRatio: '16:9 (landscape)', count: 6, placement: 'main, section', altExamples: ['Hardware silhouette'] }],
+  vision: {
+    layoutSummary: 'Full-bleed product bands alternating between #fbfbfd daylight tiles and pure #000000 showcase panels with 12px gutters.',
+    visualStyle: 'Minimalist hardware showcase relying on generous whitespace, centered display copy, and pill CTAs (#0071e3).',
+    imageryAndIllustration: 'Studio-lit hardware photography centered below tight two-line headline locks.',
+    rebuildTips: [
+      'Use 12px outer gutters between 2-up promo tiles rather than nested cards with drop shadows.',
+      'Pair 980px pill buttons (#0071e3 filled + 1px outlined) with #1d1d1f ink.',
+    ],
+  },
+  synthesis: {
+    designPhilosophy: 'Restrained hardware showcase alternating #fbfbfd light tiles and #000000 contrast panels with #0071e3 pill CTAs.',
+    keywords: ['minimal-showcase', 'frosted-nav', 'pill-cta', '12px-gutter'],
+    colorUsageRules: ['Keep surfaces strictly neutral (#fbfbfd, #f5f5f7, #000000) and reserve #0071e3 for interactive CTAs and links.'],
+    typographyRules: ['Center-align hero locks with SF Pro Display 56px (-0.02em) and 17px body text.'],
+    motionGuidelines: ['Smooth 320ms cubic-bezier(0.28, 0.11, 0.32, 1) transitions on overlays and CTAs.'],
+    aiDirective: 'Strictly bind to #fbfbfd, #f5f5f7, #1d1d1f, #6e6e73, and #0071e3 with zero drop shadows.',
+    source: 'ai',
+  },
+};
+
+export const SHOWCASE_ICONS: SvgIcon[] = [
+  {
+    id: 'icon-1',
+    name: 'arrow-right',
+    viewBox: '0 0 24 24',
+    width: 24,
+    height: 24,
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
+  },
+];
+
+export const SHOWCASE_PRESETS: ShowcasePreset[] = [
+  {
+    id: 'linear',
+    label: 'Linear',
+    tagline: 'Obsidian workspace · 4px grid',
+    tokens: SHOWCASE_TOKENS,
+    icons: SHOWCASE_ICONS,
+    markdown: generateDesignSystemMarkdown(SHOWCASE_TOKENS),
+    figma: generateFigmaPayload(SHOWCASE_TOKENS, SHOWCASE_ICONS),
+  },
+  {
+    id: 'stripe',
+    label: 'Stripe',
+    tagline: 'Daylight fintech · 8px grid',
+    tokens: STRIPE_TOKENS,
+    icons: SHOWCASE_ICONS,
+    markdown: generateDesignSystemMarkdown(STRIPE_TOKENS),
+    figma: generateFigmaPayload(STRIPE_TOKENS, SHOWCASE_ICONS),
+  },
+  {
+    id: 'apple',
+    label: 'Apple',
+    tagline: 'Minimal showcase · 12px gutters',
+    tokens: APPLE_TOKENS,
+    icons: SHOWCASE_ICONS,
+    markdown: generateDesignSystemMarkdown(APPLE_TOKENS),
+    figma: generateFigmaPayload(APPLE_TOKENS, SHOWCASE_ICONS),
+  },
+];
+
+export const SHOWCASE_MARKDOWN = SHOWCASE_PRESETS[0].markdown;
+export const SHOWCASE_FIGMA = SHOWCASE_PRESETS[0].figma;

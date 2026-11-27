@@ -1,0 +1,21 @@
+{
+  "name": "tokenlift",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "setup": "node scripts/auto-setup.mjs",
+    "predev": "node scripts/auto-setup.mjs",
+    "dev": "npm run dev --workspace=@tokenlift/web",
+    "worker:dev": "npm run dev --workspace=@tokenlift/worker",
+    "build": "npm run build --workspace=@tokenlift/extractor && npm run build --workspace=@tokenlift/worker && npm run build --workspace=@tokenlift/web",
+    "typecheck": "npm run typecheck --workspace=@tokenlift/extractor && npm run typecheck --workspace=@tokenlift/worker && npm run typecheck --workspace=@tokenlift/web",
+    "test": "npm run test --workspace=@tokenlift/extractor && npm run test --workspace=@tokenlift/web"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

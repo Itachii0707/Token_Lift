@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      * { box-sizing: border-box; }
+      body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #faf9f5; color: #171614; padding: 16px; margin: 0; font-size: 12px; }
+      h1 { font-size: 16px; margin: 0 0 4px; font-weight: 600; letter-spacing: -0.01em; }
+      .sub { font-size: 11px; color: #5c5953; margin: 0 0 12px; line-height: 1.4; }
+      .drop { border: 1px dashed #cbc6bd; background: #ffffff; border-radius: 4px; padding: 10px 12px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .drop strong { font-size: 11px; }
+      input[type="file"] { font-size: 11px; max-width: 190px; }
+      .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-bottom: 10px; font-family: ui-monospace, monospace; font-size: 11px; }
+      label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+      textarea { width: 100%; height: 210px; font-family: ui-monospace, monospace; font-size: 11px; padding: 10px; border: 1px solid #e0ded9; border-radius: 4px; background: #ffffff; color: #171614; resize: vertical; }
+      button { margin-top: 10px; width: 100%; height: 38px; background: #e85527; color: #ffffff; border: 0; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; font-weight: 600; cursor: pointer; }
+      button:hover { opacity: 0.92; }
+      #status { margin-top: 10px; font-family: ui-monospace, monospace; font-size: 11px; color: #171614; line-height: 1.4; }
+      .badge { display: inline-block; padding: 2px 6px; background: #efeeea; border: 1px solid #e0ded9; border-radius: 3px; font-family: ui-monospace, monospace; font-size: 10px; margin-bottom: 10px; }
+    </style>
+  </head>
+  <body>
+    <span class="badge">Free Starter Plan Compatible · Single-Mode Variables</span>
+    <h1>Tokenlift Figma Importer</h1>
+    <p class="sub">No Figma OAuth required. Load <code>figma-payload.json</code> into Personal Drafts on any Figma account.</p>
+
+    <div class="drop">
+      <strong>Upload JSON</strong>
+      <input type="file" id="fileInput" accept=".json,application/json" />
+    </div>
+
+    <div class="checks">
+      <label><input type="checkbox" id="optVars" checked /> Variables &amp; Swatches</label>
+      <label><input type="checkbox" id="optText" checked /> Text Styles</label>
+      <label><input type="checkbox" id="optEffects" checked /> Effect Shadows</label>
+      <label><input type="checkbox" id="optFrames" checked /> Layout Frames</label>
+      <label><input type="checkbox" id="optIcons" checked /> Vector SVG Icons</label>
+    </div>
+
+    <textarea id="json" placeholder='Paste figma-payload.json here or upload above...'></textarea>
+    <button id="importBtn">Import Design System into Draft</button>
+    <div id="status"></div>
+
+    <script>
+      const fileInput = document.getElementById('fileInput');
+      const textarea = document.getElementById('json');
+      const statusEl = document.getElementById('status');
+
+      fileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        textarea.value = await file.text();
+        statusEl.textContent = 'Loaded ' + file.name + '. Click Import to generate Figma layers.';
+      });
+
+      document.getElementById('importBtn').onclick = () => {
+        const rawJson = textarea.value.trim();
+        if (!rawJson) {
+          statusEl.textContent = 'Please paste or upload figma-payload.json first.';
+          return;
+        }
+        statusEl.textContent = 'Importing variables, styles, frames, and SVGs...';
+        parent.postMessage(
+          {
+            pluginMessage: {
+              type: 'import-payload',
+              rawJson,
+              options: {
+                variables: document.getElementById('optVars').checked,
+                textStyles: document.getElementById('optText').checked,
+                effectStyles: document.getElementById('optEffects').checked,
+                frames: document.getElementById('optFrames').checked,
+                icons: document.getElementById('optIcons').checked,
+              },
+            },
+          },
+          '*'
+        );
+      };
+
+      window.onmessage = (event) => {
+        const msg = event.data.pluginMessage;
+        if (!msg) return;
+        statusEl.textContent = msg.message || '';
+      };
+    </script>
+  </body>
+</html>

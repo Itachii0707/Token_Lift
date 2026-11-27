@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+.env
+.env.local
+apps/web/.data
+apps/web/.extractions-cache
+*.log
+.DS_Store
+coverage

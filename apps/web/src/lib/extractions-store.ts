@@ -1,0 +1,274 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { EventEmitter } from 'node:events';
+import {
+  deleteFromSqlite,
+  getFromSqlite,
+  readAllFromSqlite,
+  upsertToSqlite,
+} from './sqlite-store';
+import {
+  runExtractionPipeline,
+  type FigmaPayload,
+  type SvgIcon,
+  type TokensPayload,
+  type ViewportKind,
+} from '@tokenlift/extractor';
+
+export interface LocalExtractionVersion {
+  id: string;
+  version_number: string;
+  change_summary: string;
+  created_at: string;
+}
+
+export interface LocalExtractionRecord {
+  id: string;
+  url: string;
+  viewports: ViewportKind[];
+  status: 'queued' | 'running' | 'done' | 'failed';
+  step: string;
+  progress: number;
+  error: string | null;
+  title: string | null;
+  signed_screenshot_url: string | null;
+  tokens: TokensPayload | null;
+  markdown: string | null;
+  figma: FigmaPayload | null;
+  icons: SvgIcon[] | null;
+  is_public: boolean;
+  pages_scanned?: number;
+  created_at: string;
+  updated_at: string;
+  user_id?: string;
+  versions?: LocalExtractionVersion[];
+}
+
+// In-process event emitter for real-time progress broadcast without Redis
+export const extractionEvents = new EventEmitter();
+extractionEvents.setMaxListeners(100);
+
+const CACHE_DIR = path.resolve(process.cwd(), '.extractions-cache');
+
+function ensureCacheDir() {
+  try {
+    if (!fs.existsSync(CACHE_DIR)) {
+      fs.mkdirSync(CACHE_DIR, { recursive: true });
+    }
+  } catch {
+    // Best-effort cache directory creation
+  }
+}
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __tokenlift_store: Map<string, LocalExtractionRecord> | undefined;
+}
+
+const memoryStore: Map<string, LocalExtractionRecord> =
+  globalThis.__tokenlift_store || new Map<string, LocalExtractionRecord>();
+globalThis.__tokenlift_store = memoryStore;
+
+function hydrateFromDisk() {
+  try {
+    ensureCacheDir();
+    // 1. Load records already persisted in built-in SQLite DB
+    for (const rec of readAllFromSqlite()) {
+      if (rec && rec.id) {
+        memoryStore.set(rec.id, rec);
+      }
+    }
+    // 2. Import any newer/unindexed JSON cache files into SQLite
+    if (fs.existsSync(CACHE_DIR)) {
+      const files = fs.readdirSync(CACHE_DIR);
+      for (const file of files) {
+        if (file.endsWith('.json')) {
+          try {
+            const raw = fs.readFileSync(path.join(CACHE_DIR, file), 'utf-8');
+            const rec = JSON.parse(raw) as LocalExtractionRecord;
+            if (rec && rec.id && !memoryStore.has(rec.id)) {
+              memoryStore.set(rec.id, rec);
+              upsertToSqlite(rec);
+            }
+          } catch {
+            // Ignore corrupted cache file
+          }
+        }
+      }
+    }
+  } catch {
+    // Ignore disk read errors
+  }
+}
+
+hydrateFromDisk();
+
+export function saveLocalExtraction(record: LocalExtractionRecord): void {
+  record.updated_at = new Date().toISOString();
+  memoryStore.set(record.id, record);
+  extractionEvents.emit(`progress:${record.id}`, {
+    extractionId: record.id,
+    status: record.status,
+    step: record.step,
+    progress: record.progress,
+    error: record.error ?? undefined,
+  });
+
+  upsertToSqlite(record);
+
+  try {
+    ensureCacheDir();
+    fs.writeFileSync(
+      path.join(CACHE_DIR, `${record.id}.json`),
+      JSON.stringify(record, null, 2),
+      'utf-8'
+    );
+  } catch {
+    // Best-effort disk persistence
+  }
+}
+
+export function getLocalExtraction(id: string): LocalExtractionRecord | null {
+  const mem = memoryStore.get(id);
+  if (mem) return mem;
+
+  const fromDb = getFromSqlite(id);
+  if (fromDb) {
+    memoryStore.set(id, fromDb);
+    return fromDb;
+  }
+
+  try {
+    const filePath = path.join(CACHE_DIR, `${id}.json`);
+    if (fs.existsSync(filePath)) {
+      const rec = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as LocalExtractionRecord;
+      memoryStore.set(id, rec);
+      return rec;
+    }
+  } catch {
+    // Disk read failed
+  }
+
+  return null;
+}
+
+export function listLocalExtractions(userId?: string): LocalExtractionRecord[] {
+  // Refresh from disk in case external script or another worker wrote files
+  hydrateFromDisk();
+  const records = Array.from(memoryStore.values());
+  if (!userId) {
+    return records.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+  return records
+    .filter((r) => r.user_id === userId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+export function deleteLocalExtraction(id: string): boolean {
+  memoryStore.delete(id);
+  deleteFromSqlite(id);
+  try {
+    const filePath = path.join(CACHE_DIR, `${id}.json`);
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Executes direct Playwright extraction in-process, reporting real-time progress.
+ */
+export async function runDirectExtraction(
+  id: string,
+  url: string,
+  viewports: ViewportKind[] = ['desktop'],
+  userId = 'usr_demo_studio'
+): Promise<void> {
+  const initialRecord: LocalExtractionRecord = {
+    id,
+    url,
+    viewports,
+    status: 'running',
+    step: 'Launching sandboxed browser...',
+    progress: 10,
+    error: null,
+    title: url.replace(/^https?:\/\//, '').replace(/\/$/, ''),
+    signed_screenshot_url: null,
+    tokens: null,
+    markdown: null,
+    figma: null,
+    icons: [],
+    is_public: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    user_id: userId,
+    versions: [
+      {
+        id: `v-init-${id}`,
+        version_number: 'v1.0.0',
+        change_summary: 'Canonical multi-page baseline extraction',
+        created_at: new Date().toISOString(),
+      },
+    ],
+  };
+
+  saveLocalExtraction(initialRecord);
+
+  // Run asynchronously without blocking response
+  (async () => {
+    try {
+      const result = await runExtractionPipeline(
+        url,
+        viewports,
+        async (step, progress) => {
+          const current = getLocalExtraction(id) || initialRecord;
+          saveLocalExtraction({
+            ...current,
+            status: 'running',
+            step,
+            progress,
+          });
+        },
+        2 // Scan landing page + 1 deep link for speedy live response
+      );
+
+      let screenshotUrl: string | null = null;
+      if (result.desktopScreenshot) {
+        screenshotUrl = `data:image/png;base64,${result.desktopScreenshot.toString('base64')}`;
+      }
+
+      const current = getLocalExtraction(id) || initialRecord;
+      saveLocalExtraction({
+        ...current,
+        status: 'done',
+        step: 'Completed',
+        progress: 100,
+        title: result.tokens.meta.title || current.title,
+        tokens: result.tokens,
+        markdown: result.markdown,
+        figma: result.figma,
+        icons: result.icons,
+        signed_screenshot_url: screenshotUrl,
+        pages_scanned: result.tokens.meta.pagesScanned.length,
+        error: null,
+      });
+    } catch (err) {
+      console.error(`[DirectExtraction] Failed for ${url}:`, err);
+      const current = getLocalExtraction(id) || initialRecord;
+      const errorMsg =
+        err instanceof Error
+          ? err.message
+          : 'Extraction failed: the website refused connection or timed out.';
+      saveLocalExtraction({
+        ...current,
+        status: 'failed',
+        step: 'Extraction failed',
+        progress: 100,
+        error: errorMsg,
+      });
+    }
+  })();
+}

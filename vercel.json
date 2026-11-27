@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm install",
+  "buildCommand": "npm run build --workspace=@tokenlift/extractor && npm run build --workspace=@tokenlift/web",
+  "outputDirectory": "apps/web/.next",
+  "framework": "nextjs",
+  "functions": {
+    "apps/web/src/app/api/extractions/route.ts": {
+      "maxDuration": 60
+    },
+    "apps/web/src/app/api/extractions/[id]/events/route.ts": {
+      "maxDuration": 60
+    }
+  }
+}

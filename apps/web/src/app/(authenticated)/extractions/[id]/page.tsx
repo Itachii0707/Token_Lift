@@ -1,0 +1,79 @@
+import { notFound } from 'next/navigation';
+import { ExtractionDetailClient, type ExtractionRecord } from '@/components/extraction-detail-client';
+import { getLocalExtraction } from '@/lib/extractions-store';
+import { SHOWCASE_PRESETS } from '@/lib/showcase';
+import { signScreenshotUrl } from '@/lib/supabase/admin';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ExtractionDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+
+  // 1. Check local extractions store first
+  const local = getLocalExtraction(id);
+  if (local) {
+    const initial: ExtractionRecord = {
+      id: local.id,
+      url: local.url,
+      title: local.title,
+      status: local.status,
+      step: local.step,
+      tokens: local.tokens,
+      markdown: local.markdown,
+      figma: local.figma,
+      icons: local.icons,
+      viewports: local.viewports,
+      signed_screenshot_url: local.signed_screenshot_url,
+      is_public: local.is_public,
+      error: local.error,
+    };
+    return <ExtractionDetailClient initial={initial} />;
+  }
+
+  // 2. Seamless Demo Spec handling when reviewing showcase items or in offline mode
+  if (id.startsWith('ext_demo_') || id.startsWith('preset-')) {
+    const presetKey = id.includes('stripe') ? 'stripe' : id.includes('apple') ? 'apple' : 'linear';
+    const preset = SHOWCASE_PRESETS.find((p) => p.id === presetKey) ?? SHOWCASE_PRESETS[0];
+    const initial: ExtractionRecord = {
+      id,
+      url: preset.tokens.meta.url,
+      title: preset.tokens.meta.title,
+      status: 'done',
+      step: 'Completed',
+      tokens: preset.tokens,
+      markdown: preset.markdown,
+      figma: preset.figma,
+      icons: preset.icons,
+      viewports: preset.tokens.meta.viewports,
+      signed_screenshot_url: null,
+      is_public: true,
+      error: null,
+    };
+    return <ExtractionDetailClient initial={initial} />;
+  }
+
+  // 3. Supabase lookup
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) notFound();
+
+  const { data, error } = await supabase
+    .from('extractions')
+    .select('*')
+    .eq('id', id)
+    .single();
+
+  if (error || !data) notFound();
+
+  const signedScreenshot = await signScreenshotUrl(data.screenshot_url);
+  const initial: ExtractionRecord = {
+    ...(data as ExtractionRecord),
+    signed_screenshot_url: signedScreenshot,
+  };
+
+  return <ExtractionDetailClient initial={initial} />;
+}

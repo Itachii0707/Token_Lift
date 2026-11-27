@@ -1,0 +1,35 @@
+import { SiteFooter, SiteHeader } from '@/components/site-header';
+import { WelcomeGreet } from '@/components/welcome-greet';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+export const dynamic = 'force-dynamic';
+
+export default async function WelcomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
+  const supabase = await createSupabaseServerClient();
+  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+
+  const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+  const displayName =
+    (typeof meta.full_name === 'string' && meta.full_name) ||
+    (typeof meta.user_name === 'string' && meta.user_name) ||
+    (typeof meta.name === 'string' && meta.name) ||
+    (user?.email ? user.email.split('@')[0] : null);
+
+  const provider =
+    typeof user?.app_metadata?.provider === 'string' ? user.app_metadata.provider : null;
+
+  return (
+    <div className="min-h-dvh flex flex-col bg-background text-foreground">
+      <SiteHeader isAuthenticated={Boolean(user)} userLabel={displayName} />
+      <main className="flex-1">
+        <WelcomeGreet displayName={displayName} provider={provider} nextPath={next} />
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}

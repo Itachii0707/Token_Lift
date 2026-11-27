@@ -1,0 +1,221 @@
+import { extractionEvents, getLocalExtraction } from '@/lib/extractions-store';
+import { createRedisSubscriber } from '@/lib/queue';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+
+  const encoder = new TextEncoder();
+
+  // 1. Check local extractions store first
+  const local = getLocalExtraction(id);
+  if (local) {
+    const stream = new ReadableStream({
+      start(controller) {
+        const send = (payload: unknown) => {
+          try {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+          } catch {
+            // Controller closed
+          }
+        };
+
+        // Send current status immediately
+        send({
+          extractionId: local.id,
+          status: local.status,
+          step: local.step,
+          progress: local.progress,
+          error: local.error ?? undefined,
+        });
+
+        if (local.status === 'done' || local.status === 'failed') {
+          try {
+            controller.close();
+          } catch {
+            // Already closed
+          }
+          return;
+        }
+
+        const onProgress = (event: { extractionId: string; status: string; step: string; progress: number; error?: string }) => {
+          send(event);
+          if (event.status === 'done' || event.status === 'failed') {
+            cleanup();
+          }
+        };
+
+        const eventName = `progress:${id}`;
+        extractionEvents.on(eventName, onProgress);
+
+        let pollInterval: ReturnType<typeof setInterval> | null = setInterval(() => {
+          const latest = getLocalExtraction(id);
+          if (latest) {
+            send({
+              extractionId: latest.id,
+              status: latest.status,
+              step: latest.step,
+              progress: latest.progress,
+              error: latest.error ?? undefined,
+            });
+            if (latest.status === 'done' || latest.status === 'failed') {
+              cleanup();
+            }
+          }
+        }, 800);
+
+        let closed = false;
+        const cleanup = () => {
+          if (closed) return;
+          closed = true;
+          if (pollInterval) {
+            clearInterval(pollInterval);
+            pollInterval = null;
+          }
+          extractionEvents.off(eventName, onProgress);
+          try {
+            controller.close();
+          } catch {
+            // Already closed
+          }
+        };
+
+        req.signal.addEventListener('abort', cleanup);
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+      },
+    });
+  }
+
+  // 2. Check Supabase
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return new Response('Extraction not found', { status: 404 });
+  }
+
+  const { data: row } = await supabase
+    .from('extractions')
+    .select('id, status, step, error')
+    .eq('id', id)
+    .single();
+
+  if (!row) {
+    return new Response('Not found', { status: 404 });
+  }
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (payload: unknown) => {
+        try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+        } catch {
+          // Closed
+        }
+      };
+
+      const sub = createRedisSubscriber();
+      const channel = `extraction:${id}`;
+      let closed = false;
+      let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+      const cleanup = async () => {
+        if (closed) return;
+        closed = true;
+        if (pollTimer) clearInterval(pollTimer);
+        await sub.unsubscribe(channel).catch(() => {});
+        await sub.quit().catch(() => {});
+        try {
+          controller.close();
+        } catch {
+          // Already closed
+        }
+      };
+
+      req.signal.addEventListener('abort', () => {
+        void cleanup();
+      });
+
+      sub.on('message', (_ch, message) => {
+        try {
+          const evt = JSON.parse(message) as { status?: string };
+          send(evt);
+          if (evt.status === 'done' || evt.status === 'failed') {
+            void cleanup();
+          }
+        } catch {
+          // Ignore malformed event
+        }
+      });
+
+      try {
+        await sub.connect();
+        await sub.subscribe(channel);
+      } catch {
+        // Fallback polling below handles DB updates if Redis pub/sub is unreachable
+      }
+
+      const { data: latest } = await supabase
+        .from('extractions')
+        .select('status, step, error')
+        .eq('id', id)
+        .single();
+
+      if (latest) {
+        send({
+          extractionId: id,
+          status: latest.status,
+          step: latest.step,
+          progress: latest.status === 'done' || latest.status === 'failed' ? 100 : 10,
+          error: latest.error ?? undefined,
+        });
+
+        if (latest.status === 'done' || latest.status === 'failed') {
+          controller.close();
+          return;
+        }
+      }
+
+      pollTimer = setInterval(async () => {
+        if (closed) return;
+        const { data: pollData } = await supabase
+          .from('extractions')
+          .select('status, step, error')
+          .eq('id', id)
+          .single();
+
+        if (pollData) {
+          send({
+            extractionId: id,
+            status: pollData.status,
+            step: pollData.step,
+            progress: pollData.status === 'done' || pollData.status === 'failed' ? 100 : 45,
+            error: pollData.error ?? undefined,
+          });
+
+          if (pollData.status === 'done' || pollData.status === 'failed') {
+            void cleanup();
+          }
+        }
+      }, 2000);
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+    },
+  });
+}

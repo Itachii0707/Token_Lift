@@ -1,0 +1,417 @@
+import type { PageSpec, TokensPayload } from '../types.js';
+
+/**
+ * Generates an exhaustive, rebuild-ready `design.md` specification so an AI coding agent
+ * can faithfully reconstruct layout, static tokens, top/bottom bars, fonts, and motion.
+ */
+export function generateDesignSystemMarkdown(tokens: TokensPayload): string {
+  const colorVars = tokens.colors
+    .map((c, idx) => {
+      const slug = c.role === 'palette' ? `palette-${idx + 1}` : c.role;
+      return `  --color-${slug}: ${c.hex}; /* ${c.oklch} */`;
+    })
+    .join('\n');
+
+  const siteCssVarEntries = Object.entries(tokens.cssVariables).slice(0, 24);
+  const siteCssVarsBlock =
+    siteCssVarEntries.length > 0
+      ? `\n  /* Extracted Site CSS Custom Properties */\n` +
+        siteCssVarEntries.map(([k, v]) => `  ${k}: ${v};`).join('\n')
+      : '';
+
+  const spacingVars = tokens.layout.spacing
+    .slice(0, 10)
+    .map((s) => `  --${s.name}: ${s.px}px;`)
+    .join('\n');
+
+  const radiusVars = tokens.layout.radii
+    .map((r) => `  --${r.name}: ${r.value};`)
+    .join('\n');
+
+  const tailwindColors = tokens.colors
+    .map((c, idx) => {
+      const slug = c.role === 'palette' ? `palette-${idx + 1}` : c.role;
+      return `        '${slug}': 'var(--color-${slug})',`;
+    })
+    .join('\n');
+
+  const colorTable = tokens.colors
+    .map((c) => `| \`${c.name}\` | \`${c.role}\` | \`${c.hex}\` | \`${c.oklch}\` | ${c.contexts.join(', ') || 'general'} |`)
+    .join('\n');
+
+  const gradientSection =
+    tokens.gradients.length > 0
+      ? `\n**Gradients:**\n` +
+        tokens.gradients.map((g) => `- \`${g.type}\`: \`${g.value}\` (used ${g.usageCount}x)`).join('\n') +
+        '\n'
+      : '';
+
+  const typeTable = tokens.fonts.scale
+    .map(
+      (t) =>
+        `| \`${t.role}\` | ${t.fontFamily.split(',')[0]} | ${t.fontSizePx}px${t.mobileFontSizePx ? ` (${t.mobileFontSizePx}px mobile)` : ''} | ${t.fontWeight} | ${t.lineHeight} | ${t.letterSpacing} |`
+    )
+    .join('\n');
+
+  const fontDescriptorSection =
+    tokens.fonts.fontDescriptors && tokens.fonts.fontDescriptors.length > 0
+      ? `\n### \`@font-face\` Declarations & Variable Font Axes\n` +
+        tokens.fonts.fontDescriptors
+          .map(
+            (fd) =>
+              `- **${fd.family}**${fd.isVariable ? ' `[VARIABLE FONT]`' : ''}: weight \`${fd.weight || 'normal'}\`, style \`${fd.style || 'normal'}\`, display \`${fd.display || 'auto'}\`${fd.src ? ` — \`${fd.src}\`` : ''}`
+          )
+          .join('\n') +
+        '\n'
+      : '';
+
+  const textMotionSection =
+    tokens.motion.textMotion && tokens.motion.textMotion.length > 0
+      ? `\n### Font, Word & Heading Transitions\n` +
+        tokens.motion.textMotion
+          .map(
+            (tm) =>
+              `- **\`<${tm.role}>\` (${tm.effectType}):** "${tm.sampleText}" — properties \`${tm.properties.join(', ')}\`${tm.animationName ? `, animation \`${tm.animationName}\`` : ''}${tm.transition ? `, transition \`${tm.transition}\`` : ''}`
+          )
+          .join('\n') +
+        '\n'
+      : '';
+
+  const barsSection =
+    tokens.motion.bars && tokens.motion.bars.length > 0
+      ? `\n### Top Bar & Bottom Bar Navigation Transitions\n` +
+        tokens.motion.bars
+          .map(
+            (b) =>
+              `- **${b.region === 'top-bar' ? 'Top Bar' : 'Bottom Bar'} (\`<${b.selector}>\`)**: ` +
+              `position \`${b.position}\`, height \`${b.heightPx}px\`, scroll behavior \`${b.scrollBehavior}\`` +
+              (b.backdropFilter ? `, backdrop-filter \`${b.backdropFilter}\`` : '') +
+              (b.transition ? `, transition \`${b.transition}\`` : '') +
+              (b.initialBackground ? `, bg \`${b.initialBackground}\`${b.scrolledBackground && b.scrolledBackground !== b.initialBackground ? ` -> \`${b.scrolledBackground}\`` : ''}` : '') +
+              (b.itemHoverTransitions.length > 0 ? `\n  - Item hover transitions: ${b.itemHoverTransitions.map((t) => `\`${t}\``).join(', ')}` : '') +
+              (b.notes.length > 0 ? `\n  - Notes: ${b.notes.join(' ')}` : '')
+          )
+          .join('\n') +
+        '\n'
+      : '';
+
+  const componentAnimationsSection =
+    tokens.motion.componentAnimations && tokens.motion.componentAnimations.length > 0
+      ? `\n### Component-Bound Active Animations (WAAPI / CSS)\n` +
+        `| Region / Component | Animation Name | Engine | Duration | Easing | Iterations | Properties | Compositor Safe |\n` +
+        `| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n` +
+        tokens.motion.componentAnimations
+          .map(
+            (ca) =>
+              `| \`${ca.componentKind}\` | \`${ca.animationName}\` | \`${ca.engine}\` | \`${ca.durationMs}ms\` | \`${ca.easing}\` | \`${ca.iterations}\` | ${ca.animatedProperties.map((p) => `\`${p}\``).join(', ') || '—'} | ${ca.compositorSafe ? 'Yes' : 'Layout/Paint'} |`
+          )
+          .join('\n') +
+        '\n'
+      : '';
+
+  const keyframesSection =
+    tokens.motion.keyframes.length > 0
+      ? `\n### Extracted \`@keyframes\` Definitions\n\n\`\`\`css\n${tokens.motion.keyframes
+          .slice(0, 8)
+          .map((kf) => kf.cssText)
+          .join('\n\n')}\n\`\`\`\n`
+      : '';
+
+  const motionLibsLine =
+    tokens.motion.detectedLibraries && tokens.motion.detectedLibraries.length > 0
+      ? `**Detected Motion & Canvas Engines:** ${tokens.motion.detectedLibraries.map((l) => `\`${l}\``).join(', ')}\n`
+      : '';
+
+  const motionAuditLine = tokens.motion.motionAudit
+    ? `**Motion Performance & Accessibility Audit:** ${tokens.motion.motionAudit.compositorOnlyCount} compositor-only, ${tokens.motion.motionAudit.layoutTriggeringCount} layout-triggering, \`prefers-reduced-motion\`: ${tokens.motion.motionAudit.prefersReducedMotionSupported ? 'Supported' : 'Add fallback wrap'}\n`
+    : '';
+
+  const interactionSection =
+    tokens.motion.interactions.length > 0
+      ? tokens.motion.interactions
+          .map(
+            (delta) =>
+              `- **${delta.elementType} (\`:${delta.trigger}\`)**${delta.transition ? ` — transition \`${delta.transition}\`` : ''}:\n` +
+              delta.changes.map((ch) => `  - \`${ch.property}\`: \`${ch.before}\` -> \`${ch.after}\``).join('\n')
+          )
+          .join('\n')
+      : '- Clean state shifts (opacity / border-color / subtle background delta) with `150ms–200ms` transitions.';
+
+  const componentsSection =
+    tokens.componentLibrary && tokens.componentLibrary.length > 0
+      ? tokens.componentLibrary
+          .map((lib) => {
+            const canonical = lib.canonical;
+            let text =
+              `### ${lib.name} (\`${lib.kind}\`)\n` +
+              `- **Canonical Layout:** ${canonical.layout} (${canonical.sourcePage ?? 'root'})\n` +
+              `- **Anatomy:** ${canonical.anatomy.join(' -> ')}\n` +
+              `- **Tokens:** ${canonical.tokensUsed.join(', ') || 'inherits surface/text tokens'}\n` +
+              `- **Pages (${lib.pages.length}):** ${lib.pages.join(', ') || 'root'}\n` +
+              `- **Responsive:** ${canonical.responsiveNotes}`;
+
+            if (lib.variants.length > 0) {
+              text +=
+                `\n- **Variants (${lib.variants.length}):**\n` +
+                lib.variants
+                  .map((v) => `  - **${v.pageUrl}:** ${v.differences.join('; ')} (Layout: \`${v.layout}\`)`)
+                  .join('\n');
+            }
+            return text;
+          })
+          .join('\n\n')
+      : tokens.components.length > 0
+        ? tokens.components
+            .map(
+              (bp) =>
+                `### ${bp.name} (\`${bp.kind}\`)\n` +
+                `- **Layout:** ${bp.layout}\n` +
+                `- **Anatomy:** ${bp.anatomy.join(' -> ')}\n` +
+                `- **Tokens:** ${bp.tokensUsed.join(', ') || 'inherits surface/text tokens'}\n` +
+                `- **Responsive:** ${bp.responsiveNotes}`
+            )
+            .join('\n\n')
+        : '_No semantic landmarks detected beyond root container._';
+
+  const visionSection = tokens.vision
+    ? `\n## Visual Inspection (Screenshot Analysis)\n- **Layout Summary:** ${tokens.vision.layoutSummary}\n- **Visual Style:** ${tokens.vision.visualStyle}\n- **Imagery & Illustration:** ${tokens.vision.imageryAndIllustration}\n- **Rebuild Tips:**\n${tokens.vision.rebuildTips.map((t) => `  - ${t}`).join('\n')}\n`
+    : '';
+
+  const matchesPage = (item: { sourcePage?: string; sourcePages?: string[] }, pageUrl: string) =>
+    item.sourcePages ? item.sourcePages.includes(pageUrl) : item.sourcePage === pageUrl;
+
+  const hasAttribution =
+    tokens.colors.some((c) => c.sourcePage || (c.sourcePages?.length ?? 0) > 0) ||
+    tokens.fonts.scale.some((t) => t.sourcePage || (t.sourcePages?.length ?? 0) > 0) ||
+    tokens.components.some((b) => b.sourcePage || (b.sourcePages?.length ?? 0) > 0);
+
+  const perPageSection =
+    hasAttribution && tokens.meta.pagesScanned.length > 0
+      ? `\n## 10. Per-Page Token Attribution\n\n` +
+        tokens.meta.pagesScanned
+          .map((pageUrl) => {
+            const pageColors = tokens.colors.filter((c) => matchesPage(c, pageUrl));
+            const pageType = tokens.fonts.scale.filter((t) => matchesPage(t, pageUrl));
+            const pageSpacing = tokens.layout.spacing.filter((s) => matchesPage(s, pageUrl));
+            const pageComponents = tokens.components.filter((b) => matchesPage(b, pageUrl));
+            return (
+              `### ${pageUrl}\n` +
+              `- **Colors (${pageColors.length}):** ${pageColors.map((c) => `\`${c.name}\` (\`${c.hex}\`)`).join(', ') || '_inherited_'}\n` +
+              `- **Typography (${pageType.length}):** ${pageType.map((t) => `\`${t.role}\` (${t.fontSizePx}px)`).join(', ') || '_inherited_'}\n` +
+              `- **Spacing (${pageSpacing.length}):** ${pageSpacing.map((s) => `\`${s.px}px\``).join(', ') || '_inherited_'}\n` +
+              `- **Components (${pageComponents.length}):** ${pageComponents.map((b) => `\`${b.kind}\``).join(', ') || '_none_'}`
+            );
+          })
+          .join('\n\n')
+      : '';
+
+  const wcagSection = tokens.wcagAudit
+    ? `\n### WCAG 2.2 Contrast Audit (${tokens.wcagAudit.scorePct}% AA Score — ${tokens.wcagAudit.passedCount}/${tokens.wcagAudit.totalChecked} Pairs Passed)\n` +
+      `| Pair | Foreground | Background | Ratio | AA | AAA |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n` +
+      tokens.wcagAudit.pairs
+        .map(
+          (p) =>
+            `| ${p.pairLabel} | \`${p.foregroundHex}\` | \`${p.backgroundHex}\` | \`${p.ratio}:1\` | ${p.aaNormal ? 'PASS' : 'FAIL'} | ${p.aaaNormal ? 'PASS' : 'FAIL'} |`
+        )
+        .join('\n') +
+      '\n'
+    : '';
+
+  const darkModeSection =
+    tokens.darkModeColors && tokens.darkModeColors.length > 0
+      ? `\n### Dark Mode (\`prefers-color-scheme: dark\`) Surface Overrides\n` +
+        tokens.darkModeColors
+          .map((c) => `- **${c.role}:** \`${c.hex}\` (\`${c.oklch}\`)`)
+          .join('\n') +
+        '\n'
+      : '';
+
+  const cssTelemetrySection = tokens.cssStats
+    ? `\n## 12. CSS Telemetry & Automated Findings\n` +
+      `- **Stylesheets:** ${tokens.cssStats.totalStylesheets} · **Rules:** ${tokens.cssStats.totalRules} · **Declarations:** ${tokens.cssStats.totalDeclarations} · **Selectors:** ${tokens.cssStats.uniqueSelectors} · **\`!important\`:** ${tokens.cssStats.importantCount} · **CSS Vars:** ${tokens.cssStats.customPropertiesCount}\n` +
+      (tokens.findings && tokens.findings.length > 0
+        ? '\n' +
+          tokens.findings
+            .map((f) => `- **[${f.severity.toUpperCase()}] ${f.title}:** ${f.detail} _(${f.recommendation})_`)
+            .join('\n') +
+          '\n'
+        : '- No critical token hygiene issues flagged.\n')
+    : '';
+
+  const driftList = tokens.synthesis.drift ?? [];
+  const driftSection =
+    driftList.length > 0
+      ? `\n## 11. Cross-Page Design System Drift\n\n` +
+        driftList
+          .map(
+            (d) =>
+              `### [${d.severity.toUpperCase()}] ${d.tokenType} drift: \`${d.tokenName}\`\n` +
+              `| Page | Value |\n| :--- | :--- |\n` +
+              d.pages.map((p) => `| ${p.url} | \`${p.value}\` |`).join('\n') +
+              `\n\n**Recommendation:** ${d.recommendation}`
+          )
+          .join('\n\n')
+      : tokens.meta.pagesScanned.length > 1
+        ? `\n## 11. Cross-Page Design System Drift\n\n- No cross-page design system drift detected across ${tokens.meta.pagesScanned.length} scanned pages.\n`
+        : '';
+
+  return `# design.md — Full Website Design & Motion Specification: ${tokens.meta.title}
+
+> Extracted from \`${tokens.meta.finalUrl}\` on ${tokens.meta.extractedAt}
+> Pages scanned: ${tokens.meta.pagesScanned.length} (${tokens.meta.pagesScanned.join(', ')})
+> Purpose: Drop this \`design.md\` file directly into an AI coding agent (such as Antigravity) to faithfully rebuild the static design, typography, top/bottom bar transitions, word/font animations, and component hierarchy.
+
+## 1. Visual Aesthetic & Philosophy
+${tokens.synthesis.designPhilosophy}
+
+**Keywords:** ${tokens.synthesis.keywords.map((k) => `\`${k}\``).join(' · ')}
+${visionSection}
+## 2. CSS Custom Properties (\`:root\`)
+
+\`\`\`css
+:root {
+  /* Colors */
+${colorVars}
+
+  /* Typography */
+  --font-display: ${tokens.fonts.families[0] ? `'${tokens.fonts.families[0]}', sans-serif` : 'system-ui, sans-serif'};
+  --font-body: ${tokens.fonts.families[1] || tokens.fonts.families[0] ? `'${tokens.fonts.families[1] || tokens.fonts.families[0]}', sans-serif` : 'system-ui, sans-serif'};
+
+  /* Spacing (Base Grid: ${tokens.layout.baseGridPx}px) */
+${spacingVars}
+
+  /* Radii */
+${radiusVars || '  --radius-sm: 4px;'}${siteCssVarsBlock}
+}
+\`\`\`
+
+## 3. Tailwind Theme Extension (\`tailwind.config.ts\`)
+
+\`\`\`ts
+export default {
+  theme: {
+    extend: {
+      colors: {
+${tailwindColors}
+      },
+      fontFamily: {
+        display: ['var(--font-display)'],
+        sans: ['var(--font-body)'],
+      },
+    },
+  },
+};
+\`\`\`
+
+## 4. Color System & Usage Rules
+
+| Token | Role | HEX | OKLCH | Context |
+| :--- | :--- | :--- | :--- | :--- |
+${colorTable}
+${gradientSection}${wcagSection}${darkModeSection}
+${tokens.synthesis.colorUsageRules.map((r) => `- ${r}`).join('\n')}
+
+## 5. Typography Scale, Font Files & Text Motion
+
+**Detected Font Families:** ${tokens.fonts.families.join(', ') || 'system-ui'}
+${tokens.fonts.modularRatio ? `**Modular Scale Ratio (H1 / Body):** ${tokens.fonts.modularRatio}x` : ''}
+${tokens.fonts.fontFiles.length > 0 ? `**Font Assets:** ${tokens.fonts.fontFiles.slice(0, 6).map((f) => `\`${f}\``).join(', ')}` : ''}
+
+| Role | Family | Size | Weight | Line Height | Letter Spacing |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+${typeTable}
+${fontDescriptorSection}${textMotionSection}
+${tokens.synthesis.typographyRules.map((r) => `- ${r}`).join('\n')}
+
+## 6. Layout, Elevation & Breakpoints
+- **Base Spacing Grid:** \`${tokens.layout.baseGridPx}px\`
+- **Container Max Widths:** ${tokens.layout.containerMaxWidths.join(', ') || '1280px'}
+- **Grid Templates:** ${tokens.layout.gridTemplates.slice(0, 4).join(' | ') || 'flex / responsive columns'}
+- **Elevation Shadows:** ${tokens.layout.shadows.map((s) => `\`${s.value}\``).join(', ') || 'Flat / hairline borders'}
+- **Backdrop Filters:** ${tokens.layout.backdropFilters.join(', ') || 'none'}
+- **Z-Index Layers:** ${tokens.layout.zIndexLayers.join(', ') || 'auto'}
+- **Breakpoints:** ${tokens.layout.breakpoints.slice(0, 6).join(', ') || 'Standard responsive breakpoints'}
+
+## 7. Motion Architecture, Bar Transitions & Interactive State Deltas
+
+**Easings:** ${tokens.motion.easings.map((e) => `\`${e.value}\``).join(', ') || '`cubic-bezier(0.2, 0.8, 0.2, 1)`'}
+**Durations:** ${tokens.motion.durations.map((d) => `\`${d.value}\``).join(', ') || '`180ms`'}
+${motionLibsLine}${motionAuditLine}${barsSection}${componentAnimationsSection}
+### Interactive State Deltas (\`:hover\`, \`:focus\`, \`:active\`)
+${interactionSection}
+${keyframesSection}
+${tokens.motion.scroll.notes.length > 0 ? `**Scroll Behavior:**\n${tokens.motion.scroll.notes.map((n) => `- ${n}`).join('\n')}` : ''}
+
+${tokens.synthesis.motionGuidelines.map((g) => `- ${g}`).join('\n')}
+
+## 8. Component Blueprints & Page Section Architecture
+
+${componentsSection}
+
+## 9. AI 1-to-1 Rebuild Directive (For Antigravity / Coding Agents)
+
+> **CRITICAL INSTRUCTION FOR DOWNSTREAM AI CODING AGENTS:**
+> ${tokens.synthesis.aiDirective}
+> Strictly bind every surface, text, border, accent, font family/size, radius, top/bottom bar scroll behavior, word/font animation, and hover/focus delta to the tokens and blueprints defined in this \`design.md\`. Wrap animations in \`@media (prefers-reduced-motion: reduce)\` and prefer compositor-only properties (\`transform\`, \`opacity\`). Do not invent generic Tailwind colors or unrequested visual patterns.
+${perPageSection}
+${driftSection}${cssTelemetrySection}
+`;
+}
+
+export const generateDesignMd = generateDesignSystemMarkdown;
+
+/**
+ * Generates an isolated Markdown specification for a specific page within the website.
+ */
+export function generatePageSpecMarkdown(tokens: TokensPayload, spec: PageSpec): string {
+  const matches = (item: { sourcePage?: string; sourcePages?: string[] }) =>
+    item.sourcePages ? item.sourcePages.includes(spec.url) : item.sourcePage === spec.url;
+
+  const pageColors = tokens.colors.filter(matches);
+  const pageType = tokens.fonts.scale.filter(matches);
+
+  const colorTable = pageColors
+    .map((c) => `| \`${c.name}\` | \`${c.role}\` | \`${c.hex}\` | \`${c.oklch}\` |`)
+    .join('\n');
+
+  const typeTable = pageType
+    .map(
+      (t) =>
+        `| \`${t.role}\` | ${t.fontFamily.split(',')[0]} | ${t.fontSizePx}px | ${t.fontWeight} |`
+    )
+    .join('\n');
+
+  const comps = spec.components
+    .map(
+      (b) =>
+        `### ${b.name} (\`${b.kind}\`)\n- **Layout:** ${b.layout}\n- **Anatomy:** ${b.anatomy.join(' -> ')}`
+    )
+    .join('\n\n');
+
+  return `# Page Spec: ${spec.type.toUpperCase()} — ${tokens.meta.title}
+
+> URL: \`${spec.url}\`
+> Template Type: \`${spec.type}\`
+> Parent Design System: \`${tokens.meta.url}\`
+
+## 1. Page Summary & Token Counts
+- **Colors observed:** ${spec.tokensCount.colors}
+- **Typography scale:** ${spec.tokensCount.typography}
+- **Spacing tokens:** ${spec.tokensCount.spacing}
+- **Components:** ${spec.tokensCount.components}
+${spec.uniqueTokens.length > 0 ? `- **Unique tokens to this page:** ${spec.uniqueTokens.join(', ')}` : '- **Unique tokens:** None (fully inherits site tokens)'}
+
+## 2. Active Colors on this Page
+| Token | Role | HEX | OKLCH |
+| :--- | :--- | :--- | :--- |
+${colorTable || '| None | None | None | None |'}
+
+## 3. Typography Scale on this Page
+| Role | Family | Size | Weight |
+| :--- | :--- | :--- | :--- |
+${typeTable || '| None | None | None | None |'}
+
+## 4. Components on this Page
+${comps || '_Inherits global page layout._'}
+`;
+}

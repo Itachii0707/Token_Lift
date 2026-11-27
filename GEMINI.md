@@ -1,0 +1,1 @@
+@[Antigravity Rules](./AGENTS.md)

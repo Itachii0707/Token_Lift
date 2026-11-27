@@ -1,0 +1,10 @@
+node_modules
+.git
+.next
+apps/web/.next
+apps/web/.data
+apps/web/.env.local
+packages/*/dist
+apps/*/dist
+*.log
+.DS_Store
