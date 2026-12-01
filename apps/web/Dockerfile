@@ -7,6 +7,8 @@ COPY packages/extractor/package.json packages/extractor/tsconfig.json ./packages
 COPY apps/web/package.json apps/web/tsconfig.json ./apps/web/
 
 RUN npm ci --workspace=@tokenlift/extractor --workspace=@tokenlift/web --include-workspace-root
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npx playwright install chromium
 
 COPY packages/extractor/src ./packages/extractor/src
 COPY apps/web ./apps/web
