@@ -22,7 +22,7 @@ export default async function PublicSharePage({
     return (
       <div className="min-h-dvh flex flex-col bg-background text-foreground">
         <SiteHeader />
-        <main className="flex-1 mx-auto w-full max-w-6xl px-5 py-10">
+        <main id="main-content" className="flex-1 mx-auto w-full max-w-6xl px-5 py-10">
           <ResultView
             extractionId={local.id}
             tokens={local.tokens}
@@ -46,7 +46,7 @@ export default async function PublicSharePage({
     return (
       <div className="min-h-dvh flex flex-col bg-background text-foreground">
         <SiteHeader />
-        <main className="flex-1 mx-auto w-full max-w-6xl px-5 py-10">
+        <main id="main-content" className="flex-1 mx-auto w-full max-w-6xl px-5 py-10">
           <ResultView
             extractionId={id}
             tokens={preset.tokens}
@@ -84,7 +84,7 @@ export default async function PublicSharePage({
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       <SiteHeader />
-      <main className="flex-1 mx-auto w-full max-w-6xl px-5 py-10">
+      <main id="main-content" className="flex-1 mx-auto w-full max-w-6xl px-5 py-10">
         <ResultView
           extractionId={data.id}
           tokens={data.tokens as TokensPayload}

@@ -27,7 +27,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       <SiteHeader isAuthenticated userLabel={userLabel} />
-      <main className="flex-1 mx-auto w-full max-w-6xl px-5 py-10 min-w-0 overflow-x-clip">{children}</main>
+      <main id="main-content" className="flex-1 mx-auto w-full max-w-6xl px-5 py-10 min-w-0 overflow-x-clip">{children}</main>
       <SiteFooter />
     </div>
   );

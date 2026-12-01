@@ -26,7 +26,7 @@ export default async function WelcomePage({
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       <SiteHeader isAuthenticated={Boolean(user)} userLabel={displayName} />
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <WelcomeGreet displayName={displayName} provider={provider} nextPath={next} />
       </main>
       <SiteFooter />

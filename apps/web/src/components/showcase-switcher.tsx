@@ -1,13 +1,12 @@
 'use client';
 
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { SHOWCASE_PRESETS } from '@/lib/showcase';
 import { ResultView } from './result-view';
 
 export function ShowcaseSwitcher() {
   const [selectedId, setSelectedId] = useState(SHOWCASE_PRESETS[0].id);
-  const prefersReducedMotion = useReducedMotion();
   const current = SHOWCASE_PRESETS.find((p) => p.id === selectedId) ?? SHOWCASE_PRESETS[0];
 
   return (
@@ -32,9 +31,7 @@ export function ShowcaseSwitcher() {
                 {active && (
                   <motion.span
                     layoutId="showcase-pill"
-                    transition={
-                      prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }
-                    }
+                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                     className="absolute inset-0 rounded-sm bg-accent shadow-[0px_1px_2px_rgba(0,0,0,0.12)]"
                   />
                 )}
@@ -46,16 +43,17 @@ export function ShowcaseSwitcher() {
         <span className="font-mono text-xs text-muted-foreground">{current.tagline}</span>
       </div>
 
-      <div className="rounded-sm border border-border bg-background p-5 sm:p-8 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none">
+      <div className="border-t border-border pt-6">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={current.id}
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-            transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           >
             <ResultView
+              headingLevel="h2"
               tokens={current.tokens}
               markdown={current.markdown}
               figma={current.figma}

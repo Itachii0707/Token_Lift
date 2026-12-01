@@ -8,5 +8,12 @@ export function StatusBadge({ status }: { status: 'queued' | 'running' | 'done' 
     failed: { label: 'Failed', variant: 'destructive' },
   };
   const cfg = map[status] ?? map.queued;
-  return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+  return (
+    <Badge variant={cfg.variant}>
+      {status === 'running' && (
+        <span className="inline-block size-1.5 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+      )}
+      {cfg.label}
+    </Badge>
+  );
 }

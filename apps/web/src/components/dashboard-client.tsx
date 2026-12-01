@@ -1,16 +1,17 @@
 'use client';
 
 import type { ViewportKind } from '@tokenlift/extractor/browser';
-import { ArrowRight, Trash2 } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { ArrowRight, Search, Trash2 } from 'lucide-react';
+import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { StatusBadge } from './status-badge';
 import { AlertDialog } from './ui/alert-dialog';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { Input } from './ui/input';
+import { useToast } from './ui/toast';
 
 export interface HistoryItem {
   id: string;
@@ -22,6 +23,8 @@ export interface HistoryItem {
   created_at: string;
 }
 
+const SAMPLE_PRESET_URLS = ['https://linear.app', 'https://stripe.com', 'https://apple.com'];
+
 export function DashboardClient({
   initialUrl = '',
   initialHistory,
@@ -30,7 +33,7 @@ export function DashboardClient({
   initialHistory: HistoryItem[];
 }) {
   const router = useRouter();
-  const prefersReducedMotion = useReducedMotion();
+  const { toast } = useToast();
   const urlInputId = useId();
   const errorId = useId();
 
@@ -38,10 +41,38 @@ export function DashboardClient({
   const [desktop, setDesktop] = useState(true);
   const [mobile, setMobile] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>(initialHistory);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'done' | 'running' | 'failed'>('all');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<HistoryItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const counts = useMemo(() => {
+    let done = 0;
+    let active = 0;
+    let failed = 0;
+    for (const item of history) {
+      if (item.status === 'done') done += 1;
+      else if (item.status === 'failed') failed += 1;
+      else active += 1;
+    }
+    return { total: history.length, done, active, failed };
+  }, [history]);
+
+  const filteredHistory = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return history.filter((item) => {
+      if (statusFilter === 'done' && item.status !== 'done') return false;
+      if (statusFilter === 'running' && item.status !== 'running' && item.status !== 'queued') return false;
+      if (statusFilter === 'failed' && item.status !== 'failed') return false;
+      if (!q) return true;
+      return (
+        item.url.toLowerCase().includes(q) ||
+        (item.title ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [history, searchQuery, statusFilter]);
 
   const startExtraction = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,8 +111,21 @@ export function DashboardClient({
     try {
       const res = await fetch(`/api/extractions/${pendingDelete.id}`, { method: 'DELETE' });
       if (res.ok) {
+        const deletedUrl = pendingDelete.url;
         setHistory((prev) => prev.filter((item) => item.id !== pendingDelete.id));
+        toast({ title: 'Extraction deleted', description: deletedUrl, tone: 'info' });
+      } else {
+        toast({
+          title: 'Could not delete extraction',
+          description: 'Please retry or refresh your session.',
+          tone: 'error',
+        });
       }
+    } catch {
+      toast({
+        title: 'Network error deleting extraction',
+        tone: 'error',
+      });
     } finally {
       setDeleting(false);
       setPendingDelete(null);
@@ -91,7 +135,22 @@ export function DashboardClient({
   return (
     <div className="space-y-10">
       <Card className="p-6 sm:p-8 space-y-5">
-        <h1 className="font-display text-4xl text-foreground text-balance">Extract a live design system</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="font-display text-3xl sm:text-4xl text-foreground text-balance">
+            Extract a live design system
+          </h1>
+          <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground tabular-nums">
+            <span>{counts.total} total</span>
+            <span>·</span>
+            <span className="text-foreground">{counts.done} completed</span>
+            {counts.active > 0 && (
+              <>
+                <span>·</span>
+                <span className="text-accent">{counts.active} active</span>
+              </>
+            )}
+          </div>
+        </div>
 
         {error && (
           <div
@@ -126,65 +185,153 @@ export function DashboardClient({
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 font-mono text-xs text-muted-foreground">
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={desktop}
-                onChange={(e) => setDesktop(e.target.checked)}
-                className="accent-[var(--accent)]"
-              />
-              Desktop (1440×900)
-            </label>
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={mobile}
-                onChange={(e) => setMobile(e.target.checked)}
-                className="accent-[var(--accent)]"
-              />
-              Mobile (390×844)
-            </label>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-6 font-mono text-xs text-muted-foreground">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={desktop}
+                  onChange={(e) => setDesktop(e.target.checked)}
+                  className="accent-[var(--accent)]"
+                />
+                Desktop (1440×900)
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={mobile}
+                  onChange={(e) => setMobile(e.target.checked)}
+                  className="accent-[var(--accent)]"
+                />
+                Mobile (390×844)
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+              <span>Presets:</span>
+              {SAMPLE_PRESET_URLS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setUrl(preset)}
+                  className="rounded-sm border border-border bg-muted/40 px-2 py-0.5 hover:border-accent/50 hover:text-foreground transition-colors cursor-pointer"
+                >
+                  {preset.replace('https://', '')}
+                </button>
+              ))}
+            </div>
           </div>
         </form>
       </Card>
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="font-display text-3xl text-foreground">Your extractions</h2>
-          <Link
-            href="/compare"
-            className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground underline underline-offset-4 transition-colors"
-          >
-            Compare two →
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {history.length > 0 && (
+              <>
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filter URLs..."
+                    aria-label="Filter extractions"
+                    className="h-8 w-44 pl-8 font-mono text-xs"
+                  />
+                </div>
+                <div
+                  className="inline-flex rounded-sm border border-border bg-muted/50 p-0.5 font-mono text-[11px]"
+                  role="group"
+                  aria-label="Filter by extraction status"
+                >
+                  {(['all', 'done', 'running', 'failed'] as const).map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => setStatusFilter(status)}
+                      className={`rounded-sm px-2 py-1 uppercase transition-colors cursor-pointer ${
+                        statusFilter === status
+                          ? 'bg-card text-foreground font-semibold shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {status}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <Link
+              href="/compare"
+              className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground underline underline-offset-4 transition-colors"
+            >
+              Compare two →
+            </Link>
+          </div>
         </div>
 
         {history.length === 0 ? (
-          <Card className="p-8 text-center space-y-3 shadow-sm">
-            <p className="text-sm text-muted-foreground text-pretty">
-              No extractions yet. Paste any public website URL above to generate your first design spec.
+          <Card className="p-8 text-center space-y-4">
+            <div className="space-y-1.5">
+              <p className="font-display text-2xl text-foreground">No extractions yet</p>
+              <p className="text-sm text-muted-foreground text-pretty max-w-md mx-auto">
+                Paste any public website URL above—or prefill a reference site below—to generate your
+                first <code className="font-mono text-foreground">design.md</code> and Figma bundle.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {SAMPLE_PRESET_URLS.map((preset) => (
+                <Button
+                  key={preset}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setUrl(preset)}
+                >
+                  Try {preset.replace('https://', '')}
+                </Button>
+              ))}
+              <Link
+                href="/#examples"
+                className="inline-flex h-8 items-center rounded-sm border border-border px-3 font-mono text-xs hover:bg-muted transition-colors"
+              >
+                Browse showcase specs
+              </Link>
+            </div>
+          </Card>
+        ) : filteredHistory.length === 0 ? (
+          <Card className="p-8 text-center space-y-3">
+            <p className="font-mono text-xs text-muted-foreground">
+              No extractions match your current filter.
             </p>
-            <Link
-              href="/#examples"
-              className="inline-flex h-8 items-center rounded-sm border border-border px-3 font-mono text-xs hover:bg-muted transition-colors"
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery('');
+                setStatusFilter('all');
+              }}
             >
-              Browse showcase specs
-            </Link>
+              Reset filters
+            </Button>
           </Card>
         ) : (
           <div className="divide-y divide-border rounded-sm border border-border bg-card shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none">
-            {history.map((item, idx) => (
+            {filteredHistory.map((item, idx) => (
               <motion.div
                 key={item.id}
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={
-                  prefersReducedMotion
-                    ? { duration: 0 }
-                    : { duration: 0.28, delay: Math.min(idx * 0.04, 0.24), ease: [0.16, 1, 0.3, 1] }
-                }
-                className="group font-hover-row flex flex-col gap-3 p-4 pl-5 sm:flex-row sm:items-center sm:justify-between hover:bg-muted/40 transition-colors duration-150"
+                transition={{
+                  duration: 0.22,
+                  delay: Math.min(idx * 0.025, 0.14),
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="group font-hover-row flex flex-col gap-3 p-4 pl-5 sm:flex-row sm:items-center sm:justify-between transition-colors duration-150"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2.5">
@@ -211,10 +358,14 @@ export function DashboardClient({
                   <Button
                     variant="ghost"
                     size="sm"
+                    className="group/del"
                     onClick={() => setPendingDelete(item)}
                     aria-label={`Delete extraction ${item.url}`}
                   >
-                    <Trash2 className="size-4 text-muted-foreground hover:text-destructive" aria-hidden="true" />
+                    <Trash2
+                      className="size-4 text-muted-foreground transition-colors group-hover/del:text-destructive"
+                      aria-hidden="true"
+                    />
                   </Button>
                 </div>
               </motion.div>

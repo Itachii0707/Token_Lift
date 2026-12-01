@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       <SiteHeader />
-      <main className="flex-1 flex items-center justify-center px-5 py-20">
+      <main id="main-content" className="flex-1 flex items-center justify-center px-5 py-20">
         <div className="max-w-md space-y-5 border border-border bg-card p-8 rounded-sm">
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-accent">Error 404</p>
           <h1 className="font-display text-5xl text-foreground text-balance">Spec sheet not found</h1>

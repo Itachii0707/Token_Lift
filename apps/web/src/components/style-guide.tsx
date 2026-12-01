@@ -1,8 +1,9 @@
 'use client';
 
 import type { TokensPayload } from '@tokenlift/extractor/browser';
-import { Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Smartphone, Sun } from 'lucide-react';
 import { useState } from 'react';
+import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 
 function parseHexRgb(hex: string): [number, number, number] | null {
@@ -33,6 +34,8 @@ function contrastRatio(hex1: string, hex2: string): number {
 
 export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
   const [darkPreview, setDarkPreview] = useState(false);
+  const [frameWidth, setFrameWidth] = useState<'desktop' | 'mobile'>('desktop');
+  const [specimenInput, setSpecimenInput] = useState('name@company.com');
 
   const surfacePrimary = tokens.colors.find((c) => c.role === 'surface-primary')?.hex ?? '#ffffff';
   const surfaceSecondary = tokens.colors.find((c) => c.role === 'surface-secondary')?.hex ?? surfacePrimary;
@@ -64,6 +67,7 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
   const cardFg = contrastRatio(cardBg, fg) >= 4.5 ? fg : isDarkCard ? '#f4f4f5' : '#111111';
   const cardMutedFg = contrastRatio(cardBg, mutedFg) >= 3.5 ? mutedFg : isDarkCard ? '#a1a1aa' : '#52525b';
   const border = darkPreview || isDarkBg ? 'rgba(255,255,255,0.16)' : borderSubtle;
+  const liveContrast = contrastRatio(bg, fg).toFixed(2);
 
   const displayFont = tokens.fonts.families[0] || 'system-ui, sans-serif';
   const bodyFont = tokens.fonts.families[1] || tokens.fonts.families[0] || 'system-ui, sans-serif';
@@ -73,21 +77,64 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between border-b border-border pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-accent">Live Specimen</p>
+          <div className="flex items-center gap-2">
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-accent">Live Specimen</p>
+            <Badge variant={Number(liveContrast) >= 4.5 ? 'success' : 'warning'}>
+              {liveContrast}:1 {Number(liveContrast) >= 4.5 ? 'AA' : 'Below AA'}
+            </Badge>
+          </div>
           <p className="text-sm text-muted-foreground">
             Rendered exclusively with extracted tokens from {tokens.meta.title}.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setDarkPreview((v) => !v)}>
-          {darkPreview ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          {darkPreview ? 'Light specimen' : 'Dark specimen'}
-        </Button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex rounded-sm border border-border bg-muted/50 p-0.5"
+            role="group"
+            aria-label="Specimen frame width"
+          >
+            <button
+              type="button"
+              onClick={() => setFrameWidth('desktop')}
+              aria-pressed={frameWidth === 'desktop'}
+              className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                frameWidth === 'desktop'
+                  ? 'bg-card text-foreground font-semibold shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Monitor className="size-3.5" aria-hidden="true" />
+              Desktop
+            </button>
+            <button
+              type="button"
+              onClick={() => setFrameWidth('mobile')}
+              aria-pressed={frameWidth === 'mobile'}
+              className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                frameWidth === 'mobile'
+                  ? 'bg-card text-foreground font-semibold shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Smartphone className="size-3.5" aria-hidden="true" />
+              390px
+            </button>
+          </div>
+
+          <Button variant="outline" size="sm" onClick={() => setDarkPreview((v) => !v)}>
+            {darkPreview ? <Sun className="size-3.5" aria-hidden="true" /> : <Moon className="size-3.5" aria-hidden="true" />}
+            {darkPreview ? 'Light specimen' : 'Dark specimen'}
+          </Button>
+        </div>
       </div>
 
       <div
-        className="border border-border p-8 transition-colors"
+        className={`border border-border p-6 sm:p-8 transition-[background-color,color,max-width] duration-200 mx-auto ${
+          frameWidth === 'mobile' ? 'max-w-[390px]' : 'w-full'
+        }`}
         style={{
           backgroundColor: bg,
           color: fg,
@@ -120,9 +167,15 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
           </div>
 
           <h2
+            className="text-balance"
             style={{
               fontFamily: displayFont,
-              fontSize: h1Spec ? `${Math.min(h1Spec.fontSizePx, 52)}px` : '44px',
+              fontSize:
+                frameWidth === 'mobile' && h1Spec?.mobileFontSizePx
+                  ? `${h1Spec.mobileFontSizePx}px`
+                  : h1Spec
+                    ? `${Math.min(h1Spec.fontSizePx, 52)}px`
+                    : '44px',
               fontWeight: h1Spec?.fontWeight ?? 600,
               lineHeight: h1Spec?.lineHeight ?? '1.08',
               letterSpacing: h1Spec?.letterSpacing ?? '-0.02em',
@@ -132,6 +185,7 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
           </h2>
 
           <p
+            className="text-pretty"
             style={{
               fontSize: bodySpec ? `${bodySpec.fontSizePx}px` : '16px',
               lineHeight: bodySpec?.lineHeight ?? '1.6',
@@ -139,7 +193,11 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
             }}
           >
             {tokens.synthesis.designPhilosophy}{' '}
-            <a href="#specimen-link" onClick={(e) => e.preventDefault()} style={{ color: linkColor, textDecoration: 'underline' }}>
+            <a
+              href="#specimen-link"
+              onClick={(e) => e.preventDefault()}
+              style={{ color: linkColor, textDecoration: 'underline' }}
+            >
               Inline token link
             </a>
             .
@@ -148,7 +206,7 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              className="px-5 py-2.5 text-sm font-medium transition-opacity hover:opacity-90 cursor-pointer"
+              className="px-5 py-2.5 text-sm font-medium transition-opacity hover:opacity-90 active:scale-[0.985] cursor-pointer"
               style={{
                 backgroundColor: accentPrimary,
                 color: accentFg,
@@ -159,7 +217,7 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
             </button>
             <button
               type="button"
-              className="px-5 py-2.5 text-sm font-medium border transition-opacity hover:opacity-80 cursor-pointer"
+              className="px-5 py-2.5 text-sm font-medium border transition-opacity hover:opacity-80 active:scale-[0.985] cursor-pointer"
               style={{
                 backgroundColor: cardBg,
                 color: fg,
@@ -171,7 +229,7 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
             </button>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 pt-2">
+          <div className={`grid gap-4 pt-2 ${frameWidth === 'mobile' ? 'grid-cols-1' : 'sm:grid-cols-2'}`}>
             <div
               className="p-5 border space-y-2"
               style={{
@@ -196,13 +254,14 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
                 borderRadius: radius,
               }}
             >
-              <label className="block text-xs font-medium" style={{ color: cardMutedFg }}>
+              <label htmlFor="specimen-input-demo" className="block text-xs font-medium" style={{ color: cardMutedFg }}>
                 Specimen Input
               </label>
               <input
+                id="specimen-input-demo"
                 type="text"
-                readOnly
-                value="name@company.com"
+                value={specimenInput}
+                onChange={(e) => setSpecimenInput(e.target.value)}
                 className="w-full px-3 py-2 text-sm border bg-transparent"
                 style={{
                   borderColor: border,
@@ -218,8 +277,12 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
               Extracted Type Scale
             </p>
             {tokens.fonts.scale.slice(0, 6).map((t, idx) => (
-              <div key={`${t.role}-${idx}`} className="flex items-baseline justify-between gap-4 py-1 border-b" style={{ borderColor: border }}>
-                <span className="text-xs font-mono" style={{ color: mutedFg }}>
+              <div
+                key={`${t.role}-${idx}`}
+                className="flex items-baseline justify-between gap-4 py-1 border-b"
+                style={{ borderColor: border }}
+              >
+                <span className="text-xs font-mono tabular-nums" style={{ color: mutedFg }}>
                   {t.role} ({t.fontSizePx}px / {t.fontWeight})
                 </span>
                 <span

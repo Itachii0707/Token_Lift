@@ -1,7 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CommandPalette } from '@/components/command-palette';
 import { CompareView } from '@/components/compare-view';
 import { DashboardClient } from '@/components/dashboard-client';
+import { LandingHero } from '@/components/landing-hero';
+import { LandingBento, LandingFaqAndCta } from '@/components/landing-sections';
 import { ResultView } from '@/components/result-view';
 import { ShowcaseSwitcher } from '@/components/showcase-switcher';
 import { StatusBadge } from '@/components/status-badge';
@@ -30,8 +33,32 @@ describe('Tokenlift UI components', () => {
       </div>
     );
     expect(screen.getByText('Queued')).toBeTruthy();
+    expect(screen.getByText('Running')).toBeTruthy();
     expect(screen.getByText('Done')).toBeTruthy();
     expect(screen.getByText('Failed')).toBeTruthy();
+  });
+
+  it('switches hero workbench specimens and toggles FAQ accordion on Landing sections', () => {
+    render(
+      <>
+        <LandingHero isAuthenticated={false} />
+        <LandingBento />
+        <LandingFaqAndCta isAuthenticated={false} />
+      </>
+    );
+
+    expect(screen.getByLabelText('Website URL to extract')).toBeTruthy();
+    expect(screen.getByText('· linear.app')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stripe' }));
+    expect(screen.getByText('· stripe.com')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'tokens.dtcg.json' }));
+    expect(screen.getByText(/"\$type": "color"/)).toBeTruthy();
+
+    const faqBtn = screen.getByRole('button', { name: /Is it safe against SSRF/i });
+    fireEvent.click(faqBtn);
+    expect(faqBtn.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('switches tabs in ResultView across Overview, Telemetry & Audit, Style guide, Exports, Markdown, and Figma', () => {
@@ -46,10 +73,16 @@ describe('Tokenlift UI components', () => {
 
     expect(screen.getByText('Design Philosophy')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Telemetry & Audit' }));
+    const overviewTab = screen.getByRole('tab', { name: 'Overview' });
+    fireEvent.keyDown(overviewTab, { key: 'ArrowRight' });
     expect(screen.getByText('WCAG 2.2 Contrast Audit')).toBeTruthy();
     expect(screen.getByText('CSS Telemetry')).toBeTruthy();
     expect(screen.getByText('Quality Findings & Linter')).toBeTruthy();
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Telemetry & Audit' }), { key: 'End' });
+    expect(screen.getByText('Tokenlift Figma Plugin')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Figma' }), { key: 'Home' });
+    expect(screen.getByText('Design Philosophy')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Style guide' }));
     expect(screen.getByText('Live Specimen')).toBeTruthy();
@@ -93,23 +126,19 @@ describe('Tokenlift UI components', () => {
     expect(screen.getByText('Cross-Page Design Drift')).toBeTruthy();
     expect(screen.getByText('accent-divergence')).toBeTruthy();
 
-    // Verify Phase 4: Responsive Breakpoint Mapping
     expect(screen.getByText('Responsive Breakpoint Mapping')).toBeTruthy();
     expect(screen.getByText('Desktop (1440px) vs Mobile (390px)')).toBeTruthy();
     expect(screen.getByText('Scale Delta')).toBeTruthy();
     expect(screen.getAllByText('Responsive').length).toBeGreaterThan(0);
 
-    // Verify Phase 5: Page Hierarchy & Template Specs
     expect(screen.getByText('Page Hierarchy & Template Specs')).toBeTruthy();
     expect(screen.getByText('3 template spec(s)')).toBeTruthy();
     expect(screen.getAllByText('homepage').length).toBeGreaterThan(0);
     expect(screen.getAllByText('pricing').length).toBeGreaterThan(0);
 
-    // Verify Phase 6: Token Inheritance & Provenance
     expect(screen.getAllByText(/Intro: \//).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/\+1 inh\./).length).toBeGreaterThan(0);
 
-    // Verify Phase 7 & 8: Whole Website Bundle button and Snapshots
     expect(screen.getByText('Website Bundle (.zip)')).toBeTruthy();
     expect(screen.getByText('Design System Version Snapshots')).toBeTruthy();
     expect(screen.getByText('Create snapshot (v1.x)')).toBeTruthy();
@@ -131,7 +160,7 @@ describe('Tokenlift UI components', () => {
     expect(screen.getByText('Open Dashboard')).toBeTruthy();
   });
 
-  it('opens AlertDialog before deleting an extraction on DashboardClient', () => {
+  it('opens AlertDialog before deleting and supports search/status filtering on DashboardClient', () => {
     render(
       <DashboardClient
         initialHistory={[
@@ -144,9 +173,30 @@ describe('Tokenlift UI components', () => {
             viewports: ['desktop'],
             created_at: '2026-11-25T10:00:00.000Z',
           },
+          {
+            id: 'ext-2',
+            url: 'https://broken.example',
+            title: 'Broken Site',
+            status: 'failed',
+            step: 'Timed out',
+            viewports: ['desktop'],
+            created_at: '2026-11-26T10:00:00.000Z',
+          },
         ]}
       />
     );
+
+    expect(screen.getByText('Linear')).toBeTruthy();
+    expect(screen.getByText('Broken Site')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'failed' }));
+    expect(screen.queryByText('Linear')).toBeNull();
+    expect(screen.getByText('Broken Site')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'all' }));
+    fireEvent.change(screen.getByLabelText('Filter extractions'), { target: { value: 'linear' } });
+    expect(screen.getByText('Linear')).toBeTruthy();
+    expect(screen.queryByText('Broken Site')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete extraction https://linear.app' }));
     expect(screen.getByRole('alertdialog')).toBeTruthy();
@@ -155,20 +205,26 @@ describe('Tokenlift UI components', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('renders CompareView when two systems are provided', () => {
+  it('renders CompareView with quantitative diff and supports Swap A/B', () => {
     render(
       <CompareView
         items={[
-          { id: '1', title: 'System A', url: 'https://a.example.com', tokens: SHOWCASE_TOKENS },
-          { id: '2', title: 'System B', url: 'https://b.example.com', tokens: SHOWCASE_TOKENS },
+          { id: '1', title: 'System Alpha', url: 'https://a.example.com', tokens: SHOWCASE_TOKENS },
+          { id: '2', title: 'System Beta', url: 'https://b.example.com', tokens: SHOWCASE_TOKENS },
         ]}
       />
     );
     expect(screen.getByText('Left System (A)')).toBeTruthy();
     expect(screen.getByText('Right System (B)')).toBeTruthy();
+    expect(screen.getByText('Quantitative Spec Diff')).toBeTruthy();
+
+    const leftSelect = screen.getByLabelText('Left System (A)') as HTMLSelectElement;
+    expect(leftSelect.value).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: /Swap left and right/i }));
+    expect(leftSelect.value).toBe('2');
   });
 
-  it('renders Extracted SVG Icons gallery and surface toggles in ResultView', () => {
+  it('renders Extracted SVG Icons gallery, filter, and surface toggles in ResultView', () => {
     render(
       <ResultView
         tokens={SHOWCASE_TOKENS}
@@ -178,8 +234,26 @@ describe('Tokenlift UI components', () => {
       />
     );
     expect(screen.getByText(/Extracted SVG Icons/)).toBeTruthy();
+    expect(screen.getByLabelText('Filter extracted SVG icons')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'checker' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'light' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'dark' })).toBeTruthy();
+  });
+
+  it('opens and filters CommandPalette on Cmd+K / Ctrl+K', async () => {
+    render(<CommandPalette />);
+    expect(screen.queryByRole('dialog', { name: 'Command palette' })).toBeNull();
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(screen.getByRole('dialog', { name: 'Command palette' })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Search commands'), { target: { value: 'stripe' } });
+    expect(screen.getByText('Inspect Stripe Showcase Spec')).toBeTruthy();
+    expect(screen.queryByText('Compare Design Systems')).toBeNull();
+
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Command palette' }), { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Command palette' })).toBeNull();
+    });
   });
 });

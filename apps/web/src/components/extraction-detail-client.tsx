@@ -42,6 +42,7 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
   const [progress, setProgress] = useState(
     initial.status === 'done' || initial.status === 'failed' ? 100 : 12
   );
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
 
@@ -67,7 +68,30 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
   };
 
   useEffect(() => {
+    setElapsedSec(0);
     if (record.status === 'done' || record.status === 'failed') return;
+
+    const timer = setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    const fetchLatest = async () => {
+      try {
+        const fullRes = await fetch(`/api/extractions/${record.id}`);
+        if (fullRes.ok) {
+          const json = (await fullRes.json()) as { extraction: ExtractionRecord };
+          setRecord(json.extraction);
+          if (json.extraction.status === 'done' || json.extraction.status === 'failed') {
+            setProgress(100);
+            if (pollTimer) clearInterval(pollTimer);
+            router.refresh();
+          }
+        }
+      } catch {
+        // ignore transient network error
+      }
+    };
 
     const es = new EventSource(`/api/extractions/${record.id}/events`);
     es.onmessage = async (event) => {
@@ -83,19 +107,22 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
 
         if (data.status === 'done' || data.status === 'failed') {
           es.close();
-          const fullRes = await fetch(`/api/extractions/${record.id}`);
-          if (fullRes.ok) {
-            const json = (await fullRes.json()) as { extraction: ExtractionRecord };
-            setRecord(json.extraction);
-          }
-          router.refresh();
+          if (pollTimer) clearInterval(pollTimer);
+          await fetchLatest();
         }
       } catch {
         // Ignore malformed SSE message
       }
     };
+    es.onerror = () => {
+      if (!pollTimer) {
+        pollTimer = setInterval(fetchLatest, 4000);
+      }
+    };
 
     return () => {
+      clearInterval(timer);
+      if (pollTimer) clearInterval(pollTimer);
       es.close();
     };
   }, [record.id, record.status, router]);
@@ -117,25 +144,24 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
 
   if (record.status === 'failed') {
     return (
-      <Card className="p-8 space-y-4 max-w-2xl mx-auto shadow-sm">
+      <Card className="p-8 space-y-4 max-w-2xl mx-auto">
         <div className="flex items-center gap-3">
-          <AlertTriangle className="h-5 w-5 text-destructive" />
+          <AlertTriangle className="size-5 text-destructive" aria-hidden="true" />
           <StatusBadge status="failed" />
         </div>
-        <h1 className="font-display text-3xl text-foreground">Could not extract {record.url}</h1>
-        {error && (
-          <p className="text-sm text-destructive">{error}</p>
-        )}
-        <p className="text-sm text-muted-foreground">
+        <h1 className="font-display text-3xl text-foreground text-balance">
+          Could not extract {record.url}
+        </h1>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <p className="text-sm text-muted-foreground text-pretty">
           {record.error || 'The target site blocked automated access or timed out.'}
         </p>
-        <div className="flex items-center gap-3">
-          <Button
-            onClick={retryExtraction}
-            disabled={retrying}
-            className="font-mono text-xs"
-          >
-            {retrying ? <RotateCcw className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button onClick={retryExtraction} disabled={retrying} className="font-mono text-xs">
+            <RotateCcw
+              className={`size-3.5 ${retrying ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
             {retrying ? 'Retrying…' : 'Try again'}
           </Button>
           <Link
@@ -150,7 +176,7 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
   }
 
   return (
-    <Card className="p-8 space-y-6 max-w-2xl mx-auto shadow-sm">
+    <Card className="p-8 space-y-6 max-w-2xl mx-auto" aria-busy="true">
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-3xl text-foreground truncate">{record.url}</h1>
         <StatusBadge status={record.status} />
@@ -159,16 +185,18 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
       <div className="space-y-2">
         <div className="h-1.5 w-full rounded-sm bg-muted overflow-hidden">
           <div
-            className="h-full bg-accent transition-all duration-300"
+            className="h-full bg-accent transition-[width] duration-300 ease-out"
             style={{ width: `${Math.max(8, progress)}%` }}
           />
         </div>
-        <div className="flex items-center justify-between font-mono text-xs text-muted-foreground">
+        <div className="flex items-center justify-between font-mono text-xs text-muted-foreground tabular-nums">
           <span className="inline-flex items-center gap-2">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+            <Loader2 className="size-3.5 animate-spin text-accent" aria-hidden="true" />
             {record.step}
           </span>
-          <span>{progress}%</span>
+          <span>
+            {elapsedSec}s · {progress}%
+          </span>
         </div>
       </div>
 
@@ -179,7 +207,8 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
           return (
             <div key={label} className="flex items-center gap-2.5 font-mono text-xs">
               <CheckCircle2
-                className={`h-3.5 w-3.5 ${completed ? 'text-success' : 'text-muted-foreground/40'}`}
+                className={`size-3.5 shrink-0 ${completed ? 'text-success' : 'text-muted-foreground/40'}`}
+                aria-hidden="true"
               />
               <span className={completed ? 'text-foreground' : 'text-muted-foreground'}>{label}</span>
             </div>

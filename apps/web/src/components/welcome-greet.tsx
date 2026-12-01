@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRight, GitCompare, Layers } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -16,36 +16,29 @@ interface WelcomeGreetProps {
 
 const CALIBRATION_SWATCHES = [
   { label: 'Paper', token: 'oklch(0.975 0.008 85)', colorClass: 'bg-background' },
-  { label: 'Card', token: 'oklch(0.99 0.005 85)', colorClass: 'bg-card' },
+  { label: 'Card', token: 'oklch(0.992 0.004 85)', colorClass: 'bg-card' },
   { label: 'Muted', token: 'oklch(0.94 0.01 85)', colorClass: 'bg-muted' },
   { label: 'Ink', token: 'oklch(0.17 0.01 60)', colorClass: 'bg-foreground' },
-  { label: 'Signal', token: 'oklch(0.66 0.2 38)', colorClass: 'bg-accent' },
+  { label: 'Signal', token: 'oklch(0.52 0.20 35)', colorClass: 'bg-accent' },
 ];
 
 export function WelcomeGreet({ displayName, provider, nextPath = '/dashboard' }: WelcomeGreetProps) {
   const router = useRouter();
-  const prefersReducedMotion = useReducedMotion();
   const [url, setUrl] = useState('');
 
   const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/dashboard';
 
-  const enter = (delay: number, y = 12) =>
-    prefersReducedMotion
-      ? { initial: false, animate: { opacity: 1, y: 0 } }
-      : {
-          initial: { opacity: 0, y },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.42, delay, ease: [0.16, 1, 0.3, 1] as const },
-        };
+  const enter = (delay: number, y = 8) => ({
+    initial: { opacity: 0, y },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.28, delay, ease: [0.16, 1, 0.3, 1] as const },
+  });
 
-  const ruleAnim = (delay: number) =>
-    prefersReducedMotion
-      ? { initial: false, animate: { scaleX: 1, opacity: 1 } }
-      : {
-          initial: { scaleX: 0, opacity: 0 },
-          animate: { scaleX: 1, opacity: 1 },
-          transition: { duration: 0.5, delay, ease: [0.16, 1, 0.3, 1] as const },
-        };
+  const ruleAnim = (delay: number) => ({
+    initial: { scaleX: 0, opacity: 0 },
+    animate: { scaleX: 1, opacity: 1 },
+    transition: { duration: 0.32, delay, ease: [0.16, 1, 0.3, 1] as const },
+  });
 
   const handleQuickLaunch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,9 +49,7 @@ export function WelcomeGreet({ displayName, provider, nextPath = '/dashboard' }:
 
   return (
     <section className="relative overflow-hidden border-b border-border">
-      <div className="pointer-events-none absolute inset-0 grid-paper opacity-60" />
-
-      <div className="relative mx-auto max-w-5xl px-5 py-16 sm:py-24 space-y-10">
+      <div className="relative mx-auto max-w-5xl px-5 py-14 sm:py-20 space-y-10">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
             <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -67,16 +58,14 @@ export function WelcomeGreet({ displayName, provider, nextPath = '/dashboard' }:
           </div>
 
           <motion.h1
-            {...enter(0.06, 14)}
+            {...enter(0.02, 8)}
             className="font-display text-4xl sm:text-6xl lg:text-7xl leading-[0.96] tracking-tight text-foreground text-balance max-w-3xl"
           >
-            <span className="font-hover-glide">
-              {displayName ? `Welcome back, ${displayName}.` : 'Tokenlift Workspace'}
-            </span>
+            {displayName ? `Welcome back, ${displayName}.` : 'Tokenlift Workspace'}
           </motion.h1>
 
           <motion.p
-            {...enter(0.14, 10)}
+            {...enter(0.06, 6)}
             className="max-w-2xl text-base sm:text-lg text-muted-foreground leading-relaxed text-pretty"
           >
             Paste any public website URL to extract its OKLCH palette, type scale, bar transitions,
@@ -86,14 +75,14 @@ export function WelcomeGreet({ displayName, provider, nextPath = '/dashboard' }:
         </div>
 
         <motion.div
-          {...ruleAnim(0.18)}
+          {...ruleAnim(0.08)}
           style={{ transformOrigin: 'left center' }}
           className="h-px w-full bg-border"
         />
 
         <div className="space-y-3">
           <motion.p
-            {...enter(0.22, 6)}
+            {...enter(0.1, 4)}
             className="font-mono text-xs text-muted-foreground"
           >
             Active surface tokens
@@ -103,23 +92,19 @@ export function WelcomeGreet({ displayName, provider, nextPath = '/dashboard' }:
             {CALIBRATION_SWATCHES.map((swatch, index) => (
               <motion.div
                 key={swatch.label}
-                {...(prefersReducedMotion
-                  ? { initial: false, animate: { opacity: 1, y: 0 } }
-                  : {
-                      initial: { opacity: 0, y: 10 },
-                      animate: { opacity: 1, y: 0 },
-                      transition: {
-                        duration: 0.35,
-                        delay: 0.24 + index * 0.04,
-                        ease: [0.16, 1, 0.3, 1] as const,
-                      },
-                    })}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.24,
+                  delay: 0.1 + index * 0.025,
+                  ease: [0.16, 1, 0.3, 1] as const,
+                }}
                 className="bg-card p-3.5 space-y-2"
               >
                 <div className={`h-7 w-full rounded-sm border border-border ${swatch.colorClass}`} />
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-medium text-foreground">{swatch.label}</span>
-                  <span className="font-mono text-[10px] text-muted-foreground truncate tabular-nums">
+                  <span className="font-mono text-[11px] text-muted-foreground truncate tabular-nums">
                     {swatch.token}
                   </span>
                 </div>
@@ -128,7 +113,7 @@ export function WelcomeGreet({ displayName, provider, nextPath = '/dashboard' }:
           </div>
         </div>
 
-        <motion.div {...enter(0.4, 10)} className="space-y-6 pt-2">
+        <motion.div {...enter(0.18, 6)} className="space-y-6 pt-2">
           <form onSubmit={handleQuickLaunch} className="flex flex-col gap-2 sm:flex-row max-w-2xl">
             <Input
               type="text"

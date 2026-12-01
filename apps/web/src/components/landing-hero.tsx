@@ -1,239 +1,353 @@
 'use client';
 
-import { Code2, Layers, ScanLine, SlidersHorizontal, Wind } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { Check, Layers, Play, SlidersHorizontal } from 'lucide-react';
+import { motion } from 'motion/react';
 import Link from 'next/link';
+import { useState } from 'react';
 import { LandingLauncher } from './landing-launcher';
+import { useToast } from './ui/toast';
 
-const PIPELINE_CAPABILITIES = [
+interface HeroSpecimen {
+  id: 'linear' | 'stripe' | 'apple';
+  label: string;
+  domain: string;
+  swatches: Array<{ hex: string; role: string }>;
+  easing: string;
+  bezier: [number, number, number, number];
+  durationMs: number;
+  inkRatio: string;
+  signalRatio: string;
+  barBehavior: string;
+  typeSummary: string;
+}
+
+const HERO_SPECIMENS: HeroSpecimen[] = [
   {
-    icon: ScanLine,
-    title: 'Browser DOM & Viewport Capture',
-    body: 'Renders desktop and mobile viewports behind SSRF DNS guards, resolves @font-face assets, strips consent overlays, and audits inner pages.',
+    id: 'linear',
+    label: 'Linear',
+    domain: 'linear.app',
+    swatches: [
+      { hex: '#08090a', role: 'surface' },
+      { hex: '#111316', role: 'card' },
+      { hex: '#f7f8f8', role: 'ink' },
+      { hex: '#5e6ad2', role: 'accent' },
+      { hex: '#8a8f98', role: 'muted' },
+    ],
+    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    bezier: [0.22, 1, 0.36, 1],
+    durationMs: 240,
+    inkRatio: '18.2:1 · AAA',
+    signalRatio: '4.68:1 · AA',
+    barBehavior: 'glass-on-scroll',
+    typeSummary: 'Inter · 64px / 16px · -0.03em',
   },
   {
-    icon: Wind,
-    title: 'Bar, Font & Motion Extraction',
-    body: 'Measures Top and Bottom Bar scroll transitions, word/heading reveals, WAAPI animations, easing curves, and hover/focus deltas.',
+    id: 'stripe',
+    label: 'Stripe',
+    domain: 'stripe.com',
+    swatches: [
+      { hex: '#ffffff', role: 'surface' },
+      { hex: '#f6f9fc', role: 'card' },
+      { hex: '#0a2540', role: 'ink' },
+      { hex: '#635bff', role: 'accent' },
+      { hex: '#425466', role: 'muted' },
+    ],
+    easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+    bezier: [0.16, 1, 0.3, 1],
+    durationMs: 220,
+    inkRatio: '15.1:1 · AAA',
+    signalRatio: '4.94:1 · AA',
+    barBehavior: 'sticky-elevate',
+    typeSummary: 'Sohne · 56px / 16px · -0.025em',
   },
   {
-    icon: Code2,
-    title: 'AI-Rebuildable design.md & Figma',
-    body: 'Compiles extracted OKLCH palettes, type scales, layout rules, and motion recipes into design.md, Tailwind v4, shadcn, and Figma variables.',
+    id: 'apple',
+    label: 'Apple',
+    domain: 'apple.com',
+    swatches: [
+      { hex: '#fbfbfd', role: 'surface' },
+      { hex: '#f5f5f7', role: 'card' },
+      { hex: '#1d1d1f', role: 'ink' },
+      { hex: '#0071e3', role: 'accent' },
+      { hex: '#6e6e73', role: 'muted' },
+    ],
+    easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+    bezier: [0.25, 0.1, 0.25, 1],
+    durationMs: 280,
+    inkRatio: '16.4:1 · AAA',
+    signalRatio: '4.65:1 · AA',
+    barBehavior: 'translucent-pin',
+    typeSummary: 'SF Pro · 56px / 17px · -0.022em',
   },
 ];
 
-const PREVIEW_SWATCHES = ['#111112', '#f4f4ed', '#f25820', '#535450', '#d2ff00'];
+function bezierSvgPath([x1, y1, x2, y2]: [number, number, number, number]): string {
+  const xStart = 6;
+  const xEnd = 114;
+  const yBottom = 38;
+  const yTop = 6;
+  const w = xEnd - xStart;
+  const h = yBottom - yTop;
+  const cx1 = (xStart + x1 * w).toFixed(1);
+  const cy1 = (yBottom - y1 * h).toFixed(1);
+  const cx2 = (xStart + x2 * w).toFixed(1);
+  const cy2 = (yBottom - y2 * h).toFixed(1);
+  return `M ${xStart} ${yBottom} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${xEnd} ${yTop}`;
+}
 
 export function LandingHero({ isAuthenticated }: { isAuthenticated: boolean }) {
-  const prefersReducedMotion = useReducedMotion();
+  const { toast } = useToast();
+  const [specimenId, setSpecimenId] = useState<'linear' | 'stripe' | 'apple'>('linear');
+  const [copiedHex, setCopiedHex] = useState<string | null>(null);
+  const [curveTick, setCurveTick] = useState(0);
 
-  const enter = (delay: number, y = 14) =>
-    prefersReducedMotion
-      ? { initial: false, animate: { opacity: 1, y: 0 } }
-      : {
-          initial: { opacity: 0, y },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.48, delay, ease: [0.16, 1, 0.3, 1] as const },
-        };
+  const specimen = HERO_SPECIMENS.find((s) => s.id === specimenId) ?? HERO_SPECIMENS[0];
+
+  const enter = (delay: number, y = 10) => ({
+    initial: { opacity: 0, y },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.36, delay, ease: [0.16, 1, 0.3, 1] as const },
+  });
+
+  const copySwatch = async (hex: string) => {
+    try {
+      await navigator.clipboard?.writeText(hex);
+    } catch {
+      // ignore clipboard errors in headless environments
+    }
+    setCopiedHex(hex);
+    toast({ title: `Copied ${hex}`, description: `${specimen.label} specimen color token` });
+    setTimeout(() => setCopiedHex(null), 1400);
+  };
 
   return (
-    <>
-      <section className="relative border-b border-border overflow-hidden">
-        {/* Theme-matched subtle ambient blueprint grid & warm paper aura */}
-        <div className="pointer-events-none absolute -inset-8 grid-paper opacity-65 ambient-grid-motion" />
-        <div className="pointer-events-none absolute -top-24 right-[-6%] size-[540px] rounded-full ambient-warm-aura" />
+    <section className="relative border-b border-border overflow-hidden">
+      <div className="relative mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-16 lg:py-20">
+        <div className="grid gap-10 lg:gap-12 lg:grid-cols-12 lg:items-center">
+          <div className="space-y-5 sm:space-y-6 lg:col-span-7 min-w-0">
+            <motion.h1
+              {...enter(0, 10)}
+              className="font-display text-4xl sm:text-5xl lg:text-[4rem] leading-[0.98] tracking-tight text-foreground text-balance"
+            >
+              Reverse-engineer any website into a{' '}
+              <span className="text-accent font-hover-glide cursor-default">design.md</span> spec
+            </motion.h1>
 
-        <div className="relative mx-auto max-w-6xl px-4 sm:px-6 py-14 sm:py-24 lg:py-28">
-          <div className="grid gap-10 lg:gap-12 lg:grid-cols-12 lg:items-center">
-            <div className="space-y-6 sm:space-y-8 lg:col-span-7 min-w-0">
-              <motion.h1
-                {...enter(0, 16)}
-                className="font-display text-4xl sm:text-6xl lg:text-7xl xl:text-[5.25rem] leading-[0.95] tracking-tight text-foreground text-balance"
-              >
-                Reverse-engineer any live website into a usable{' '}
-                <span className="italic text-accent font-hover-glide cursor-default">design.md</span>{' '}
-                spec
-              </motion.h1>
+            <motion.p
+              {...enter(0.06, 8)}
+              className="max-w-xl text-base sm:text-lg text-muted-foreground leading-relaxed text-pretty"
+            >
+              Tokenlift inspects live DOM styles, OKLCH palettes, typography scales, Top &amp; Bottom
+              bar scroll transitions, and component anatomy—outputting an AI-ready{' '}
+              <code className="font-mono text-foreground">design.md</code>, Tailwind v4 theme, shadcn
+              variables, and a free-tier Figma payload.
+            </motion.p>
 
-              <motion.p
-                {...enter(0.08, 12)}
-                className="max-w-xl text-base sm:text-lg text-muted-foreground leading-relaxed text-pretty"
-              >
-                Tokenlift inspects live DOM styles, OKLCH palettes, typography scales, Top &amp;
-                Bottom bar scroll transitions, and component anatomy—outputting an AI-ready{' '}
-                <code className="font-mono text-foreground">design.md</code>, Tailwind theme, shadcn
-                variables, and Figma payload.
-              </motion.p>
+            <motion.div
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ duration: 0.4, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              style={{ transformOrigin: 'left center' }}
+              className="h-px w-full max-w-xl bg-border"
+            />
 
-              <motion.div
-                {...(prefersReducedMotion
-                  ? { initial: false, animate: { scaleX: 1 } }
-                  : {
-                      initial: { scaleX: 0 },
-                      animate: { scaleX: 1 },
-                      transition: { duration: 0.55, delay: 0.14, ease: [0.16, 1, 0.3, 1] as const },
-                    })}
-                style={{ transformOrigin: 'left center' }}
-                className="h-px w-full max-w-xl bg-border"
+            <motion.div {...enter(0.14, 8)} className="space-y-4">
+              <LandingLauncher isAuthenticated={isAuthenticated} />
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-muted-foreground">
+                <Link href="/dashboard" className="font-hover-glide hover:text-foreground">
+                  Open workspace →
+                </Link>
+                <Link href="#examples" className="font-hover-glide hover:text-foreground">
+                  Inspect reference specs
+                </Link>
+                <span>8 export formats · WCAG 2.2 AA · SSRF guarded</span>
+              </div>
+            </motion.div>
+          </div>
+
+          {/* Interactive Live Specimen Workbench */}
+          <motion.div {...enter(0.16, 12)} className="lg:col-span-5">
+            <div className="relative overflow-hidden rounded-sm border border-border bg-card p-5 sm:p-6 space-y-5 shadow-[0px_0px_0px_1px_rgba(0,0,0,0.06),0px_1px_1px_-0.5px_rgba(0,0,0,0.06),0px_3px_3px_-1.5px_rgba(0,0,0,0.06),0px_6px_6px_-3px_rgba(0,0,0,0.06),0px_12px_12px_-6px_rgba(0,0,0,0.06),0px_24px_24px_-12px_rgba(0,0,0,0.06)] dark:shadow-none">
+              {/* Scoped blueprint dot-grid inside the live specimen frame */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-6 grid-paper opacity-35 ambient-grid-motion"
               />
 
-              <motion.div {...enter(0.18, 10)} className="space-y-3.5">
-                <LandingLauncher isAuthenticated={isAuthenticated} />
-                <div className="flex flex-wrap items-center gap-6 font-mono text-xs text-muted-foreground">
-                  <Link href="/dashboard" className="font-hover-glide hover:text-foreground">
-                    Open workspace
-                  </Link>
-                  <Link href="#examples" className="font-hover-glide hover:text-foreground">
-                    Inspect reference specs
-                  </Link>
-                </div>
-              </motion.div>
-            </div>
-
-            {/* Google Stitch-calibrated live design.md & WCAG workbench blueprint card */}
-            <motion.div
-              {...enter(0.22, 18)}
-              className="lg:col-span-5"
-            >
-              <div className="rounded-sm border border-border bg-card/95 backdrop-blur-sm p-6 space-y-5 shadow-[0px_0px_0px_1px_rgba(0,0,0,0.06),0px_1px_1px_-0.5px_rgba(0,0,0,0.06),0px_3px_3px_-1.5px_rgba(0,0,0,0.06),0px_6px_6px_-3px_rgba(0,0,0,0.06),0px_12px_12px_-6px_rgba(0,0,0,0.06),0px_24px_24px_-12px_rgba(0,0,0,0.06)] dark:shadow-none">
-                <div className="flex items-center justify-between border-b border-border pb-3.5">
+              <div className="relative space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
                   <div className="flex items-center gap-2 font-mono text-xs text-foreground">
                     <FileBadgeIcon />
                     <span className="font-hover-glide cursor-default">design.md</span>
+                    <span className="text-muted-foreground">· {specimen.domain}</span>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] text-foreground tabular-nums">
-                    OKLCH · DTCG · WCAG AA
-                  </span>
+                  <div
+                    className="inline-flex rounded-sm border border-border bg-muted/60 p-0.5"
+                    role="group"
+                    aria-label="Hero specimen selector"
+                  >
+                    {HERO_SPECIMENS.map((item) => {
+                      const active = item.id === specimen.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setSpecimenId(item.id);
+                            setCurveTick((t) => t + 1);
+                          }}
+                          className={`px-2 py-0.5 rounded-sm font-mono text-[11px] transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-card text-foreground font-semibold shadow-xs'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
+                  <div className="flex items-center justify-between font-mono text-xs text-muted-foreground">
                     <span>Extracted Palette</span>
                     <span className="tabular-nums">OKLCH + HEX</span>
                   </div>
                   <div className="grid grid-cols-5 gap-1.5">
-                    {PREVIEW_SWATCHES.map((hex) => (
-                      <div
-                        key={hex}
-                        className="group space-y-1 cursor-default"
-                      >
-                        <div
-                          className="h-9 rounded-sm border border-border transition-transform duration-200 ease-out group-hover:-translate-y-0.5"
-                          style={{ backgroundColor: hex }}
-                        />
-                        <p className="font-mono text-[10px] text-muted-foreground truncate tabular-nums">
-                          {hex}
-                        </p>
-                      </div>
-                    ))}
+                    {specimen.swatches.map((sw) => {
+                      const copied = copiedHex === sw.hex;
+                      return (
+                        <button
+                          key={`${specimen.id}-${sw.hex}`}
+                          type="button"
+                          onClick={() => copySwatch(sw.hex)}
+                          aria-label={`Copy ${sw.role} color ${sw.hex}`}
+                          className="group space-y-1 text-left cursor-pointer"
+                        >
+                          <div
+                            className="relative h-9 rounded-sm border border-border transition-transform duration-150 ease-out group-hover:-translate-y-0.5 flex items-center justify-center"
+                            style={{ backgroundColor: sw.hex }}
+                          >
+                            {copied && (
+                              <span className="inline-flex size-5 items-center justify-center rounded-full bg-card/90 text-foreground shadow-xs">
+                                <Check className="size-3" aria-hidden="true" />
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-mono text-[11px] text-muted-foreground truncate tabular-nums">
+                            {copied ? 'Copied' : sw.hex}
+                          </p>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {/* Motion dynamics curve visualizer inspired by Stitch Workbench */}
                 <div className="grid gap-3 sm:grid-cols-2 border-t border-border pt-4">
-                  <div className="rounded-sm border border-border bg-muted/35 p-3 space-y-2">
-                    <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
+                  <div className="bg-muted/45 p-3 space-y-2">
+                    <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Layers className="size-3 text-accent" aria-hidden="true" />
                         Easing Curve
                       </span>
-                      <span className="text-foreground tabular-nums">220ms</span>
+                      <button
+                        type="button"
+                        onClick={() => setCurveTick((t) => t + 1)}
+                        aria-label="Replay motion curve preview"
+                        className="inline-flex items-center gap-1 border border-border bg-card px-1.5 py-0.5 text-[11px] text-foreground hover:border-accent/60 transition-colors cursor-pointer tabular-nums"
+                      >
+                        <Play className="size-2.5 text-accent" aria-hidden="true" />
+                        {specimen.durationMs}ms
+                      </button>
                     </div>
                     <svg
-                      viewBox="0 0 120 48"
-                      className="w-full h-11 overflow-visible"
+                      viewBox="0 0 120 44"
+                      className="w-full h-10 overflow-visible"
                       aria-hidden="true"
                     >
-                      <line x1="6" y1="42" x2="114" y2="42" stroke="currentColor" strokeOpacity="0.16" strokeDasharray="2 2" />
-                      <line x1="6" y1="6" x2="6" y2="42" stroke="currentColor" strokeOpacity="0.16" strokeDasharray="2 2" />
+                      <line
+                        x1="6"
+                        y1="38"
+                        x2="114"
+                        y2="38"
+                        stroke="currentColor"
+                        strokeOpacity="0.16"
+                        strokeDasharray="2 2"
+                      />
+                      <line
+                        x1="6"
+                        y1="6"
+                        x2="6"
+                        y2="38"
+                        stroke="currentColor"
+                        strokeOpacity="0.16"
+                        strokeDasharray="2 2"
+                      />
                       <path
-                        d="M 6 42 C 24 6, 40 6, 114 6"
+                        d={bezierSvgPath(specimen.bezier)}
                         fill="none"
                         stroke="var(--accent)"
                         strokeWidth="2"
                         strokeLinecap="round"
                       />
-                      <circle cx="6" cy="42" r="2.5" fill="var(--foreground)" />
+                      <circle cx="6" cy="38" r="2.5" fill="var(--foreground)" />
                       <circle cx="114" cy="6" r="2.5" fill="var(--accent)" />
                     </svg>
-                    <p className="font-mono text-[10px] text-muted-foreground truncate">
-                      cubic-bezier(0.16, 1, 0.3, 1)
+                    <div className="relative h-1.5 w-full rounded-full bg-border overflow-hidden">
+                      <motion.div
+                        key={`${specimen.id}-${curveTick}`}
+                        initial={{ x: '-100%' }}
+                        animate={{ x: '0%' }}
+                        transition={{
+                          duration: specimen.durationMs / 1000 + 0.35,
+                          ease: specimen.bezier,
+                        }}
+                        className="h-full w-full bg-accent rounded-full"
+                      />
+                    </div>
+                    <p className="font-mono text-xs text-muted-foreground truncate">
+                      {specimen.easing}
                     </p>
                   </div>
 
-                  <div className="rounded-sm border border-border bg-muted/35 p-3 space-y-1.5">
-                    <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
+                  <div className="bg-muted/45 p-3 space-y-2">
+                    <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <SlidersHorizontal className="size-3 text-accent" aria-hidden="true" />
-                        WCAG Contrast
+                        WCAG Audit
                       </span>
-                      <span className="text-foreground font-semibold tabular-nums">100% AA</span>
+                      <span className="text-success font-semibold tabular-nums">100% AA</span>
                     </div>
-                    <div className="space-y-1 pt-1 font-mono text-[10px] tabular-nums">
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Ink / Paper</span>
-                        <span className="text-foreground">14.8:1 · AAA</span>
+                    <div className="space-y-1.5 pt-1 font-mono text-[11px] tabular-nums">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground whitespace-nowrap">Ink / BG</span>
+                        <span className="text-foreground whitespace-nowrap">{specimen.inkRatio}</span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Signal / Paper</span>
-                        <span className="text-foreground">4.92:1 · AA</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground whitespace-nowrap">Signal / BG</span>
+                        <span className="text-foreground whitespace-nowrap">{specimen.signalRatio}</span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Top Bar</span>
-                        <span className="text-accent">glass-on-scroll</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground whitespace-nowrap">Top Bar</span>
+                        <span className="text-accent whitespace-nowrap">{specimen.barBehavior}</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-sm border border-border bg-muted/45 p-3 font-mono text-[11px] text-muted-foreground leading-relaxed flex items-center justify-between gap-2">
+                <div className="border-t border-border pt-3 font-mono text-xs text-muted-foreground flex items-center justify-between gap-2">
                   <span className="truncate">
-                    <span className="text-foreground font-medium">h1:</span> Instrument Serif · kinetic-split
+                    <span className="text-foreground font-medium">Type:</span> {specimen.typeSummary}
                   </span>
-                  <span className="text-accent shrink-0 tabular-nums">Auto-LLM + SQLite</span>
+                  <span className="text-accent shrink-0 tabular-nums">DTCG · Figma</span>
                 </div>
               </div>
-            </motion.div>
-          </div>
+            </div>
+          </motion.div>
         </div>
-      </section>
-
-      <section className="border-b border-border">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-14 sm:py-16 space-y-8">
-          <h2 className="font-display text-3xl sm:text-5xl text-foreground text-balance font-hover-glide">
-            Three deterministic phases
-          </h2>
-
-          <div className="grid gap-px bg-border border border-border sm:grid-cols-2 lg:grid-cols-3 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none">
-            {PIPELINE_CAPABILITIES.map((step, idx) => {
-              const Icon = step.icon;
-              return (
-                <motion.div
-                  key={step.title}
-                  {...enter(0.12 + idx * 0.06, 10)}
-                  className="group bg-card p-6 sm:p-8 space-y-3 transition-all duration-200 hover:bg-muted/40 hover:-translate-y-0.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs text-accent tabular-nums">0{idx + 1}</span>
-                    <Icon
-                      className="size-4 text-muted-foreground transition-transform duration-200 ease-out group-hover:scale-110 group-hover:text-accent"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <h3 className="font-display text-2xl sm:text-3xl text-foreground text-balance font-hover-glide transition-transform duration-200 ease-out group-hover:translate-x-0.5">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed text-pretty">
-                    {step.body}
-                  </p>
-                </motion.div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
 

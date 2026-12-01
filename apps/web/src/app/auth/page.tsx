@@ -1,6 +1,6 @@
 'use client';
 
-import { Github } from 'lucide-react';
+import { Eye, EyeOff, Github } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useId, useState } from 'react';
 import { SiteFooter, SiteHeader } from '@/components/site-header';
@@ -37,6 +37,7 @@ function AuthFormInner() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(callbackError);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -156,7 +157,7 @@ function AuthFormInner() {
   return (
     <Card className="w-full max-w-md p-8 space-y-6">
       <div className="space-y-1.5">
-        <h1 className="font-display text-4xl text-foreground text-balance font-hover-glide">
+        <h1 className="font-display text-4xl text-foreground text-balance">
           {mode === 'signin' ? 'Sign in to Tokenlift' : 'Create your account'}
         </h1>
         <p className="text-sm text-muted-foreground text-pretty">
@@ -209,7 +210,7 @@ function AuthFormInner() {
 
       <div className="relative flex items-center py-1">
         <div className="flex-grow border-t border-border" />
-        <span className="mx-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+        <span className="mx-3 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
           or email
         </span>
         <div className="flex-grow border-t border-border" />
@@ -242,18 +243,33 @@ function AuthFormInner() {
           >
             Password
           </label>
-          <Input
-            id={passwordId}
-            type="password"
-            required
-            minLength={6}
-            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-            aria-invalid={Boolean(error)}
-            aria-describedby={error ? errorId : undefined}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-          />
+          <div className="relative">
+            <Input
+              id={passwordId}
+              type={showPassword ? 'text' : 'password'}
+              required
+              minLength={6}
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? errorId : undefined}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            >
+              {showPassword ? (
+                <EyeOff className="size-4" aria-hidden="true" />
+              ) : (
+                <Eye className="size-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
         <Button type="submit" className="w-full" disabled={busy}>
           {busy ? 'Working...' : mode === 'signin' ? 'Sign in with email' : 'Create account'}
@@ -293,7 +309,7 @@ export default function AuthPage() {
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       <SiteHeader />
-      <main className="flex-1 flex items-center justify-center px-5 py-16">
+      <main id="main-content" className="flex-1 flex items-center justify-center px-5 py-16">
         <Suspense fallback={<div className="font-mono text-xs text-muted-foreground">Loading...</div>}>
           <AuthFormInner />
         </Suspense>
