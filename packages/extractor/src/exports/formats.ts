@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import type { SvgIcon, TokensPayload } from '../types.js';
-import { generateDesignSystemMarkdown, generatePageSpecMarkdown } from './markdown.js';
+import { generateDesignSystemMarkdown, generateOfficialDesignMd, generatePageSpecMarkdown } from './markdown.js';
 
 export interface DeveloperExportFormats {
   tailwindConfig: string;
@@ -10,6 +10,7 @@ export interface DeveloperExportFormats {
   styleDictionaryJson: string;
   dtcgTokensJson: string;
   agentSkillMarkdown: string;
+  officialDesignMd: string;
   evidenceJson: string;
 }
 
@@ -191,6 +192,7 @@ ${tokens.synthesis.motionGuidelines.map((m) => `- ${m}`).join('\n')}
     styleDictionaryJson: JSON.stringify(styleDictionary, null, 2),
     dtcgTokensJson: JSON.stringify(dtcgTokens, null, 2),
     agentSkillMarkdown,
+    officialDesignMd: generateOfficialDesignMd(tokens),
     evidenceJson: JSON.stringify(evidencePayload, null, 2),
   };
 }
@@ -235,6 +237,7 @@ export async function buildWebsiteBundleZip(
   const exportsBundle = generateDeveloperExports(tokens);
 
   zip.file('design.md', rootMarkdown);
+  zip.file('DESIGN.md', exportsBundle.officialDesignMd);
   zip.file('design-system.md', rootMarkdown);
   zip.file('theme.css', exportsBundle.tailwindV4Theme);
   zip.file('tailwind.config.ts', exportsBundle.tailwindConfig);

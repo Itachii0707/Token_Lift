@@ -101,6 +101,10 @@ export function validatePublicUrl(rawInput: string): URL {
     throw new Error('Only public http:// and https:// URLs are supported.');
   }
 
+  if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
+    throw new Error('Only standard HTTP (80) and HTTPS (443) ports are allowed.');
+  }
+
   if (parsed.username || parsed.password) {
     throw new Error('URLs with embedded credentials are not allowed.');
   }
@@ -177,4 +181,25 @@ export async function assertSafePublicDestination(
     url,
     addresses: records.map((r) => r.address),
   };
+}
+
+const TRACKING_PARAM_RE = /^(utm_[a-z0-9_]+|fbclid|gclid|msclkid|mc_cid|mc_eid)$/i;
+
+/**
+ * Normalizes a public URL for deduplication and reuse lookups by lowercasing host,
+ * stripping hash fragments and tracking parameters, and trimming trailing slashes.
+ */
+export function normalizeExtractionUrl(rawInput: string): string {
+  const parsed = validatePublicUrl(rawInput);
+  parsed.hash = '';
+  for (const key of Array.from(parsed.searchParams.keys())) {
+    if (TRACKING_PARAM_RE.test(key)) {
+      parsed.searchParams.delete(key);
+    }
+  }
+  parsed.searchParams.sort();
+  if (parsed.pathname.length > 1 && parsed.pathname.endsWith('/')) {
+    parsed.pathname = parsed.pathname.replace(/\/+$/, '');
+  }
+  return parsed.toString();
 }

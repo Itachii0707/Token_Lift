@@ -16,9 +16,11 @@ import {
   generateDesignSystemMarkdown,
   generateDeveloperExports,
   generateFigmaPayload,
+  generateOfficialDesignMd,
   generatePageSpecMarkdown,
   isBlockedIp,
   normalizeColor,
+  normalizeExtractionUrl,
   parseCssText,
   pickInnerPages,
   sanitizeSvg,
@@ -708,5 +710,26 @@ describe('Component parsing, SVG sanitization & exporters', () => {
     const md = generateDesignSystemMarkdown(tokens);
     expect(md).toContain('WCAG 2.2 Contrast Audit');
     expect(md).toContain('CSS Telemetry & Automated Findings');
+
+    const officialMd = generateOfficialDesignMd(tokens);
+    expect(officialMd.startsWith('---\n')).toBe(true);
+    expect(officialMd).toContain('colors:');
+    expect(officialMd).toContain('## Overview');
+    expect(officialMd).toContain('## Colors');
+    expect(officialMd).toContain('## Typography');
+    expect(officialMd).toContain('## Layout');
+    expect(officialMd).toContain('## Elevation & Depth');
+    expect(officialMd).toContain('## Shapes');
+    expect(officialMd).toContain('## Components');
+    expect(officialMd).toContain("## Do's and Don'ts");
+    expect(exports.officialDesignMd).toBe(officialMd);
+  });
+
+  it('rejects non-standard ports and normalizes extraction URLs cleanly', () => {
+    expect(() => validatePublicUrl('https://example.com:8443/app')).toThrow(/ports/i);
+    expect(validatePublicUrl('https://example.com:443/app').toString()).toBe('https://example.com/app');
+    expect(normalizeExtractionUrl('https://Example.COM/pricing/?utm_source=x&fbclid=1&b=2&a=1#hero')).toBe(
+      'https://example.com/pricing?a=1&b=2'
+    );
   });
 });

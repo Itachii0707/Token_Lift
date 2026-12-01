@@ -360,6 +360,191 @@ ${driftSection}${cssTelemetrySection}
 
 export const generateDesignMd = generateDesignSystemMarkdown;
 
+function yamlScalar(value: string): string {
+  return JSON.stringify(value);
+}
+
+function toUnitlessLineHeight(lineHeight: string, fontSizePx: number): number {
+  const trimmed = lineHeight.trim();
+  if (trimmed.endsWith('px') && fontSizePx > 0) {
+    const px = parseFloat(trimmed);
+    if (Number.isFinite(px)) return Math.round((px / fontSizePx) * 100) / 100;
+  }
+  const numeric = parseFloat(trimmed);
+  if (Number.isFinite(numeric) && numeric > 0) {
+    if (numeric > 4 && fontSizePx > 0) return Math.round((numeric / fontSizePx) * 100) / 100;
+    return Math.round(numeric * 100) / 100;
+  }
+  return 1.5;
+}
+
+/**
+ * Generates an official Google Stitch `DESIGN.md` specification:
+ * code-serialized YAML front matter (zero LLM-invented tokens) + the 8 canonical sections in order.
+ */
+export function generateOfficialDesignMd(tokens: TokensPayload): string {
+  const byRole = (role: string) => tokens.colors.find((c) => c.role === role);
+  const surface = byRole('surface-primary')?.hex ?? tokens.colors[0]?.hex ?? '#ffffff';
+  const surfaceAlt = byRole('surface-secondary')?.hex;
+  const onSurface = byRole('text-primary')?.hex ?? '#111111';
+  const muted = byRole('text-muted')?.hex;
+  const primary = byRole('accent-primary')?.hex ?? byRole('text-primary')?.hex ?? '#2563eb';
+  const secondary = byRole('accent-secondary')?.hex;
+  const border = byRole('border-subtle')?.hex;
+
+  const colorEntries: Array<[string, string]> = [
+    ['primary', primary],
+    ...(secondary ? ([['secondary', secondary]] as Array<[string, string]>) : []),
+    ['surface', surface],
+    ...(surfaceAlt ? ([['surface-secondary', surfaceAlt]] as Array<[string, string]>) : []),
+    ['on-surface', onSurface],
+    ...(muted ? ([['neutral', muted]] as Array<[string, string]>) : []),
+    ...(border ? ([['outline', border]] as Array<[string, string]>) : []),
+  ];
+  const seenKeys = new Set(colorEntries.map(([k]) => k));
+  tokens.colors.slice(0, 8).forEach((c, idx) => {
+    const key = c.role === 'palette' ? `palette-${idx + 1}` : c.role.replace(/[^a-z0-9-]/gi, '-').toLowerCase();
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      colorEntries.push([key, c.hex]);
+    }
+  });
+
+  const roleMap: Record<string, string> = {
+    h1: 'headline-display',
+    h2: 'headline-lg',
+    h3: 'headline-md',
+    h4: 'title-md',
+    body: 'body-md',
+    small: 'body-sm',
+    button: 'label-lg',
+    nav: 'label-md',
+  };
+  const usedTypeKeys = new Set<string>();
+  const typographyLines: string[] = [];
+  for (const t of tokens.fonts.scale.slice(0, 8)) {
+    const key = roleMap[t.role] ?? t.role.replace(/[^a-z0-9-]/gi, '-').toLowerCase();
+    if (usedTypeKeys.has(key)) continue;
+    usedTypeKeys.add(key);
+    const lineHeight = toUnitlessLineHeight(t.lineHeight, t.fontSizePx);
+    const letterSpacing = t.letterSpacing === 'normal' || !t.letterSpacing ? '0em' : t.letterSpacing;
+    typographyLines.push(
+      `  ${key}:`,
+      `    fontFamily: ${yamlScalar(t.fontFamily)}`,
+      `    fontSize: ${yamlScalar(`${t.fontSizePx}px`)}`,
+      `    fontWeight: ${t.fontWeight}`,
+      `    lineHeight: ${lineHeight}`,
+      `    letterSpacing: ${yamlScalar(letterSpacing)}`
+    );
+  }
+
+  const radiusKeys = ['sm', 'md', 'lg', 'xl'];
+  const roundedLines = tokens.layout.radii.slice(0, 4).map((r, i) => `  ${radiusKeys[i] ?? `r${i + 1}`}: ${yamlScalar(r.value)}`);
+  if (!roundedLines.some((l) => l.includes('full'))) {
+    roundedLines.push('  full: "9999px"');
+  }
+
+  const spacingLines = tokens.layout.spacing.slice(0, 6).map((s) => `  ${s.name}: ${yamlScalar(`${s.px}px`)}`);
+
+  const buttonRadius = tokens.layout.radii[0]?.value ? '"{rounded.sm}"' : '"8px"';
+  const cardRadius = tokens.layout.radii[1]?.value ? '"{rounded.md}"' : buttonRadius;
+  const darkLines =
+    tokens.darkModeColors && tokens.darkModeColors.length > 0
+      ? [
+          'dark:',
+          '  colors:',
+          ...tokens.darkModeColors.slice(0, 6).map((c) => `    ${c.role}: ${yamlScalar(c.hex)}`),
+        ]
+      : [];
+
+  const yamlLines = [
+    '---',
+    'version: "1.0"',
+    `name: ${yamlScalar(tokens.meta.title || tokens.meta.finalUrl)}`,
+    `description: ${yamlScalar(tokens.synthesis.designPhilosophy)}`,
+    'colors:',
+    ...colorEntries.map(([k, v]) => `  ${k}: ${yamlScalar(v)}`),
+    ...(typographyLines.length > 0 ? ['typography:', ...typographyLines] : []),
+    'rounded:',
+    ...roundedLines,
+    ...(spacingLines.length > 0 ? ['spacing:', ...spacingLines] : []),
+    'components:',
+    '  button-primary:',
+    '    backgroundColor: "{colors.primary}"',
+    '    textColor: "{colors.surface}"',
+    ...(usedTypeKeys.has('label-lg') ? ['    typography: "{typography.label-lg}"'] : []),
+    `    rounded: ${buttonRadius}`,
+    '  card:',
+    `    backgroundColor: ${surfaceAlt ? '"{colors.surface-secondary}"' : '"{colors.surface}"'}`,
+    '    textColor: "{colors.on-surface}"',
+    `    rounded: ${cardRadius}`,
+    ...darkLines,
+    '---',
+  ];
+
+  const colorBullets = colorEntries.map(([k, v]) => `- **\`${k}\`**: \`${v}\``).join('\n');
+  const typeBullets = tokens.fonts.scale
+    .slice(0, 8)
+    .map(
+      (t) =>
+        `- **\`${roleMap[t.role] ?? t.role}\`**: ${t.fontFamily.split(',')[0].trim()} · ${t.fontSizePx}px / ${toUnitlessLineHeight(t.lineHeight, t.fontSizePx)} · weight ${t.fontWeight}`
+    )
+    .join('\n');
+  const elevationSummary =
+    tokens.layout.shadows.length > 0
+      ? tokens.layout.shadows.map((s) => `- \`${s.name}\`: \`${s.value}\``).join('\n')
+      : '- Flat / hairline-border elevation (`1px` subtle borders, no heavy drop shadows).';
+  const shapesSummary =
+    tokens.layout.radii.map((r) => `- \`${r.name}\`: \`${r.value}\``).join('\n') || '- `sm`: `4px`';
+  const componentsSummary =
+    tokens.components.length > 0
+      ? tokens.components
+          .slice(0, 6)
+          .map((c) => `- **${c.name}** (\`${c.kind}\`): ${c.layout} — tokens: ${c.tokensUsed.join(', ') || 'surface/text'}`)
+          .join('\n')
+      : '- Primary buttons and cards inherit `{colors.primary}`, `{colors.surface}`, and `{rounded.sm}`.';
+  const dosAndDonts = [
+    ...tokens.synthesis.colorUsageRules.map((r) => `- **Do:** ${r}`),
+    ...tokens.synthesis.typographyRules.map((r) => `- **Do:** ${r}`),
+    `- **Don't:** Invent hex colors outside the measured palette or mix unaligned spacing outside the ${tokens.layout.baseGridPx}px grid.`,
+  ].join('\n');
+
+  return `${yamlLines.join('\n')}
+
+## Overview
+${tokens.synthesis.designPhilosophy}
+
+> Extracted from \`${tokens.meta.finalUrl}\` (${tokens.meta.pagesScanned.length} page(s) scanned). Intended as a technical style reference, not official brand guidelines.
+
+## Colors
+${colorBullets}
+
+${tokens.synthesis.colorUsageRules.map((r) => `- ${r}`).join('\n')}
+
+## Typography
+**Detected Families:** ${tokens.fonts.families.join(', ') || 'system-ui'}
+
+${typeBullets}
+
+## Layout
+- **Base Grid:** \`${tokens.layout.baseGridPx}px\`
+- **Container Max Widths:** ${tokens.layout.containerMaxWidths.join(', ') || '1280px'}
+- **Breakpoints:** ${tokens.layout.breakpoints.slice(0, 6).join(', ') || 'Standard responsive breakpoints'}
+
+## Elevation & Depth
+${elevationSummary}
+
+## Shapes
+${shapesSummary}
+
+## Components
+${componentsSummary}
+
+## Do's and Don'ts
+${dosAndDonts}
+`;
+}
+
 /**
  * Generates an isolated Markdown specification for a specific page within the website.
  */

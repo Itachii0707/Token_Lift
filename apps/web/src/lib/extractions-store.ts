@@ -9,6 +9,7 @@ import {
   upsertToSqlite,
 } from './sqlite-store';
 import {
+  normalizeExtractionUrl,
   runExtractionPipeline,
   type FigmaPayload,
   type SvgIcon,
@@ -165,6 +166,35 @@ export function listLocalExtractions(userId?: string): LocalExtractionRecord[] {
   return records
     .filter((r) => r.user_id === userId)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+const DEFAULT_REUSE_WINDOW_MS = Number(process.env.REUSE_WINDOW_DAYS || '7') * 24 * 60 * 60 * 1000;
+
+/**
+ * Finds a recent completed extraction for the same normalized URL & user within the reuse window.
+ */
+export function findRecentLocalExtraction(
+  normalizedUrl: string,
+  userId?: string,
+  viewports?: ViewportKind[],
+  maxAgeMs = DEFAULT_REUSE_WINDOW_MS
+): LocalExtractionRecord | null {
+  const cutoff = Date.now() - maxAgeMs;
+  const candidates = listLocalExtractions(userId);
+  for (const rec of candidates) {
+    if (rec.status !== 'done') continue;
+    const createdMs = Date.parse(rec.created_at || '');
+    if (!Number.isFinite(createdMs) || createdMs < cutoff) continue;
+    if (viewports && viewports.some((v) => !rec.viewports.includes(v))) continue;
+    try {
+      if (normalizeExtractionUrl(rec.url) === normalizedUrl) {
+        return rec;
+      }
+    } catch {
+      // Ignore invalid cached URLs
+    }
+  }
+  return null;
 }
 
 export function deleteLocalExtraction(id: string): boolean {

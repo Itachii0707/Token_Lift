@@ -1,21 +1,23 @@
 import { ViewportKindSchema } from '@tokenlift/extractor/browser';
-import { assertSafePublicDestination } from '@tokenlift/extractor/url';
+import { assertSafePublicDestination, normalizeExtractionUrl } from '@tokenlift/extractor/url';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { checkRateLimit, enqueueExtractionJob, refundRateLimit } from '@/lib/queue';
 import { createSupabaseAdminClient, signScreenshotUrl } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { listLocalExtractions, runDirectExtraction } from '@/lib/extractions-store';
+import { findRecentLocalExtraction, listLocalExtractions, runDirectExtraction } from '@/lib/extractions-store';
 
 const StartExtractionSchema = z.object({
   url: z.string().min(1),
   viewports: z.array(ViewportKindSchema).min(1).max(2).default(['desktop']),
+  force: z.boolean().optional().default(false),
 });
 
 export async function GET() {
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
-    return NextResponse.json({ extractions: [] });
+    // Free local SQLite / JSON cache mode when Supabase is not configured
+    return NextResponse.json({ extractions: listLocalExtractions('usr_demo_studio') });
   }
 
   const {
@@ -105,15 +107,25 @@ export async function POST(req: Request) {
   }
 
   let safeUrl: URL;
+  let normalizedUrl: string;
   try {
     const res = await assertSafePublicDestination(parsed.data.url);
     safeUrl = res.url;
+    normalizedUrl = normalizeExtractionUrl(safeUrl.toString());
   } catch (err) {
     await refundRateLimit(userId);
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Invalid or blocked URL.' },
       { status: 400 }
     );
+  }
+
+  if (!parsed.data.force) {
+    const reused = findRecentLocalExtraction(normalizedUrl, userId, parsed.data.viewports);
+    if (reused) {
+      await refundRateLimit(userId);
+      return NextResponse.json({ id: reused.id, status: 'done', reused: true }, { status: 200 });
+    }
   }
 
   const admin = createSupabaseAdminClient();
