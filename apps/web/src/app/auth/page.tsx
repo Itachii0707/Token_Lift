@@ -171,7 +171,7 @@ function AuthFormInner() {
           size="lg"
           disabled={busy}
           className="w-full bg-accent text-accent-foreground font-mono text-xs uppercase tracking-[0.14em]"
-          onClick={() => loginViaDemo({ provider: 'github' })}
+          onClick={() => loginViaDemo({ provider: 'demo' })}
         >
           {busy ? 'Entering Workspace...' : 'Enter Workspace (1-Click Access)'}
         </Button>

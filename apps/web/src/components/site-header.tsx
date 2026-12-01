@@ -82,6 +82,10 @@ export function SiteHeader({
     } catch {
       // Ignore
     }
+    if (typeof window !== 'undefined') {
+      window.location.assign('/');
+      return;
+    }
     router.push('/');
     router.refresh();
   };

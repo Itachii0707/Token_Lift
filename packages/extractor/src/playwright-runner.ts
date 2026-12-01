@@ -141,6 +141,14 @@ async function installSsrfRouteGuard(context: BrowserContext): Promise<void> {
       return;
     }
 
+    if (
+      route.request().resourceType() === 'media' ||
+      /\.(mp4|webm|mov|avi|m4v|mp3|wav|ogg)(\?|$)/i.test(parsed.pathname)
+    ) {
+      await route.abort('blockedbyclient');
+      return;
+    }
+
     if (TRACKER_OR_NOISE_RE.test(parsed.hostname)) {
       await route.abort('blockedbyclient');
       return;
@@ -856,11 +864,23 @@ async function launchChromium(): Promise<Browser> {
     '--disable-setuid-sandbox',
     '--disable-dev-shm-usage',
     '--disable-gpu',
+    '--disable-webgl',
+    '--disable-software-rasterizer',
+    '--disable-extensions',
+    '--disable-background-networking',
+    '--disable-default-apps',
+    '--mute-audio',
+    '--no-first-run',
+    '--js-flags=--max-old-space-size=256',
   ];
   try {
     return await chromium.launch({ headless: true, args });
-  } catch {
-    return chromium.launch({ headless: true, channel: 'chrome', args });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/executable doesn't exist|executable/i.test(msg)) {
+      return chromium.launch({ headless: true, channel: 'chrome', args });
+    }
+    throw err;
   }
 }
 

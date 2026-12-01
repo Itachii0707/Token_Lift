@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
-import { DEFAULT_DEMO_USER, DEMO_COOKIE_NAME, isSupabaseConfigured } from '@/lib/demo-auth';
+import { DEMO_COOKIE_NAME, isSupabaseConfigured } from '@/lib/demo-auth';
 import { verifySessionCookie } from '@/lib/session-crypto';
 
 export async function createSupabaseServerClient() {
@@ -25,26 +25,27 @@ export async function createSupabaseServerClient() {
     });
   }
 
-  // Native Signed Session Fallback when external Supabase is not used
+  // Native Signed Session Fallback when remote Supabase credentials are not configured
   const demoCookie = cookieStore.get(DEMO_COOKIE_NAME);
-  const demoUser = verifySessionCookie(demoCookie?.value);
-  const activeUser = demoUser || DEFAULT_DEMO_USER;
+  const activeUser = verifySessionCookie(demoCookie?.value);
 
   return {
     auth: {
       async getUser() {
         return {
           data: {
-            user: {
-              id: activeUser.id,
-              email: activeUser.email,
-              user_metadata: {
-                full_name: activeUser.name,
-                name: activeUser.name,
-                user_name: activeUser.name.toLowerCase().replace(/\s+/g, ''),
-              },
-              app_metadata: { provider: activeUser.provider },
-            },
+            user: activeUser
+              ? {
+                  id: activeUser.id,
+                  email: activeUser.email,
+                  user_metadata: {
+                    full_name: activeUser.name,
+                    name: activeUser.name,
+                    user_name: activeUser.name.toLowerCase().replace(/\s+/g, ''),
+                  },
+                  app_metadata: { provider: activeUser.provider },
+                }
+              : null,
           },
           error: null,
         };
