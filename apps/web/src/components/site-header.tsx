@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { Button } from './ui/button';
 
 export function Logo() {
@@ -29,9 +30,11 @@ const NAV_LINKS = [
 
 export function SiteHeader({
   isAuthenticated = false,
+  openAccess = !isSupabaseConfigured(),
   userLabel,
 }: {
   isAuthenticated?: boolean;
+  openAccess?: boolean;
   userLabel?: string | null;
 }) {
   const router = useRouter();
@@ -173,7 +176,16 @@ export function SiteHeader({
             )}
           </Button>
 
-          {isAuthenticated ? (
+          {openAccess ? (
+            <Link
+              href="/dashboard"
+              className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-foreground hover:border-accent/60 hover:text-accent transition-all duration-150 active:scale-[0.985]"
+              title="Open-source mode — no sign-in required"
+            >
+              <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
+              OSS Mode
+            </Link>
+          ) : isAuthenticated ? (
             <div className="flex items-center gap-2">
               {userLabel && (
                 <span className="hidden sm:inline font-mono text-xs text-muted-foreground truncate max-w-28">

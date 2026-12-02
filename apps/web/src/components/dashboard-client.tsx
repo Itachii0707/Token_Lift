@@ -249,20 +249,30 @@ export function DashboardClient({
                   role="group"
                   aria-label="Filter by extraction status"
                 >
-                  {(['all', 'done', 'running', 'failed'] as const).map((status) => (
-                    <button
-                      key={status}
-                      type="button"
-                      onClick={() => setStatusFilter(status)}
-                      className={`rounded-sm px-2 py-1 uppercase transition-colors cursor-pointer ${
-                        statusFilter === status
-                          ? 'bg-card text-foreground font-semibold shadow-xs'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {status}
-                    </button>
-                  ))}
+                  {(['all', 'done', 'running', 'failed'] as const).map((status) => {
+                    const active = statusFilter === status;
+                    return (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() => setStatusFilter(status)}
+                        className={`relative rounded-sm px-2 py-1 uppercase transition-colors cursor-pointer ${
+                          active
+                            ? 'text-foreground font-semibold'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="dashboard-filter-pill"
+                            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                            className="absolute inset-0 rounded-sm bg-card shadow-xs"
+                          />
+                        )}
+                        <span className="relative z-10">{status}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </>
             )}

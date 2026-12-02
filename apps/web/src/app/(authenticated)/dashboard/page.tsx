@@ -1,4 +1,5 @@
 import { DashboardClient, type HistoryItem } from '@/components/dashboard-client';
+import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { listLocalExtractions } from '@/lib/extractions-store';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -10,11 +11,12 @@ export default async function DashboardPage({
   searchParams: Promise<{ url?: string }>;
 }) {
   const { url } = await searchParams;
+  const openAccess = !isSupabaseConfigured();
   const supabase = await createSupabaseServerClient();
 
   let history: HistoryItem[] = [];
   let activeUserId = 'usr_demo_studio';
-  if (supabase) {
+  if (supabase && !openAccess) {
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -30,7 +32,7 @@ export default async function DashboardPage({
     }
   }
 
-  // Strictly scope local extractions to the currently authenticated user (zero cross-tenant leakage)
+  // Scope local extractions consistently to open workspace ('usr_demo_studio') or signed-in Supabase user
   const localList = listLocalExtractions(activeUserId);
   const seenIds = new Set(history.map((h) => h.id));
   for (const loc of localList) {

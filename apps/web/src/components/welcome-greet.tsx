@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, GitCompare, Layers } from 'lucide-react';
+import { ArrowRight, GitCompare, Layers, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -25,6 +25,8 @@ const CALIBRATION_SWATCHES = [
 export function WelcomeGreet({ displayName, provider, nextPath = '/dashboard' }: WelcomeGreetProps) {
   const router = useRouter();
   const [url, setUrl] = useState('');
+  const [launching, setLaunching] = useState(false);
+  const [launchError, setLaunchError] = useState<string | null>(null);
 
   const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/dashboard';
 
@@ -40,11 +42,28 @@ export function WelcomeGreet({ displayName, provider, nextPath = '/dashboard' }:
     transition: { duration: 0.32, delay, ease: [0.16, 1, 0.3, 1] as const },
   });
 
-  const handleQuickLaunch = (e: React.FormEvent) => {
+  const handleQuickLaunch = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = url.trim();
-    if (!cleaned) return;
-    router.push(`/dashboard?url=${encodeURIComponent(cleaned)}`);
+    if (!cleaned || launching) return;
+    setLaunchError(null);
+    setLaunching(true);
+    try {
+      const res = await fetch('/api/extractions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: cleaned, viewports: ['desktop'] }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+      if (!res.ok || !json.id) {
+        setLaunchError(json.error || 'Could not start extraction for this URL.');
+        setLaunching(false);
+        return;
+      }
+      router.push(`/extractions/${json.id}`);
+    } catch {
+      router.push(`/dashboard?url=${encodeURIComponent(cleaned)}`);
+    }
   };
 
   return (
@@ -114,20 +133,39 @@ export function WelcomeGreet({ displayName, provider, nextPath = '/dashboard' }:
         </div>
 
         <motion.div {...enter(0.18, 6)} className="space-y-6 pt-2">
-          <form onSubmit={handleQuickLaunch} className="flex flex-col gap-2 sm:flex-row max-w-2xl">
-            <Input
-              type="text"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="Enter your URL here"
-              required
-              aria-label="Website URL to extract from welcome page"
-              className="h-11 font-mono text-sm"
-            />
-            <Button type="submit" size="lg" className="shrink-0">
-              Start extracting
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Button>
+          <form onSubmit={handleQuickLaunch} className="space-y-2 max-w-2xl">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                type="text"
+                value={url}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  if (launchError) setLaunchError(null);
+                }}
+                placeholder="Enter your URL here"
+                required
+                aria-label="Website URL to extract from welcome page"
+                className="h-11 font-mono text-sm"
+              />
+              <Button type="submit" size="lg" disabled={launching} className="shrink-0">
+                {launching ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    Extracting…
+                  </>
+                ) : (
+                  <>
+                    Start extracting
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </>
+                )}
+              </Button>
+            </div>
+            {launchError && (
+              <p role="alert" className="font-mono text-xs text-destructive">
+                {launchError}
+              </p>
+            )}
           </form>
 
           <div className="grid gap-px bg-border border border-border sm:grid-cols-3 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none">

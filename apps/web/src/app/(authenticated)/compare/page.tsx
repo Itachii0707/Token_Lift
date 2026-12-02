@@ -1,5 +1,6 @@
 import type { TokensPayload } from '@tokenlift/extractor/browser';
 import { CompareView, type CompareItem } from '@/components/compare-view';
+import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { listLocalExtractions } from '@/lib/extractions-store';
 import { SHOWCASE_PRESETS } from '@/lib/showcase';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -7,11 +8,12 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 export const dynamic = 'force-dynamic';
 
 export default async function ComparePage() {
+  const openAccess = !isSupabaseConfigured();
   const supabase = await createSupabaseServerClient();
   let userItems: CompareItem[] = [];
-  let activeUserId: string | undefined;
+  let activeUserId: string | undefined = openAccess ? 'usr_demo_studio' : undefined;
 
-  if (supabase) {
+  if (supabase && !openAccess) {
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -36,7 +38,6 @@ export default async function ComparePage() {
     }
   }
 
-  // Strictly scope local extractions to the signed-in user
   const localItems = activeUserId ? listLocalExtractions(activeUserId) : [];
   const seenIds = new Set(userItems.map((u) => u.id));
   for (const loc of localItems) {

@@ -398,9 +398,9 @@ export function ResultView({
         id={`${tabGroupId}-panel-${tab}`}
         role="tabpanel"
         aria-labelledby={`${tabGroupId}-tab-${tab}`}
-        initial={{ opacity: 0, y: 6 }}
+        initial={{ opacity: 0, y: 5 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
       >
         {tab === 'overview' && (
           <ResultOverviewTab

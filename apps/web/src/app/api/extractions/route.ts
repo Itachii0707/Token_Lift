@@ -2,6 +2,7 @@ import { ViewportKindSchema } from '@tokenlift/extractor/browser';
 import { assertSafePublicDestination, normalizeExtractionUrl } from '@tokenlift/extractor/url';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { checkRateLimit, enqueueExtractionJob, refundRateLimit } from '@/lib/queue';
 import { createSupabaseAdminClient, signScreenshotUrl } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -14,9 +15,10 @@ const StartExtractionSchema = z.object({
 });
 
 export async function GET() {
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) {
-    // Free local SQLite / JSON cache mode when Supabase is not configured
+  const openAccess = !isSupabaseConfigured();
+  const supabase = openAccess ? null : await createSupabaseServerClient();
+  if (!supabase || openAccess) {
+    // Free local SQLite / JSON cache mode when running open-source without Supabase
     return NextResponse.json({ extractions: listLocalExtractions('usr_demo_studio') });
   }
 
@@ -76,8 +78,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const openAccess = !isSupabaseConfigured();
   let user: { id: string } | null = null;
-  const supabase = await createSupabaseServerClient();
+  const supabase = openAccess ? null : await createSupabaseServerClient();
   if (supabase) {
     const {
       data: { user: authUser },
@@ -85,6 +88,9 @@ export async function POST(req: Request) {
     user = authUser;
   }
   const userId = user?.id || 'usr_demo_studio';
+  const forwardedFor = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  const rateKey = user?.id || (openAccess && (forwardedFor || realIp) ? `ip:${forwardedFor || realIp}` : userId);
 
   let body: unknown;
   try {
@@ -98,7 +104,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid input.' }, { status: 400 });
   }
 
-  const rate = await checkRateLimit(userId);
+  const rate = await checkRateLimit(rateKey);
   if (!rate.allowed) {
     return NextResponse.json(
       { error: 'Hourly extraction limit reached. Please wait a bit before starting another scan.' },
@@ -113,7 +119,7 @@ export async function POST(req: Request) {
     safeUrl = res.url;
     normalizedUrl = normalizeExtractionUrl(safeUrl.toString());
   } catch (err) {
-    await refundRateLimit(userId);
+    await refundRateLimit(rateKey);
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Invalid or blocked URL.' },
       { status: 400 }
@@ -123,7 +129,7 @@ export async function POST(req: Request) {
   if (!parsed.data.force) {
     const reused = findRecentLocalExtraction(normalizedUrl, userId, parsed.data.viewports);
     if (reused) {
-      await refundRateLimit(userId);
+      await refundRateLimit(rateKey);
       return NextResponse.json({ id: reused.id, status: 'done', reused: true }, { status: 200 });
     }
   }

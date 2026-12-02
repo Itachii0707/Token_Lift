@@ -2,21 +2,23 @@ import { LandingHero } from '@/components/landing-hero';
 import { LandingBento, LandingFaqAndCta } from '@/components/landing-sections';
 import { ShowcaseSwitcher } from '@/components/showcase-switcher';
 import { SiteFooter, SiteHeader } from '@/components/site-header';
+import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 export default async function LandingPage() {
-  const supabase = await createSupabaseServerClient();
+  const openAccess = !isSupabaseConfigured();
+  const supabase = openAccess ? null : await createSupabaseServerClient();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
   const isAuthenticated = Boolean(user);
 
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
-      <SiteHeader isAuthenticated={isAuthenticated} />
+      <SiteHeader isAuthenticated={isAuthenticated} openAccess={openAccess} />
 
       <main id="main-content" className="flex-1">
-        <LandingHero isAuthenticated={isAuthenticated} />
+        <LandingHero isAuthenticated={isAuthenticated} openAccess={openAccess} />
 
         <LandingBento />
 
@@ -34,7 +36,7 @@ export default async function LandingPage() {
           <ShowcaseSwitcher />
         </section>
 
-        <LandingFaqAndCta isAuthenticated={isAuthenticated} />
+        <LandingFaqAndCta isAuthenticated={isAuthenticated} openAccess={openAccess} />
       </main>
 
       <SiteFooter />

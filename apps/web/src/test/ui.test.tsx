@@ -11,15 +11,21 @@ import { StatusBadge } from '@/components/status-badge';
 import { WelcomeGreet } from '@/components/welcome-greet';
 import { SHOWCASE_FIGMA, SHOWCASE_ICONS, SHOWCASE_MARKDOWN, SHOWCASE_TOKENS } from '@/lib/showcase';
 
+const mockPush = vi.fn();
+const mockRefresh = vi.fn();
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
+    push: mockPush,
+    refresh: mockRefresh,
   }),
 }));
 
 afterEach(() => {
   cleanup();
+  mockPush.mockReset();
+  mockRefresh.mockReset();
+  vi.restoreAllMocks();
 });
 
 describe('Tokenlift UI components', () => {
@@ -254,6 +260,37 @@ describe('Tokenlift UI components', () => {
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Command palette' }), { key: 'Escape' });
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Command palette' })).toBeNull();
+    });
+  });
+
+  it('launches extractions directly from LandingHero without /auth redirect in openAccess mode', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ id: 'ext_live_open_123', status: 'running' }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+
+    render(
+      <>
+        <LandingHero isAuthenticated={false} openAccess />
+        <LandingFaqAndCta isAuthenticated={false} openAccess />
+      </>
+    );
+
+    const workspaceCta = screen.getByRole('link', { name: 'Open Workspace' });
+    expect(workspaceCta.getAttribute('href')).toBe('/dashboard');
+
+    const urlInput = screen.getByLabelText('Website URL to extract');
+    fireEvent.change(urlInput, { target: { value: 'https://vercel.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /Extract spec/i }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/extractions',
+        expect.objectContaining({ method: 'POST' })
+      );
+      expect(mockPush).toHaveBeenCalledWith('/extractions/ext_live_open_123');
     });
   });
 });

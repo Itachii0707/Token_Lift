@@ -166,12 +166,27 @@ function AuthFormInner() {
       </div>
 
       <div className="space-y-3">
+        {!supabaseConfigured && (
+          <div className="rounded-sm border border-accent/35 bg-accent/5 p-3 space-y-2">
+            <p className="font-mono text-xs text-foreground">
+              Open-Source Mode active — no login required.
+            </p>
+            <a
+              href={nextPath}
+              className="inline-flex h-10 w-full items-center justify-center rounded-sm bg-accent px-4 font-mono text-xs uppercase tracking-[0.14em] text-accent-foreground hover:opacity-90 transition-opacity"
+            >
+              Open Workspace Directly →
+            </a>
+          </div>
+        )}
         <Button
           type="button"
-          variant="default"
+          variant={supabaseConfigured ? 'default' : 'outline'}
           size="lg"
           disabled={busy}
-          className="w-full bg-accent text-accent-foreground font-mono text-xs uppercase tracking-[0.14em]"
+          className={`w-full font-mono text-xs uppercase tracking-[0.14em] ${
+            supabaseConfigured ? 'bg-accent text-accent-foreground' : ''
+          }`}
           onClick={() => loginViaDemo({ provider: 'demo' })}
         >
           {busy ? 'Entering Workspace...' : 'Enter Workspace (1-Click Access)'}

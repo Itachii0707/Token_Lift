@@ -63,18 +63,30 @@ export function LandingBento() {
   return (
     <section className="border-b border-border">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-20 space-y-8">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+            className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
+          >
             <h2 className="font-display text-3xl sm:text-5xl text-foreground text-balance max-w-xl">
               What one extraction compiles automatically
             </h2>
             <p className="font-mono text-xs text-muted-foreground tabular-nums">
               Desktop 1440px + Mobile 390px · Multi-page crawl
             </p>
-          </div>
+          </motion.div>
 
           <div className="grid gap-4 lg:grid-cols-12">
             {/* Tile 1: Wide DOM & Viewport Diffing */}
-            <div className="lg:col-span-7 rounded-sm border border-border bg-card p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: 0.34, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
+              className="surface-interactive lg:col-span-7 rounded-sm border border-border bg-card p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none"
+            >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-mono text-xs text-accent">
@@ -122,10 +134,16 @@ export function LandingBento() {
                   <span className="text-muted-foreground">-6%</span>
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             {/* Tile 2: Bar & Motion Telemetry */}
-            <div className="lg:col-span-5 rounded-sm border border-border bg-card p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: 0.34, delay: 0.09, ease: [0.16, 1, 0.3, 1] }}
+              className="surface-interactive lg:col-span-5 rounded-sm border border-border bg-card p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none"
+            >
               <div className="space-y-2.5">
                 <span className="inline-flex items-center gap-1.5 font-mono text-xs text-accent">
                   <Wind className="size-4" aria-hidden="true" />
@@ -154,10 +172,16 @@ export function LandingBento() {
                   <span className="text-muted-foreground tabular-nums">!important · z-index</span>
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             {/* Tile 3: Interactive Mini Code Export */}
-            <div className="lg:col-span-6 rounded-sm border border-border bg-card p-6 sm:p-8 space-y-5 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: 0.34, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+              className="surface-interactive lg:col-span-6 rounded-sm border border-border bg-card p-6 sm:p-8 space-y-5 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-mono text-xs text-accent">
                   <Code2 className="size-4" aria-hidden="true" />
@@ -165,20 +189,30 @@ export function LandingBento() {
                 </span>
                 <div className="inline-flex rounded-sm border border-border bg-muted/60 p-0.5">
                   {(Object.keys(MINI_EXPORT_SNIPPETS) as Array<keyof typeof MINI_EXPORT_SNIPPETS>).map(
-                    (key) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setMiniTab(key)}
-                        className={`px-2 py-0.5 rounded-sm font-mono text-[11px] transition-colors cursor-pointer ${
-                          miniTab === key
-                            ? 'bg-card text-foreground font-semibold'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        {key}
-                      </button>
-                    )
+                    (key) => {
+                      const active = miniTab === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setMiniTab(key)}
+                          className={`relative px-2 py-0.5 rounded-sm font-mono text-[11px] transition-colors cursor-pointer ${
+                            active
+                              ? 'text-foreground font-semibold'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="bento-mini-export-pill"
+                              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                              className="absolute inset-0 rounded-sm bg-card shadow-xs"
+                            />
+                          )}
+                          <span className="relative z-10">{key}</span>
+                        </button>
+                      );
+                    }
                   )}
                 </div>
               </div>
@@ -187,13 +221,25 @@ export function LandingBento() {
                 Drop extracted tokens straight into code
               </h3>
 
-              <pre className="overflow-x-auto bg-muted/45 p-3.5 font-mono text-xs leading-relaxed text-foreground">
+              <motion.pre
+                key={miniTab}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-x-auto bg-muted/45 p-3.5 font-mono text-xs leading-relaxed text-foreground"
+              >
                 {MINI_EXPORT_SNIPPETS[miniTab]}
-              </pre>
-            </div>
+              </motion.pre>
+            </motion.div>
 
             {/* Tile 4: Free-tier Figma Starter Plugin */}
-            <div className="lg:col-span-6 rounded-sm border border-border bg-card p-6 sm:p-8 flex flex-col justify-between gap-5 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: 0.34, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              className="surface-interactive lg:col-span-6 rounded-sm border border-border bg-card p-6 sm:p-8 flex flex-col justify-between gap-5 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none"
+            >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-mono text-xs text-accent">
@@ -215,21 +261,28 @@ export function LandingBento() {
                 {['Color Vars', 'Spacing FLOAT', 'Text Styles', 'SVG Icons'].map((item) => (
                   <div
                     key={item}
-                    className="bg-muted/45 px-2.5 py-2 text-center text-foreground"
+                    className="bg-muted/45 px-2.5 py-2 text-center text-foreground transition-colors hover:bg-muted"
                   >
                     {item}
                   </div>
                 ))}
               </div>
-            </div>
+            </motion.div>
           </div>
         </div>
       </section>
   );
 }
 
-export function LandingFaqAndCta({ isAuthenticated }: { isAuthenticated: boolean }) {
+export function LandingFaqAndCta({
+  isAuthenticated,
+  openAccess = false,
+}: {
+  isAuthenticated: boolean;
+  openAccess?: boolean;
+}) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const directWorkspace = openAccess || isAuthenticated;
 
   return (
     <>
@@ -297,14 +350,14 @@ export function LandingFaqAndCta({ isAuthenticated }: { isAuthenticated: boolean
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
-              href={isAuthenticated ? '/dashboard' : '/auth?next=%2Fdashboard'}
-              className="inline-flex h-11 items-center gap-2 rounded-sm bg-accent px-5 font-mono text-xs uppercase tracking-[0.14em] text-accent-foreground hover:opacity-90 transition-opacity"
+              href={directWorkspace ? '/dashboard' : '/auth?next=%2Fdashboard'}
+              className="inline-flex h-11 items-center gap-2 rounded-sm bg-accent px-5 font-mono text-xs uppercase tracking-[0.14em] text-accent-foreground hover:opacity-90 transition-all duration-150 active:scale-[0.985]"
             >
-              {isAuthenticated ? 'Open Workspace' : 'Extract a Website'}
+              {directWorkspace ? 'Open Workspace' : 'Extract a Website'}
             </Link>
             <Link
               href="/compare"
-              className="inline-flex h-11 items-center rounded-sm border border-border bg-card px-4 font-mono text-xs text-foreground hover:bg-muted transition-colors"
+              className="inline-flex h-11 items-center rounded-sm border border-border bg-card px-4 font-mono text-xs text-foreground hover:bg-muted transition-all duration-150 active:scale-[0.985]"
             >
               Compare Systems
             </Link>

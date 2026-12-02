@@ -2,6 +2,7 @@
 
 import type { ExtractionProgressEvent, FigmaPayload, SvgIcon, TokensPayload } from '@tokenlift/extractor/browser';
 import { AlertTriangle, CheckCircle2, Loader2, RotateCcw } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -71,20 +72,22 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
     setElapsedSec(0);
     if (record.status === 'done' || record.status === 'failed') return;
 
+    let cancelled = false;
     const timer = setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
 
-    let pollTimer: ReturnType<typeof setInterval> | null = null;
     const fetchLatest = async () => {
       try {
-        const fullRes = await fetch(`/api/extractions/${record.id}`);
-        if (fullRes.ok) {
-          const json = (await fullRes.json()) as { extraction: ExtractionRecord };
+        const fullRes = await fetch(`/api/extractions/${record.id}`, { cache: 'no-store' });
+        if (fullRes.ok && !cancelled) {
+          const json = (await fullRes.json()) as { extraction: ExtractionRecord & { progress?: number } };
           setRecord(json.extraction);
+          if (typeof json.extraction.progress === 'number') {
+            setProgress(json.extraction.progress);
+          }
           if (json.extraction.status === 'done' || json.extraction.status === 'failed') {
             setProgress(100);
-            if (pollTimer) clearInterval(pollTimer);
             router.refresh();
           }
         }
@@ -93,10 +96,14 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
       }
     };
 
+    // Always keep lightweight backup polling active alongside SSE so proxy buffering can never stall progress
+    const pollTimer = setInterval(fetchLatest, 2500);
+
     const es = new EventSource(`/api/extractions/${record.id}/events`);
     es.onmessage = async (event) => {
       try {
         const data = JSON.parse(event.data) as ExtractionProgressEvent;
+        if (cancelled) return;
         setProgress(data.progress);
         setRecord((prev) => ({
           ...prev,
@@ -107,7 +114,7 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
 
         if (data.status === 'done' || data.status === 'failed') {
           es.close();
-          if (pollTimer) clearInterval(pollTimer);
+          clearInterval(pollTimer);
           await fetchLatest();
         }
       } catch {
@@ -115,14 +122,13 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
       }
     };
     es.onerror = () => {
-      if (!pollTimer) {
-        pollTimer = setInterval(fetchLatest, 4000);
-      }
+      void fetchLatest();
     };
 
     return () => {
+      cancelled = true;
       clearInterval(timer);
-      if (pollTimer) clearInterval(pollTimer);
+      clearInterval(pollTimer);
       es.close();
     };
   }, [record.id, record.status, router]);
@@ -176,45 +182,75 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
   }
 
   return (
-    <Card className="p-8 space-y-6 max-w-2xl mx-auto" aria-busy="true">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-3xl text-foreground truncate">{record.url}</h1>
-        <StatusBadge status={record.status} />
-      </div>
-
-      <div className="space-y-2">
-        <div className="h-1.5 w-full rounded-sm bg-muted overflow-hidden">
-          <div
-            className="h-full bg-accent transition-[width] duration-300 ease-out"
-            style={{ width: `${Math.max(8, progress)}%` }}
-          />
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+    >
+      <Card className="p-8 space-y-6 max-w-2xl mx-auto" aria-busy="true">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display text-3xl text-foreground truncate">{record.url}</h1>
+          <StatusBadge status={record.status} />
         </div>
-        <div className="flex items-center justify-between font-mono text-xs text-muted-foreground tabular-nums">
-          <span className="inline-flex items-center gap-2">
-            <Loader2 className="size-3.5 animate-spin text-accent" aria-hidden="true" />
-            {record.step}
-          </span>
-          <span>
-            {elapsedSec}s · {progress}%
-          </span>
-        </div>
-      </div>
 
-      <div className="space-y-2 border-t border-border pt-4">
-        {PIPELINE_STEPS.map((label, idx) => {
-          const threshold = (idx + 1) * 13;
-          const completed = progress >= threshold;
-          return (
-            <div key={label} className="flex items-center gap-2.5 font-mono text-xs">
-              <CheckCircle2
-                className={`size-3.5 shrink-0 ${completed ? 'text-success' : 'text-muted-foreground/40'}`}
-                aria-hidden="true"
-              />
-              <span className={completed ? 'text-foreground' : 'text-muted-foreground'}>{label}</span>
-            </div>
-          );
-        })}
-      </div>
-    </Card>
+        <div className="space-y-2">
+          <div className="h-1.5 w-full rounded-sm bg-muted overflow-hidden">
+            <motion.div
+              className="h-full w-full bg-accent"
+              style={{ transformOrigin: 'left center' }}
+              initial={{ scaleX: 0.08 }}
+              animate={{ scaleX: Math.max(0.08, Math.min(1, progress / 100)) }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            />
+          </div>
+          <div className="flex items-center justify-between font-mono text-xs text-muted-foreground tabular-nums">
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <Loader2 className="size-3.5 shrink-0 animate-spin text-accent" aria-hidden="true" />
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={record.step}
+                  initial={{ opacity: 0, y: 3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -3 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className="truncate"
+                >
+                  {record.step}
+                </motion.span>
+              </AnimatePresence>
+            </span>
+            <span className="shrink-0">
+              {elapsedSec}s · {progress}%
+            </span>
+          </div>
+        </div>
+
+        <div className="space-y-2 border-t border-border pt-4">
+          {PIPELINE_STEPS.map((label, idx) => {
+            const threshold = (idx + 1) * 13;
+            const completed = progress >= threshold;
+            return (
+              <motion.div
+                key={label}
+                initial={{ opacity: 0, x: -4 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.2, delay: idx * 0.03, ease: [0.16, 1, 0.3, 1] }}
+                className="flex items-center gap-2.5 font-mono text-xs"
+              >
+                <CheckCircle2
+                  className={`size-3.5 shrink-0 transition-all duration-200 ${
+                    completed ? 'text-success scale-100' : 'text-muted-foreground/40 scale-95'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className={`transition-colors duration-200 ${completed ? 'text-foreground' : 'text-muted-foreground'}`}>
+                  {label}
+                </span>
+              </motion.div>
+            );
+          })}
+        </div>
+      </Card>
+    </motion.div>
   );
 }

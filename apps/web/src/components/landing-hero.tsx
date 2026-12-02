@@ -7,6 +7,8 @@ import { useState } from 'react';
 import { LandingLauncher } from './landing-launcher';
 import { useToast } from './ui/toast';
 
+const HERO_PHRASES = ['Reverse-engineer', 'any website', 'into a'];
+
 interface HeroSpecimen {
   id: 'linear' | 'stripe' | 'apple';
   label: string;
@@ -95,7 +97,13 @@ function bezierSvgPath([x1, y1, x2, y2]: [number, number, number, number]): stri
   return `M ${xStart} ${yBottom} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${xEnd} ${yTop}`;
 }
 
-export function LandingHero({ isAuthenticated }: { isAuthenticated: boolean }) {
+export function LandingHero({
+  isAuthenticated,
+  openAccess = false,
+}: {
+  isAuthenticated: boolean;
+  openAccess?: boolean;
+}) {
   const { toast } = useToast();
   const [specimenId, setSpecimenId] = useState<'linear' | 'stripe' | 'apple'>('linear');
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
@@ -125,16 +133,47 @@ export function LandingHero({ isAuthenticated }: { isAuthenticated: boolean }) {
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-16 lg:py-20">
         <div className="grid gap-10 lg:gap-12 lg:grid-cols-12 lg:items-center">
           <div className="space-y-5 sm:space-y-6 lg:col-span-7 min-w-0">
-            <motion.h1
-              {...enter(0, 10)}
-              className="font-display text-4xl sm:text-5xl lg:text-[4rem] leading-[0.98] tracking-tight text-foreground text-balance"
-            >
-              Reverse-engineer any website into a{' '}
-              <span className="text-accent font-hover-glide cursor-default">design.md</span> spec
-            </motion.h1>
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[4rem] leading-[0.98] tracking-tight text-foreground text-balance">
+              {HERO_PHRASES.map((phrase, idx) => (
+                <span key={phrase} className="inline-block overflow-hidden align-bottom mr-[0.22em]">
+                  <motion.span
+                    initial={{ y: '105%', opacity: 0 }}
+                    animate={{ y: '0%', opacity: 1 }}
+                    transition={{
+                      duration: 0.42,
+                      delay: idx * 0.055,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    className="inline-block"
+                  >
+                    {phrase}
+                  </motion.span>
+                </span>
+              ))}
+              <span className="inline-block overflow-hidden align-bottom mr-[0.22em]">
+                <motion.span
+                  initial={{ y: '105%', opacity: 0 }}
+                  animate={{ y: '0%', opacity: 1 }}
+                  transition={{ duration: 0.44, delay: 0.17, ease: [0.16, 1, 0.3, 1] }}
+                  className="inline-block text-accent font-kinetic-underline font-hover-glide cursor-default"
+                >
+                  design.md
+                </motion.span>
+              </span>
+              <span className="inline-block overflow-hidden align-bottom">
+                <motion.span
+                  initial={{ y: '105%', opacity: 0 }}
+                  animate={{ y: '0%', opacity: 1 }}
+                  transition={{ duration: 0.44, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  className="inline-block"
+                >
+                  spec
+                </motion.span>
+              </span>
+            </h1>
 
             <motion.p
-              {...enter(0.06, 8)}
+              {...enter(0.14, 8)}
               className="max-w-xl text-base sm:text-lg text-muted-foreground leading-relaxed text-pretty"
             >
               Tokenlift inspects live DOM styles, OKLCH palettes, typography scales, Top &amp; Bottom
@@ -146,13 +185,13 @@ export function LandingHero({ isAuthenticated }: { isAuthenticated: boolean }) {
             <motion.div
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
-              transition={{ duration: 0.4, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.42, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
               style={{ transformOrigin: 'left center' }}
               className="h-px w-full max-w-xl bg-border"
             />
 
-            <motion.div {...enter(0.14, 8)} className="space-y-4">
-              <LandingLauncher isAuthenticated={isAuthenticated} />
+            <motion.div {...enter(0.22, 8)} className="space-y-4">
+              <LandingLauncher isAuthenticated={isAuthenticated} openAccess={openAccess} />
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-muted-foreground">
                 <Link href="/dashboard" className="font-hover-glide hover:text-foreground">
                   Open workspace →
@@ -196,13 +235,20 @@ export function LandingHero({ isAuthenticated }: { isAuthenticated: boolean }) {
                             setSpecimenId(item.id);
                             setCurveTick((t) => t + 1);
                           }}
-                          className={`px-2 py-0.5 rounded-sm font-mono text-[11px] transition-colors cursor-pointer ${
+                          className={`relative px-2 py-0.5 rounded-sm font-mono text-[11px] transition-colors cursor-pointer ${
                             active
-                              ? 'bg-card text-foreground font-semibold shadow-xs'
+                              ? 'text-foreground font-semibold'
                               : 'text-muted-foreground hover:text-foreground'
                           }`}
                         >
-                          {item.label}
+                          {active && (
+                            <motion.span
+                              layoutId="hero-specimen-pill"
+                              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                              className="absolute inset-0 rounded-sm bg-card shadow-xs"
+                            />
+                          )}
+                          <span className="relative z-10">{item.label}</span>
                         </button>
                       );
                     })}
@@ -214,13 +260,22 @@ export function LandingHero({ isAuthenticated }: { isAuthenticated: boolean }) {
                     <span>Extracted Palette</span>
                     <span className="tabular-nums">OKLCH + HEX</span>
                   </div>
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {specimen.swatches.map((sw) => {
+                  <motion.div
+                    key={specimen.id}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                    className="grid grid-cols-5 gap-1.5"
+                  >
+                    {specimen.swatches.map((sw, idx) => {
                       const copied = copiedHex === sw.hex;
                       return (
-                        <button
+                        <motion.button
                           key={`${specimen.id}-${sw.hex}`}
                           type="button"
+                          initial={{ opacity: 0, scale: 0.96 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          transition={{ duration: 0.18, delay: idx * 0.025, ease: [0.16, 1, 0.3, 1] }}
                           onClick={() => copySwatch(sw.hex)}
                           aria-label={`Copy ${sw.role} color ${sw.hex}`}
                           className="group space-y-1 text-left cursor-pointer"
@@ -238,10 +293,10 @@ export function LandingHero({ isAuthenticated }: { isAuthenticated: boolean }) {
                           <p className="font-mono text-[11px] text-muted-foreground truncate tabular-nums">
                             {copied ? 'Copied' : sw.hex}
                           </p>
-                        </button>
+                        </motion.button>
                       );
                     })}
-                  </div>
+                  </motion.div>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2 border-t border-border pt-4">
@@ -284,12 +339,19 @@ export function LandingHero({ isAuthenticated }: { isAuthenticated: boolean }) {
                         strokeOpacity="0.16"
                         strokeDasharray="2 2"
                       />
-                      <path
+                      <motion.path
+                        key={`curve-${specimen.id}-${curveTick}`}
                         d={bezierSvgPath(specimen.bezier)}
                         fill="none"
                         stroke="var(--accent)"
                         strokeWidth="2"
                         strokeLinecap="round"
+                        initial={{ pathLength: 0, opacity: 0.35 }}
+                        animate={{ pathLength: 1, opacity: 1 }}
+                        transition={{
+                          duration: specimen.durationMs / 1000 + 0.32,
+                          ease: specimen.bezier,
+                        }}
                       />
                       <circle cx="6" cy="38" r="2.5" fill="var(--foreground)" />
                       <circle cx="114" cy="6" r="2.5" fill="var(--accent)" />
@@ -297,8 +359,9 @@ export function LandingHero({ isAuthenticated }: { isAuthenticated: boolean }) {
                     <div className="relative h-1.5 w-full rounded-full bg-border overflow-hidden">
                       <motion.div
                         key={`${specimen.id}-${curveTick}`}
-                        initial={{ x: '-100%' }}
-                        animate={{ x: '0%' }}
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: 1 }}
+                        style={{ transformOrigin: 'left center' }}
                         transition={{
                           duration: specimen.durationMs / 1000 + 0.35,
                           ease: specimen.bezier,
@@ -336,12 +399,18 @@ export function LandingHero({ isAuthenticated }: { isAuthenticated: boolean }) {
                   </div>
                 </div>
 
-                <div className="border-t border-border pt-3 font-mono text-xs text-muted-foreground flex items-center justify-between gap-2">
+                <motion.div
+                  key={`type-${specimen.id}`}
+                  initial={{ opacity: 0, y: 3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className="border-t border-border pt-3 font-mono text-xs text-muted-foreground flex items-center justify-between gap-2"
+                >
                   <span className="truncate">
                     <span className="text-foreground font-medium">Type:</span> {specimen.typeSummary}
                   </span>
                   <span className="text-accent shrink-0 tabular-nums">DTCG · Figma</span>
-                </div>
+                </motion.div>
               </div>
             </div>
           </motion.div>

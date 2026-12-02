@@ -112,6 +112,45 @@
   transform: scaleX(1);
 }
 
+/* Kinetic display underline pulse for emphasis words */
+@keyframes kineticInkSwipe {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.2;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.font-kinetic-underline {
+  position: relative;
+  display: inline-block;
+}
+
+.font-kinetic-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.04em;
+  height: 2px;
+  background-color: var(--accent);
+  transform-origin: left center;
+  animation: kineticInkSwipe 520ms 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Tactile card surface lift (compositor-only transform + border/shadow) */
+.surface-interactive {
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease-out, box-shadow 220ms ease-out;
+}
+
+.surface-interactive:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: color-mix(in oklch, var(--accent) 40%, var(--border));
+}
+
 .nav-link-glide {
   position: relative;
   transition: color 160ms ease-out;
@@ -213,7 +252,8 @@ body {
   html {
     scroll-behavior: auto;
   }
-  .ambient-grid-motion {
+  .ambient-grid-motion,
+  .font-kinetic-underline::after {
     animation: none !important;
   }
   *,
