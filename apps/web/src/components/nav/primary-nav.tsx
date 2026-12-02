@@ -49,6 +49,7 @@ export function PrimaryNav({
   const router = useRouter();
   const pathname = usePathname();
   const [dark, setDark] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { scrollYProgress } = useScroll();
@@ -59,17 +60,29 @@ export function PrimaryNav({
   });
 
   useEffect(() => {
+    setMounted(true);
     const syncTheme = () => {
       const stored =
         typeof window !== 'undefined' ? localStorage.getItem('tokenlift-theme') : null;
-      const hasClass = document.documentElement.classList.contains('dark');
-      const nextDark = stored === 'dark' || hasClass;
-      if (stored === 'dark') {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const nextDark = stored === 'dark' || (!stored && prefersDark);
+      if (nextDark) {
         document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
       }
       setDark(nextDark);
     };
     syncTheme();
+
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemThemeChange = () => {
+      const stored = localStorage.getItem('tokenlift-theme');
+      if (!stored) {
+        syncTheme();
+      }
+    };
+    mediaQuery.addEventListener('change', onSystemThemeChange);
 
     const onThemeChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ dark?: boolean }>).detail;
@@ -83,6 +96,7 @@ export function PrimaryNav({
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('tokenlift:theme-changed', onThemeChanged);
     return () => {
+      mediaQuery.removeEventListener('change', onSystemThemeChange);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('tokenlift:theme-changed', onThemeChanged);
     };
@@ -95,8 +109,13 @@ export function PrimaryNav({
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
-    document.documentElement.classList.toggle('dark', next);
-    localStorage.setItem('tokenlift-theme', next ? 'dark' : 'light');
+    if (next) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('tokenlift-theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('tokenlift-theme', 'light');
+    }
     window.dispatchEvent(new CustomEvent('tokenlift:theme-changed', { detail: { dark: next } }));
   };
 
@@ -128,15 +147,15 @@ export function PrimaryNav({
 
   return (
     <header
-      className={`sticky top-0 z-40 border-b transition-[background-color,border-color,backdrop-filter,box-shadow] duration-200 ease-out ${
+      className={`sticky top-0 z-40 border-b transition-[background-color,border-color,backdrop-filter,box-shadow] duration-300 ease-out ${
         scrolled
-          ? 'border-border bg-background/90 backdrop-blur-lg shadow-[0_6px_24px_-8px_rgba(23,22,20,0.1)] dark:shadow-[0_6px_24px_-8px_rgba(0,0,0,0.45)]'
-          : 'border-border/75 bg-background/95'
+          ? 'border-border bg-background/92 backdrop-blur-xl shadow-[0_8px_32px_-10px_rgba(23,22,20,0.12)] dark:shadow-[0_8px_32px_-10px_rgba(0,0,0,0.5)]'
+          : 'border-border/60 bg-background/96 backdrop-blur-md'
       }`}
     >
       <div className="mx-auto flex h-14 sm:h-15 max-w-6xl items-center justify-between gap-2 px-4 sm:px-5">
         <Logo />
-        <nav aria-label="Primary" className="flex items-center gap-2 sm:gap-4">
+        <nav aria-label="Primary" className="flex items-center gap-1 sm:gap-3">
           {NAV_LINKS.map((item) => {
             const active =
               pathname === item.href ||
@@ -145,8 +164,10 @@ export function PrimaryNav({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative hidden sm:inline-flex h-14 sm:h-15 items-center font-mono text-[11px] sm:text-xs uppercase tracking-[0.12em] sm:tracking-[0.14em] transition-colors duration-150 ${
-                  active ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'
+                className={`relative hidden sm:inline-flex h-14 sm:h-15 items-center justify-center px-3 font-mono text-[11px] sm:text-xs uppercase tracking-[0.12em] sm:tracking-[0.14em] transition-all duration-200 ${
+                  active
+                    ? 'text-foreground font-medium bg-accent/10 rounded-sm border border-accent/20'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
                 }`}
               >
                 {item.label}
@@ -154,7 +175,7 @@ export function PrimaryNav({
                   <motion.span
                     layoutId="header-active-nav"
                     transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                    className="absolute inset-x-0 bottom-0 h-[2px] bg-accent"
+                    className="absolute inset-x-0 bottom-0 h-[2px] bg-accent rounded-t-sm"
                   />
                 )}
               </Link>

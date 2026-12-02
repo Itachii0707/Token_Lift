@@ -116,6 +116,7 @@ export function Hero({
   const errorId = useId();
   const [url, setUrl] = useState('');
   const [launching, setLaunching] = useState(false);
+  const [launchProgress, setLaunchProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [specimenId, setSpecimenId] = useState<'linear' | 'stripe' | 'apple'>('linear');
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
@@ -134,22 +135,33 @@ export function Hero({
     }
 
     setLaunching(true);
+    setLaunchProgress(0);
     try {
+      // Simulate extraction progress for visual feedback
+      const progressInterval = setInterval(() => {
+        setLaunchProgress((p) => (p < 85 ? p + 12 : p));
+      }, 150);
+
       const res = await fetch('/api/extractions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: cleaned, viewports: ['desktop'] }),
       });
+      clearInterval(progressInterval);
+      setLaunchProgress(100);
+
       const json = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok || !json.id) {
         setError(json.error || 'Could not start extraction for this URL.');
         setLaunching(false);
+        setLaunchProgress(0);
         return;
       }
       router.push(`/extractions/${json.id}`);
     } catch {
       setError('Network error starting extraction. Check your connection and retry.');
       setLaunching(false);
+      setLaunchProgress(0);
     }
   };
 
@@ -254,9 +266,10 @@ export function Hero({
                     1440px
                   </span>
                 </div>
-                <Button type="submit" size="lg" disabled={launching} className="shrink-0 group">
+                <Button type="submit" size="lg" disabled={launching} className="shrink-0 group relative overflow-hidden">
                   {launching ? (
                     <>
+                      <div className="absolute left-0 top-0 h-full bg-accent/20 origin-left" style={{ transform: `scaleX(${launchProgress / 100})` }} />
                       <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                       Extracting…
                     </>

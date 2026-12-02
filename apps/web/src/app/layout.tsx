@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   },
 };
 
-const THEME_INIT_SCRIPT = `try{if(localStorage.getItem('tokenlift-theme')==='dark'){document.documentElement.classList.add('dark');}}catch(e){}`;
+const THEME_INIT_SCRIPT = `try{const stored=localStorage.getItem('tokenlift-theme');const prefersDark=window.matchMedia('(prefers-color-scheme: dark)').matches;if(stored==='dark'||(!stored&&prefersDark)){document.documentElement.classList.add('dark');}else if(stored==='light'){document.documentElement.classList.remove('dark');}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -47,6 +47,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to content
         </a>
+        <div className="ambient-glow" aria-hidden="true" />
+        <div className="floating-particle" style={{ top: '18%', left: '12%', animationDelay: '0s' }} aria-hidden="true" />
+        <div className="floating-particle" style={{ top: '42%', left: '78%', animationDelay: '3.5s' }} aria-hidden="true" />
+        <div className="floating-particle" style={{ top: '68%', left: '35%', animationDelay: '7s' }} aria-hidden="true" />
+        <div className="floating-particle" style={{ top: '12%', left: '88%', animationDelay: '10.5s' }} aria-hidden="true" />
+        <div className="floating-particle" style={{ top: '82%', left: '62%', animationDelay: '14s' }} aria-hidden="true" />
         <AppProviders>
           <PageTransition>{children}</PageTransition>
         </AppProviders>
