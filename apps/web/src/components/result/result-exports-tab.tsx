@@ -7,6 +7,7 @@ import {
   type TokensPayload,
 } from '@tokenlift/extractor/browser';
 import { Check, Copy, Download } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useState } from 'react';
 import { triggerTextDownload } from '@/lib/download';
 import { Button } from '../ui/button';
@@ -158,9 +159,15 @@ export function ResultExportsTab({
             </Button>
           </div>
         </div>
-        <pre className="overflow-x-auto text-xs font-mono leading-relaxed text-foreground max-h-[520px] rounded-sm bg-muted/35 p-3">
+        <motion.pre
+          key={exportFormat}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+          className="overflow-x-auto text-xs font-mono leading-relaxed text-foreground max-h-[520px] rounded-sm bg-muted/35 p-3"
+        >
           {currentExport.code}
-        </pre>
+        </motion.pre>
       </Card>
     </div>
   );

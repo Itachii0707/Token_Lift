@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getLocalExtraction, deleteLocalExtraction } from '@/lib/extractions-store';
 import { signScreenshotUrl } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { getActiveWorkspaceId } from '@/lib/workspace';
 
 export async function GET(
   _req: Request,
@@ -9,12 +10,12 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const supabase = await createSupabaseServerClient();
-  const currentUserId = supabase ? (await supabase.auth.getUser()).data.user?.id : undefined;
+  const currentUserId = await getActiveWorkspaceId();
 
   // 1. Check local extractions store first (respect ownership or public share flag)
   const local = getLocalExtraction(id);
   if (local) {
-    if (local.user_id && currentUserId && local.user_id !== currentUserId && !local.is_public) {
+    if (local.user_id && local.user_id !== currentUserId && !local.is_public) {
       return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
     }
     return NextResponse.json({
@@ -52,12 +53,12 @@ export async function DELETE(
 ) {
   const { id } = await context.params;
   const supabase = await createSupabaseServerClient();
-  const currentUser = supabase ? (await supabase.auth.getUser()).data.user : null;
+  const currentUserId = await getActiveWorkspaceId();
 
-  // Handle local extractions deletion with owner check
+  // Handle local extractions deletion with strict owner check
   const local = getLocalExtraction(id);
   if (local) {
-    if (local.user_id && currentUser?.id && local.user_id !== currentUser.id) {
+    if (local.user_id && local.user_id !== currentUserId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
     deleteLocalExtraction(id);
@@ -72,6 +73,7 @@ export async function DELETE(
     return NextResponse.json({ deleted: true });
   }
 
+  const currentUser = (await supabase.auth.getUser()).data.user;
   if (!currentUser) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

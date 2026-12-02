@@ -1,4 +1,5 @@
 export const DEMO_COOKIE_NAME = 'tokenlift_demo_session';
+export const WORKSPACE_COOKIE_NAME = 'tokenlift_workspace_id';
 
 export interface DemoUser {
   id: string;

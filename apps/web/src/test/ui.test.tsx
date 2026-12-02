@@ -4,6 +4,7 @@ import { CommandPalette } from '@/components/command-palette';
 import { CompareView } from '@/components/compare-view';
 import { DashboardClient } from '@/components/dashboard-client';
 import { ExtractionDetailClient } from '@/components/extraction-detail-client';
+import { PrimaryNav } from '@/components/nav/primary-nav';
 import { CTA } from '@/components/sections/cta';
 import { Features } from '@/components/sections/features';
 import { Hero } from '@/components/sections/hero';
@@ -22,6 +23,7 @@ vi.mock('next/navigation', () => ({
     push: mockPush,
     refresh: mockRefresh,
   }),
+  usePathname: () => '/',
 }));
 
 afterEach(() => {
@@ -378,5 +380,19 @@ describe('Tokenlift UI components', () => {
     await waitFor(() => {
       expect(screen.getByText('Design Philosophy')).toBeTruthy();
     });
+  });
+
+  it('renders clean PrimaryNav without extra OSS Mode, Spec, or Jump buttons', () => {
+    render(<PrimaryNav openAccess isAuthenticated={false} />);
+
+    expect(screen.getByText('Tokenlift')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Overview' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Compare' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Toggle color theme' })).toBeTruthy();
+
+    expect(screen.queryByText(/OSS Mode/i)).toBeNull();
+    expect(screen.queryByText(/^Spec$/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Open command palette/i })).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { listLocalExtractions } from '@/lib/extractions-store';
 import { SHOWCASE_PRESETS } from '@/lib/showcase';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { getActiveWorkspaceId } from '@/lib/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,31 +12,25 @@ export default async function ComparePage() {
   const openAccess = !isSupabaseConfigured();
   const supabase = await createSupabaseServerClient();
   let userItems: CompareItem[] = [];
-  let activeUserId: string | undefined = openAccess ? 'usr_demo_studio' : undefined;
+  const activeUserId = await getActiveWorkspaceId();
 
-  if (supabase && !openAccess) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) {
-      activeUserId = user.id;
-      const { data } = await supabase
-        .from('extractions')
-        .select('id, title, url, tokens')
-        .eq('user_id', user.id)
-        .eq('status', 'done')
-        .order('created_at', { ascending: false })
-        .limit(30);
+  if (supabase && !openAccess && activeUserId) {
+    const { data } = await supabase
+      .from('extractions')
+      .select('id, title, url, tokens')
+      .eq('user_id', activeUserId)
+      .eq('status', 'done')
+      .order('created_at', { ascending: false })
+      .limit(30);
 
-      userItems = (data ?? [])
-        .filter((r) => Boolean(r.tokens))
-        .map((r) => ({
-          id: r.id,
-          title: r.title || r.url,
-          url: r.url,
-          tokens: r.tokens as TokensPayload,
-        }));
-    }
+    userItems = (data ?? [])
+      .filter((r) => Boolean(r.tokens))
+      .map((r) => ({
+        id: r.id,
+        title: r.title || r.url,
+        url: r.url,
+        tokens: r.tokens as TokensPayload,
+      }));
   }
 
   const localItems = activeUserId ? listLocalExtractions(activeUserId) : [];

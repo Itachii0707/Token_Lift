@@ -2,6 +2,7 @@ import { DashboardClient, type HistoryItem } from '@/components/dashboard-client
 import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { listLocalExtractions } from '@/lib/extractions-store';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { getActiveWorkspaceId } from '@/lib/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,27 +14,21 @@ export default async function DashboardPage({
   const { url } = await searchParams;
   const openAccess = !isSupabaseConfigured();
   const supabase = await createSupabaseServerClient();
+  const activeUserId = await getActiveWorkspaceId();
 
   let history: HistoryItem[] = [];
-  let activeUserId = 'usr_demo_studio';
-  if (supabase && !openAccess) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) {
-      activeUserId = user.id;
-      const { data } = await supabase
-        .from('extractions')
-        .select('id, url, title, status, step, viewports, created_at')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(50);
-      history = (data ?? []) as HistoryItem[];
-    }
+  if (supabase && !openAccess && activeUserId) {
+    const { data } = await supabase
+      .from('extractions')
+      .select('id, url, title, status, step, viewports, created_at')
+      .eq('user_id', activeUserId)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    history = (data ?? []) as HistoryItem[];
   }
 
-  // Scope local extractions consistently to open workspace ('usr_demo_studio') or signed-in Supabase user
-  const localList = listLocalExtractions(activeUserId);
+  // Strictly scope local extractions to the current browser workspace (zero cross-visitor leakage)
+  const localList = activeUserId ? listLocalExtractions(activeUserId) : [];
   const seenIds = new Set(history.map((h) => h.id));
   for (const loc of localList) {
     if (!seenIds.has(loc.id)) {

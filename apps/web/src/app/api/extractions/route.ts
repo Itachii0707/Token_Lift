@@ -2,11 +2,12 @@ import { ViewportKindSchema } from '@tokenlift/extractor/browser';
 import { assertSafePublicDestination, normalizeExtractionUrl } from '@tokenlift/extractor/url';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { isSupabaseConfigured } from '@/lib/demo-auth';
+import { isSupabaseConfigured, WORKSPACE_COOKIE_NAME } from '@/lib/demo-auth';
 import { checkRateLimit, enqueueExtractionJob, refundRateLimit } from '@/lib/queue';
 import { createSupabaseAdminClient, signScreenshotUrl } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { findRecentLocalExtraction, listLocalExtractions, runDirectExtraction } from '@/lib/extractions-store';
+import { generateWorkspaceId, getActiveWorkspaceId } from '@/lib/workspace';
 
 const StartExtractionSchema = z.object({
   url: z.string().min(1),
@@ -16,10 +17,13 @@ const StartExtractionSchema = z.object({
 
 export async function GET() {
   const openAccess = !isSupabaseConfigured();
+  const activeWorkspaceId = await getActiveWorkspaceId();
   const supabase = openAccess ? null : await createSupabaseServerClient();
   if (!supabase || openAccess) {
-    // Free local SQLite / JSON cache mode when running open-source without Supabase
-    return NextResponse.json({ extractions: listLocalExtractions('usr_demo_studio') });
+    // Scope history strictly to the caller's browser workspace cookie
+    return NextResponse.json({
+      extractions: activeWorkspaceId ? listLocalExtractions(activeWorkspaceId) : [],
+    });
   }
 
   const {
@@ -87,10 +91,33 @@ export async function POST(req: Request) {
     } = await supabase.auth.getUser();
     user = authUser;
   }
-  const userId = user?.id || 'usr_demo_studio';
+
+  let activeWorkspaceId = openAccess ? await getActiveWorkspaceId() : user?.id ?? null;
+  let mintedCookieId: string | null = null;
+  if (openAccess && !activeWorkspaceId) {
+    activeWorkspaceId = generateWorkspaceId();
+    mintedCookieId = activeWorkspaceId;
+  }
+
+  const userId = activeWorkspaceId || 'usr_anonymous';
   const forwardedFor = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
   const realIp = req.headers.get('x-real-ip')?.trim();
   const rateKey = user?.id || (openAccess && (forwardedFor || realIp) ? `ip:${forwardedFor || realIp}` : userId);
+
+  const attachWorkspaceCookie = (res: NextResponse) => {
+    if (mintedCookieId) {
+      const isHttps =
+        req.headers.get('x-forwarded-proto') === 'https' || req.url.startsWith('https://');
+      res.cookies.set(WORKSPACE_COOKIE_NAME, mintedCookieId, {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 365,
+        secure: isHttps,
+      });
+    }
+    return res;
+  };
 
   let body: unknown;
   try {
@@ -130,7 +157,9 @@ export async function POST(req: Request) {
     const reused = findRecentLocalExtraction(normalizedUrl, userId, parsed.data.viewports);
     if (reused) {
       await refundRateLimit(rateKey);
-      return NextResponse.json({ id: reused.id, status: 'done', reused: true }, { status: 200 });
+      return attachWorkspaceCookie(
+        NextResponse.json({ id: reused.id, status: 'done', reused: true }, { status: 200 })
+      );
     }
   }
 
@@ -140,7 +169,9 @@ export async function POST(req: Request) {
   if (!admin) {
     const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     void runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId);
-    return NextResponse.json({ id: directId, status: 'running' }, { status: 201 });
+    return attachWorkspaceCookie(
+      NextResponse.json({ id: directId, status: 'running' }, { status: 201 })
+    );
   }
 
   const { data: extractionId, error: rpcError } = await admin.rpc('start_extraction', {
@@ -154,7 +185,9 @@ export async function POST(req: Request) {
     console.warn('[Extraction] Supabase start_extraction RPC unavailable, running direct fallback:', rpcError?.message);
     const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     void runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId);
-    return NextResponse.json({ id: directId, status: 'running' }, { status: 201 });
+    return attachWorkspaceCookie(
+      NextResponse.json({ id: directId, status: 'running' }, { status: 201 })
+    );
   }
 
   try {
@@ -168,8 +201,12 @@ export async function POST(req: Request) {
     // If queue/Redis is unavailable, fallback to direct in-process extraction for this extractionId
     console.warn('[Extraction] Redis queue unavailable, running direct fallback for', extractionId);
     void runDirectExtraction(String(extractionId), safeUrl.toString(), parsed.data.viewports, userId);
-    return NextResponse.json({ id: String(extractionId), status: 'running' }, { status: 201 });
+    return attachWorkspaceCookie(
+      NextResponse.json({ id: String(extractionId), status: 'running' }, { status: 201 })
+    );
   }
 
-  return NextResponse.json({ id: extractionId, status: 'queued' }, { status: 201 });
+  return attachWorkspaceCookie(
+    NextResponse.json({ id: extractionId, status: 'queued' }, { status: 201 })
+  );
 }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getLocalExtraction, saveLocalExtraction } from '@/lib/extractions-store';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { getActiveWorkspaceId } from '@/lib/workspace';
 
 const ShareBodySchema = z.object({
   isPublic: z.boolean(),
@@ -26,9 +27,13 @@ export async function PATCH(
     return NextResponse.json({ error: 'Expected { isPublic: boolean }' }, { status: 400 });
   }
 
-  // 1. Local extraction share toggle
+  // 1. Local extraction share toggle (strictly enforce workspace owner)
   const local = getLocalExtraction(id);
   if (local) {
+    const activeWorkspaceId = await getActiveWorkspaceId();
+    if (local.user_id && local.user_id !== activeWorkspaceId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+    }
     saveLocalExtraction({ ...local, is_public: parsed.data.isPublic });
     return NextResponse.json({ id: local.id, isPublic: parsed.data.isPublic });
   }

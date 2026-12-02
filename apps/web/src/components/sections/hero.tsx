@@ -269,9 +269,12 @@ export function Hero({
                 <Button type="submit" size="lg" disabled={launching} className="shrink-0 group relative overflow-hidden">
                   {launching ? (
                     <>
-                      <div className="absolute left-0 top-0 h-full bg-accent/20 origin-left" style={{ transform: `scaleX(${launchProgress / 100})` }} />
-                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                      Extracting…
+                      <div
+                        className="absolute left-0 top-0 h-full w-full bg-accent-foreground/25 origin-left transition-transform duration-150 ease-out"
+                        style={{ transform: `scaleX(${launchProgress / 100})` }}
+                      />
+                      <Loader2 className="relative z-10 size-4 animate-spin" aria-hidden="true" />
+                      <span className="relative z-10">Extracting…</span>
                     </>
                   ) : (
                     <>

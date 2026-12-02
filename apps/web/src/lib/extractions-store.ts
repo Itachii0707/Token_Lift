@@ -234,7 +234,7 @@ export async function runDirectExtraction(
     markdown: null,
     figma: null,
     icons: [],
-    is_public: true,
+    is_public: false,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     user_id: userId,

@@ -174,20 +174,30 @@ export function ResultAuditTab({ tokens, wcagAudit, findings }: ResultAuditTabPr
           </div>
           {findings.length > 0 && (
             <div className="inline-flex flex-wrap gap-1 rounded-sm border border-border bg-muted/50 p-0.5 font-mono text-[11px]">
-              {(['all', 'critical', 'warning', 'info'] as const).map((sev) => (
-                <button
-                  key={sev}
-                  type="button"
-                  onClick={() => setSeverityFilter(sev)}
-                  className={`rounded-sm px-2.5 py-1 uppercase transition-colors cursor-pointer ${
-                    severityFilter === sev
-                      ? 'bg-card text-foreground font-semibold shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {sev}
-                </button>
-              ))}
+              {(['all', 'critical', 'warning', 'info'] as const).map((sev) => {
+                const active = severityFilter === sev;
+                return (
+                  <button
+                    key={sev}
+                    type="button"
+                    onClick={() => setSeverityFilter(sev)}
+                    className={`relative rounded-sm px-2.5 py-1 uppercase transition-colors cursor-pointer ${
+                      active
+                        ? 'text-foreground font-semibold'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="audit-severity-pill"
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        className="absolute inset-0 rounded-sm bg-card shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10">{sev}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

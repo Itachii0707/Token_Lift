@@ -1,31 +1,63 @@
 'use client';
 
-import { Command, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
+import { LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
-import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { Button } from '@/components/ui/button';
+import { isSupabaseConfigured } from '@/lib/demo-auth';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+
+export function TokenliftLogoMark() {
+  return (
+    <motion.svg
+      viewBox="0 0 32 32"
+      fill="none"
+      className="size-7 shrink-0 rounded-sm border border-border/80 bg-foreground text-background shadow-xs transition-transform duration-200 group-hover:scale-105"
+      aria-hidden="true"
+    >
+      <motion.path
+        d="M8 11H19.5"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="square"
+        initial={{ pathLength: 0.2, opacity: 0.6 }}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      />
+      <motion.path
+        d="M13.75 11V24"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="square"
+        initial={{ pathLength: 0.2, opacity: 0.6 }}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={{ duration: 0.5, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+      />
+      <motion.rect
+        x="20"
+        y="7.5"
+        width="5"
+        height="5"
+        rx="1"
+        fill="var(--accent)"
+        initial={{ scale: 0.6, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.35, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
+      />
+      <rect x="18" y="18" width="6" height="2" rx="0.5" fill="currentColor" fillOpacity="0.65" />
+      <rect x="18" y="22" width="4" height="2" rx="0.5" fill="var(--accent)" />
+    </motion.svg>
+  );
+}
 
 export function Logo() {
   return (
-    <Link href="/" className="inline-flex items-center gap-2 group shrink-0">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/logo.svg"
-        alt=""
-        width={24}
-        height={24}
-        aria-hidden="true"
-        className="size-6 rounded-sm border border-border/60 transition-transform duration-200 group-hover:scale-105"
-      />
+    <Link href="/" className="inline-flex items-center gap-2.5 group shrink-0">
+      <TokenliftLogoMark />
       <span className="font-display text-2xl tracking-tight text-foreground font-hover-glide transition-opacity duration-150 group-hover:opacity-90">
         Tokenlift
-      </span>
-      <span className="hidden sm:inline-block font-mono text-[11px] uppercase tracking-[0.16em] text-accent border border-border px-1.5 py-0.5 rounded-sm transition-all duration-200 group-hover:border-accent/60 group-hover:-translate-y-0.5">
-        Spec
       </span>
     </Link>
   );
@@ -49,7 +81,6 @@ export function PrimaryNav({
   const router = useRouter();
   const pathname = usePathname();
   const [dark, setDark] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { scrollYProgress } = useScroll();
@@ -60,11 +91,22 @@ export function PrimaryNav({
   });
 
   useEffect(() => {
-    setMounted(true);
+    const readThemeStorage = (): string | null => {
+      try {
+        if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
+          return window.localStorage.getItem('tokenlift-theme');
+        }
+      } catch {
+        // Storage unavailable
+      }
+      return null;
+    };
+
     const syncTheme = () => {
-      const stored =
-        typeof window !== 'undefined' ? localStorage.getItem('tokenlift-theme') : null;
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const stored = readThemeStorage();
+      const prefersDark =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches;
       const nextDark = stored === 'dark' || (!stored && prefersDark);
       if (nextDark) {
         document.documentElement.classList.add('dark');
@@ -75,14 +117,14 @@ export function PrimaryNav({
     };
     syncTheme();
 
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const mediaQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
     const onSystemThemeChange = () => {
-      const stored = localStorage.getItem('tokenlift-theme');
-      if (!stored) {
-        syncTheme();
-      }
+      if (!readThemeStorage()) syncTheme();
     };
-    mediaQuery.addEventListener('change', onSystemThemeChange);
+    mediaQuery?.addEventListener('change', onSystemThemeChange);
 
     const onThemeChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ dark?: boolean }>).detail;
@@ -96,7 +138,7 @@ export function PrimaryNav({
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('tokenlift:theme-changed', onThemeChanged);
     return () => {
-      mediaQuery.removeEventListener('change', onSystemThemeChange);
+      mediaQuery?.removeEventListener('change', onSystemThemeChange);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('tokenlift:theme-changed', onThemeChanged);
     };
@@ -109,18 +151,18 @@ export function PrimaryNav({
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
-    if (next) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('tokenlift-theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('tokenlift-theme', 'light');
+    try {
+      if (next) {
+        document.documentElement.classList.add('dark');
+        window.localStorage?.setItem('tokenlift-theme', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        window.localStorage?.setItem('tokenlift-theme', 'light');
+      }
+    } catch {
+      // Storage unavailable
     }
     window.dispatchEvent(new CustomEvent('tokenlift:theme-changed', { detail: { dark: next } }));
-  };
-
-  const openCommandPalette = () => {
-    window.dispatchEvent(new CustomEvent('tokenlift:open-command-palette'));
   };
 
   const handleSignOut = async () => {
@@ -155,7 +197,7 @@ export function PrimaryNav({
     >
       <div className="mx-auto flex h-14 sm:h-15 max-w-6xl items-center justify-between gap-2 px-4 sm:px-5">
         <Logo />
-        <nav aria-label="Primary" className="flex items-center gap-1 sm:gap-3">
+        <nav aria-label="Primary" className="flex items-center gap-1 sm:gap-2">
           {NAV_LINKS.map((item) => {
             const active =
               pathname === item.href ||
@@ -164,9 +206,9 @@ export function PrimaryNav({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative hidden sm:inline-flex h-14 sm:h-15 items-center justify-center px-3 font-mono text-[11px] sm:text-xs uppercase tracking-[0.12em] sm:tracking-[0.14em] transition-all duration-200 ${
+                className={`relative hidden sm:inline-flex h-9 items-center justify-center px-3 rounded-sm font-mono text-[11px] sm:text-xs uppercase tracking-[0.12em] sm:tracking-[0.14em] transition-colors duration-200 ${
                   active
-                    ? 'text-foreground font-medium bg-accent/10 rounded-sm border border-accent/20'
+                    ? 'text-foreground font-medium bg-accent/10'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
                 }`}
               >
@@ -175,23 +217,12 @@ export function PrimaryNav({
                   <motion.span
                     layoutId="header-active-nav"
                     transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                    className="absolute inset-x-0 bottom-0 h-[2px] bg-accent rounded-t-sm"
+                    className="absolute inset-x-1 bottom-0 h-[2px] bg-accent rounded-full"
                   />
                 )}
               </Link>
             );
           })}
-
-          <button
-            type="button"
-            onClick={openCommandPalette}
-            aria-label="Open command palette"
-            className="hidden lg:inline-flex h-8 items-center gap-2 rounded-sm border border-border bg-card px-2.5 font-mono text-[11px] text-muted-foreground hover:border-foreground/30 hover:text-foreground transition-colors cursor-pointer"
-          >
-            <Command className="size-3" aria-hidden="true" />
-            <span>Jump</span>
-            <kbd className="rounded-sm bg-muted px-1 py-0.5 text-[11px] text-foreground">⌘K</kbd>
-          </button>
 
           <Button
             variant="ghost"
@@ -199,25 +230,28 @@ export function PrimaryNav({
             onClick={toggleTheme}
             aria-pressed={dark}
             aria-label="Toggle color theme"
+            className="ml-1"
           >
-            {dark ? (
-              <Sun className="size-4" aria-hidden="true" />
-            ) : (
-              <Moon className="size-4" aria-hidden="true" />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={dark ? 'sun' : 'moon'}
+                initial={{ opacity: 0, rotate: -35, scale: 0.85 }}
+                animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                exit={{ opacity: 0, rotate: 35, scale: 0.85 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                className="inline-flex"
+              >
+                {dark ? (
+                  <Sun className="size-4" aria-hidden="true" />
+                ) : (
+                  <Moon className="size-4" aria-hidden="true" />
+                )}
+              </motion.span>
+            </AnimatePresence>
           </Button>
 
-          {openAccess ? (
-            <Link
-              href="/dashboard"
-              className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-foreground hover:border-accent/60 hover:text-accent transition-all duration-150 active:scale-[0.985]"
-              title="Open-source mode — no sign-in required"
-            >
-              <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
-              OSS Mode
-            </Link>
-          ) : isAuthenticated ? (
-            <div className="flex items-center gap-2">
+          {!openAccess && isAuthenticated && (
+            <div className="flex items-center gap-2 ml-1">
               {userLabel && (
                 <span className="hidden sm:inline font-mono text-xs text-muted-foreground truncate max-w-28">
                   {userLabel}
@@ -228,19 +262,12 @@ export function PrimaryNav({
                 <span className="hidden sm:inline">Sign out</span>
               </Button>
             </div>
-          ) : (
-            <Link
-              href="/dashboard"
-              className="inline-flex h-8 items-center rounded-sm bg-accent px-3 font-mono text-xs uppercase tracking-[0.14em] text-accent-foreground hover:opacity-90 transition-all duration-150 active:scale-[0.985]"
-            >
-              Workspace
-            </Link>
           )}
 
           <Button
             variant="ghost"
             size="sm"
-            className="md:hidden"
+            className="sm:hidden"
             onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen}
             aria-label="Toggle navigation menu"
@@ -261,41 +288,19 @@ export function PrimaryNav({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="overflow-hidden border-t border-border bg-card md:hidden"
+            className="overflow-hidden border-t border-border bg-card sm:hidden"
           >
             <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-3 font-mono text-xs">
-              <Link
-                href="/welcome"
-                className="flex items-center justify-between rounded-sm px-2.5 py-2.5 text-foreground hover:bg-muted transition-colors"
-              >
-                <span>Overview</span>
-                <span className="text-[11px] text-muted-foreground">/welcome</span>
-              </Link>
-              <Link
-                href="/dashboard"
-                className="flex items-center justify-between rounded-sm px-2.5 py-2.5 text-foreground hover:bg-muted transition-colors"
-              >
-                <span>Dashboard</span>
-                <span className="text-[11px] text-muted-foreground">/dashboard</span>
-              </Link>
-              <Link
-                href="/compare"
-                className="flex items-center justify-between rounded-sm px-2.5 py-2.5 text-foreground hover:bg-muted transition-colors"
-              >
-                <span>Compare</span>
-                <span className="text-[11px] text-muted-foreground">/compare</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileOpen(false);
-                  openCommandPalette();
-                }}
-                className="flex items-center justify-between rounded-sm px-2.5 py-2.5 text-left text-accent hover:bg-muted transition-colors cursor-pointer"
-              >
-                <span>Quick Jump & Commands</span>
-                <span className="text-[11px] text-muted-foreground">⌘K</span>
-              </button>
+              {NAV_LINKS.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="flex items-center justify-between rounded-sm px-2.5 py-2.5 text-foreground hover:bg-muted transition-colors"
+                >
+                  <span>{item.label}</span>
+                  <span className="text-[11px] text-muted-foreground">{item.href}</span>
+                </Link>
+              ))}
             </div>
           </motion.div>
         )}

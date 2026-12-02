@@ -1,51 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <defs>
-    <linearGradient id="tokenlift-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="oklch(0.52 0.20 35)" />
-      <stop offset="100%" stop-color="oklch(0.70 0.19 40)" />
-    </linearGradient>
-    <filter id="tokenlift-shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="oklch(0.17 0.01 60)" flood-opacity="0.15" />
-    </filter>
-  </defs>
-
-  <!-- Background container (optional, for standalone use) -->
-  <rect width="64" height="64" rx="14" fill="var(--background, oklch(0.975 0.008 85))" />
-
-  <!-- Tokenlift mark: stylized "T" with specimen/extraction motif -->
-  <g filter="url(#tokenlift-shadow)">
-    <!-- Vertical stem of T -->
-    <path
-      d="M22 8 v48"
-      stroke="url(#tokenlift-gradient)"
-      stroke-width="5"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    />
-    <!-- Horizontal crossbar of T -->
-    <path
-      d="M14 20 h36"
-      stroke="url(#tokenlift-gradient)"
-      stroke-width="5"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    />
-    <!-- Extraction "lift" lines radiating from crossbar -->
-    <path
-      d="M14 20 L10 14 M14 20 L10 26"
-      stroke="oklch(0.52 0.20 35 / 0.4)"
-      stroke-width="2.5"
-      stroke-linecap="round"
-    />
-    <path
-      d="M50 20 L54 14 M50 20 L54 26"
-      stroke="oklch(0.52 0.20 35 / 0.4)"
-      stroke-width="2.5"
-      stroke-linecap="round"
-    />
-    <!-- Token dots (specimen swatches) -->
-    <circle cx="22" cy="20" r="2.5" fill="url(#tokenlift-gradient)" />
-    <circle cx="30" cy="20" r="2" fill="oklch(0.47 0.14 155)" />
-    <circle cx="38" cy="20" r="1.5" fill="oklch(0.66 0.16 70)" />
-  </g>
+  <rect width="64" height="64" rx="12" fill="#171614" />
+  <rect x="4" y="4" width="56" height="56" rx="9" stroke="#F8F6F1" stroke-opacity="0.14" stroke-width="1.5" />
+  <!-- Drafting corner ticks -->
+  <path d="M12 20V12H20" stroke="#F8F6F1" stroke-opacity="0.45" stroke-width="2" stroke-linecap="square" />
+  <path d="M44 52H52V44" stroke="#F8F6F1" stroke-opacity="0.45" stroke-width="2" stroke-linecap="square" />
+  <!-- Tokenlift architectural T girder & specimen spine -->
+  <path d="M18 22H40" stroke="#F8F6F1" stroke-width="4.5" stroke-linecap="square" />
+  <path d="M29 22V48" stroke="#F8F6F1" stroke-width="4.5" stroke-linecap="square" />
+  <!-- Lifted terracotta token node -->
+  <rect x="41" y="15" width="9" height="9" rx="2" fill="#D9531E" />
+  <!-- Stepped specimen token bars -->
+  <rect x="36" y="34" width="12" height="3.5" rx="1" fill="#F8F6F1" fill-opacity="0.65" />
+  <rect x="36" y="42" width="8" height="3.5" rx="1" fill="#D9531E" fill-opacity="0.9" />
 </svg>

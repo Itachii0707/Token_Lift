@@ -134,7 +134,12 @@ export function DashboardClient({
 
   return (
     <div className="space-y-10">
-      <Card className="p-6 sm:p-8 space-y-5">
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <Card className="p-6 sm:p-8 space-y-5">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h1 className="font-display text-3xl sm:text-4xl text-foreground text-balance">
             Extract a live design system
@@ -223,6 +228,7 @@ export function DashboardClient({
           </div>
         </form>
       </Card>
+      </motion.div>
 
       <section className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

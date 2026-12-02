@@ -2,6 +2,7 @@
 
 import { buildWcagAudit, type TokensPayload } from '@tokenlift/extractor/browser';
 import { ArrowLeftRight } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useId, useMemo, useState } from 'react';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -17,6 +18,7 @@ export interface CompareItem {
 export function CompareView({ items }: { items: CompareItem[] }) {
   const [leftId, setLeftId] = useState(items[0]?.id ?? '');
   const [rightId, setRightId] = useState(items[1]?.id ?? items[0]?.id ?? '');
+  const [swapCount, setSwapCount] = useState(0);
   const leftSelectId = useId();
   const rightSelectId = useId();
 
@@ -81,6 +83,7 @@ export function CompareView({ items }: { items: CompareItem[] }) {
   const swapSystems = () => {
     setLeftId(rightId);
     setRightId(leftId);
+    setSwapCount((c) => c + 1);
   };
 
   return (
@@ -115,7 +118,15 @@ export function CompareView({ items }: { items: CompareItem[] }) {
           aria-label="Swap left and right design systems"
           className="shrink-0"
         >
-          <ArrowLeftRight className="size-4" aria-hidden="true" />
+          <motion.span
+            key={swapCount}
+            initial={{ rotate: 180 }}
+            animate={{ rotate: 0 }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            className="inline-flex"
+          >
+            <ArrowLeftRight className="size-4" aria-hidden="true" />
+          </motion.span>
           <span className="sm:hidden">Swap A ↔ B</span>
         </Button>
 
@@ -145,7 +156,13 @@ export function CompareView({ items }: { items: CompareItem[] }) {
         <>
           <div className="grid gap-px bg-border border border-border grid-cols-1 lg:grid-cols-2">
             {[left, right].map((entry, idx) => (
-              <div key={`${entry.id}-${idx}`} className="bg-card p-6 space-y-6">
+              <motion.div
+                key={`${entry.id}-${idx}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: idx * 0.05, ease: [0.16, 1, 0.3, 1] }}
+                className="bg-card p-6 space-y-6"
+              >
                 <div className="space-y-1.5 border-b border-border pb-4 lg:min-h-[6.75rem]">
                   <div>
                     <Badge variant={idx === 0 ? 'accent' : 'default'}>
@@ -205,35 +222,41 @@ export function CompareView({ items }: { items: CompareItem[] }) {
                   </p>
                   <p>Blueprints: {entry.tokens.components.map((b) => b.kind).join(', ') || 'none'}</p>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
 
-          <Card className="p-6 space-y-4">
-            <p className="font-mono text-xs uppercase tracking-[0.18em] text-accent">
-              Quantitative Spec Diff
-            </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left font-mono text-xs tabular-nums">
-                <thead>
-                  <tr className="border-b border-border text-muted-foreground">
-                    <th className="pb-2 font-normal">Metric</th>
-                    <th className="pb-2 font-normal">System A ({left.title})</th>
-                    <th className="pb-2 font-normal">System B ({right.title})</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {metrics.map((row) => (
-                    <tr key={row.label} className="font-hover-row">
-                      <td className="py-2.5 pl-2 font-semibold text-foreground">{row.label}</td>
-                      <td className="py-2.5 text-foreground">{row.a}</td>
-                      <td className="py-2.5 text-foreground">{row.b}</td>
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <Card className="p-6 space-y-4">
+              <p className="font-mono text-xs uppercase tracking-[0.18em] text-accent">
+                Quantitative Spec Diff
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left font-mono text-xs tabular-nums">
+                  <thead>
+                    <tr className="border-b border-border text-muted-foreground">
+                      <th className="pb-2 font-normal">Metric</th>
+                      <th className="pb-2 font-normal">System A ({left.title})</th>
+                      <th className="pb-2 font-normal">System B ({right.title})</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {metrics.map((row) => (
+                      <tr key={row.label} className="font-hover-row">
+                        <td className="py-2.5 pl-2 font-semibold text-foreground">{row.label}</td>
+                        <td className="py-2.5 text-foreground">{row.a}</td>
+                        <td className="py-2.5 text-foreground">{row.b}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </motion.div>
         </>
       )}
     </div>

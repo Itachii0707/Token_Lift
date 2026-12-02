@@ -2,6 +2,7 @@
 
 import type { FigmaPayload } from '@tokenlift/extractor/browser';
 import { Check, Copy, Download } from 'lucide-react';
+import { motion } from 'motion/react';
 import { triggerTextDownload } from '@/lib/download';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -18,7 +19,12 @@ export function ResultFigmaTab({ figma, copiedKey, onCopy }: ResultFigmaTabProps
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <Card className="p-6 space-y-4">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <Card className="p-6 space-y-4 h-full">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-accent">Import into Figma</p>
           <Badge variant="success">Free Starter Plan Ready · No Login</Badge>
@@ -75,8 +81,14 @@ export function ResultFigmaTab({ figma, copiedKey, onCopy }: ResultFigmaTabProps
           </Button>
         </div>
       </Card>
+      </motion.div>
 
-      <Card className="p-4 space-y-3">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.24, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <Card className="p-4 space-y-3 h-full">
         <p className="font-mono text-xs text-muted-foreground tabular-nums">
           Payload summary ({figma.schemaVersion}):{' '}
           {figma.variables.filter((v) => v.type === 'COLOR').length} color variables ·{' '}
@@ -88,6 +100,7 @@ export function ResultFigmaTab({ figma, copiedKey, onCopy }: ResultFigmaTabProps
           {payloadJson}
         </pre>
       </Card>
+      </motion.div>
     </div>
   );
 }

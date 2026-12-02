@@ -4,6 +4,7 @@ import { getLocalExtraction } from '@/lib/extractions-store';
 import { SHOWCASE_PRESETS } from '@/lib/showcase';
 import { signScreenshotUrl } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { getActiveWorkspaceId } from '@/lib/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,10 +14,14 @@ export default async function ExtractionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const activeWorkspaceId = await getActiveWorkspaceId();
 
-  // 1. Check local extractions store first
+  // 1. Check local extractions store first (strictly verify workspace owner or explicit public share)
   const local = getLocalExtraction(id);
   if (local) {
+    if (local.user_id && local.user_id !== activeWorkspaceId && !local.is_public) {
+      notFound();
+    }
     const initial: ExtractionRecord = {
       id: local.id,
       url: local.url,
