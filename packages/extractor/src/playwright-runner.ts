@@ -864,14 +864,12 @@ async function launchChromium(): Promise<Browser> {
     '--disable-setuid-sandbox',
     '--disable-dev-shm-usage',
     '--disable-gpu',
-    '--disable-webgl',
-    '--disable-software-rasterizer',
     '--disable-extensions',
     '--disable-background-networking',
     '--disable-default-apps',
+    '--disable-renderer-backgrounding',
     '--mute-audio',
     '--no-first-run',
-    '--js-flags=--max-old-space-size=256',
   ];
   try {
     return await chromium.launch({ headless: true, args });
@@ -909,33 +907,36 @@ export async function captureSiteWithPlaywright(
     });
 
     await installSsrfRouteGuard(context);
-    const page = await context.newPage();
+    let page = await context.newPage();
 
     const interceptedCssTexts: Array<{ url: string; css: string }> = [];
     const interceptedFonts = new Set<string>();
 
-    page.on('response', async (res) => {
-      try {
-        const resUrl = res.url();
-        const ct = (res.headers()['content-type'] || '').toLowerCase();
-        if ((ct.includes('text/css') || /\.css(\?|$)/i.test(resUrl)) && interceptedCssTexts.length < 28) {
-          const text = await res.text();
-          if (text && text.length < 750_000) {
-            interceptedCssTexts.push({ url: resUrl, css: text });
+    const attachPageListeners = (targetPage: Page) => {
+      targetPage.on('response', async (res) => {
+        try {
+          const resUrl = res.url();
+          const ct = (res.headers()['content-type'] || '').toLowerCase();
+          if ((ct.includes('text/css') || /\.css(\?|$)/i.test(resUrl)) && interceptedCssTexts.length < 28) {
+            const text = await res.text();
+            if (text && text.length < 750_000) {
+              interceptedCssTexts.push({ url: resUrl, css: text });
+            }
           }
+          if (ct.includes('font') || /\.(woff2?|ttf|otf)(\?|$)/i.test(resUrl)) {
+            interceptedFonts.add(resUrl);
+          }
+        } catch {
+          // Ignore streaming or aborted responses
         }
-        if (ct.includes('font') || /\.(woff2?|ttf|otf)(\?|$)/i.test(resUrl)) {
-          interceptedFonts.add(resUrl);
-        }
-      } catch {
-        // Ignore streaming or aborted responses
-      }
-    });
+      });
+    };
+    attachPageListeners(page);
 
     await onProgress?.('Loading page and hydrating DOM', 26);
     let response: import('playwright').Response | null = null;
     let lastErr: unknown = null;
-    // Retry initial page load once on transient network failures
+    // Retry initial page load once on transient network or renderer failures
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         response = await page.goto(targetUrl.toString(), {
@@ -945,7 +946,16 @@ export async function captureSiteWithPlaywright(
         break;
       } catch (err) {
         lastErr = err;
-        await page.waitForTimeout(1000);
+        await new Promise((r) => setTimeout(r, 800));
+        if (attempt === 0) {
+          try {
+            if (!page.isClosed()) await page.close().catch(() => {});
+            page = await context.newPage();
+            attachPageListeners(page);
+          } catch {
+            // Keep existing page if context cannot allocate another
+          }
+        }
       }
     }
     if (!response) {
@@ -978,14 +988,18 @@ export async function captureSiteWithPlaywright(
       await page.waitForTimeout(1500);
     }
 
-    await stripNoiseElements(page);
+    await stripNoiseElements(page).catch(() => {});
     await onProgress?.('Scrolling & capturing scroll animations', 38);
     const scrollInfo = await progressiveScrollAndObserve(page);
-    const bars = await observeBarTransitions(page);
+    const bars = await observeBarTransitions(page).catch(() => []);
 
     let desktopScreenshot: Buffer | undefined;
     if (viewports.includes('desktop')) {
-      desktopScreenshot = await page.screenshot({ type: 'png', fullPage: false });
+      try {
+        desktopScreenshot = await page.screenshot({ type: 'png', fullPage: false, timeout: 10_000 });
+      } catch {
+        // Proceed with DOM/CSS tokens even if screenshot compositor stalls on heavy canvas sites
+      }
     }
 
     await onProgress?.('Extracting computed tokens & interactions', 50);
@@ -1098,7 +1112,7 @@ export async function captureSiteWithPlaywright(
             break;
           } catch (err) {
             lastErr = err;
-            await page.waitForTimeout(800);
+            await new Promise((r) => setTimeout(r, 600));
           }
         }
         if (!innerEval) {
