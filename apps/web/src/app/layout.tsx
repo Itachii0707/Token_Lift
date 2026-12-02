@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { AppProviders } from '@/components/app-providers';
+import { PageTransition } from '@/components/ui/page-transition';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -46,7 +47,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to content
         </a>
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          <PageTransition>{children}</PageTransition>
+        </AppProviders>
       </body>
     </html>
   );

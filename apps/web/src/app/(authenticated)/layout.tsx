@@ -21,7 +21,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
   }
 
   if (!openAccess && (!supabase || !user)) {
-    redirect('/auth');
+    redirect('/');
   }
 
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;

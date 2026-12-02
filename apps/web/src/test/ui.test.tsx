@@ -4,8 +4,10 @@ import { CommandPalette } from '@/components/command-palette';
 import { CompareView } from '@/components/compare-view';
 import { DashboardClient } from '@/components/dashboard-client';
 import { ExtractionDetailClient } from '@/components/extraction-detail-client';
-import { LandingHero } from '@/components/landing-hero';
-import { LandingBento, LandingFaqAndCta } from '@/components/landing-sections';
+import { CTA } from '@/components/sections/cta';
+import { Features } from '@/components/sections/features';
+import { Hero } from '@/components/sections/hero';
+import { Testimonials } from '@/components/sections/testimonials';
 import { ResultView } from '@/components/result-view';
 import { ShowcaseSwitcher } from '@/components/showcase-switcher';
 import { StatusBadge } from '@/components/status-badge';
@@ -46,12 +48,13 @@ describe('Tokenlift UI components', () => {
     expect(screen.getByText('Failed')).toBeTruthy();
   });
 
-  it('switches hero workbench specimens and toggles FAQ accordion on Landing sections', () => {
+  it('switches hero workbench specimens and renders Features, Testimonials stats, and CTA on Landing sections', () => {
     render(
       <>
-        <LandingHero isAuthenticated={false} />
-        <LandingBento />
-        <LandingFaqAndCta isAuthenticated={false} />
+        <Hero isAuthenticated={false} openAccess />
+        <Features />
+        <Testimonials />
+        <CTA />
       </>
     );
 
@@ -61,12 +64,9 @@ describe('Tokenlift UI components', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Stripe' }));
     expect(screen.getByText('· stripe.com')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'tokens.dtcg.json' }));
-    expect(screen.getByText(/"\$type": "color"/)).toBeTruthy();
-
-    const faqBtn = screen.getByRole('button', { name: /Is it safe against SSRF/i });
-    fireEvent.click(faqBtn);
-    expect(faqBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('Design System Tokens')).toBeTruthy();
+    expect(screen.queryByText('NaN')).toBeNull();
+    expect(screen.getByRole('link', { name: /Extract a website/i }).getAttribute('href')).toBe('/dashboard');
   });
 
   it('switches tabs in ResultView across Overview, Telemetry & Audit, Style guide, Exports, Markdown, and Figma', () => {
@@ -265,7 +265,7 @@ describe('Tokenlift UI components', () => {
     });
   });
 
-  it('launches extractions directly from LandingHero without /auth redirect in openAccess mode', async () => {
+  it('launches extractions directly from Hero without /auth redirect in openAccess mode', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ id: 'ext_live_open_123', status: 'running' }), {
         status: 201,
@@ -275,12 +275,12 @@ describe('Tokenlift UI components', () => {
 
     render(
       <>
-        <LandingHero isAuthenticated={false} openAccess />
-        <LandingFaqAndCta isAuthenticated={false} openAccess />
+        <Hero isAuthenticated={false} openAccess />
+        <CTA />
       </>
     );
 
-    const workspaceCta = screen.getByRole('link', { name: 'Open Workspace' });
+    const workspaceCta = screen.getByRole('link', { name: /Open workspace/i });
     expect(workspaceCta.getAttribute('href')).toBe('/dashboard');
 
     const urlInput = screen.getByLabelText('Website URL to extract');

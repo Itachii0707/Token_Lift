@@ -1,7 +1,11 @@
-import { LandingHero } from '@/components/landing-hero';
-import { LandingBento, LandingFaqAndCta } from '@/components/landing-sections';
+import { PrimaryNav } from '@/components/nav/primary-nav';
+import { Hero } from '@/components/sections/hero';
+import { Features } from '@/components/sections/features';
+import { Testimonials } from '@/components/sections/testimonials';
+import { Pricing } from '@/components/sections/pricing';
+import { CTA } from '@/components/sections/cta';
+import { Footer } from '@/components/sections/footer';
 import { ShowcaseSwitcher } from '@/components/showcase-switcher';
-import { SiteFooter, SiteHeader } from '@/components/site-header';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -15,15 +19,17 @@ export default async function LandingPage() {
 
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
-      <SiteHeader isAuthenticated={isAuthenticated} openAccess={openAccess} />
+      <PrimaryNav isAuthenticated={isAuthenticated} openAccess={openAccess} />
 
       <main id="main-content" className="flex-1">
-        <LandingHero isAuthenticated={isAuthenticated} openAccess={openAccess} />
-
-        <LandingBento />
+        <Hero isAuthenticated={isAuthenticated} openAccess={openAccess} />
+        <Features />
 
         {/* Interactive Showcase Example Output */}
-        <section id="examples" className="mx-auto max-w-6xl px-4 sm:px-6 py-16 space-y-8 border-b border-border">
+        <section
+          id="examples"
+          className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-20 space-y-8 border-b border-border"
+        >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <h2 className="font-display text-4xl sm:text-5xl text-foreground text-balance">
               Reference spec sheets
@@ -36,10 +42,12 @@ export default async function LandingPage() {
           <ShowcaseSwitcher />
         </section>
 
-        <LandingFaqAndCta isAuthenticated={isAuthenticated} openAccess={openAccess} />
+        <Testimonials />
+        <Pricing />
+        <CTA />
       </main>
 
-      <SiteFooter />
+      <Footer />
     </div>
   );
 }

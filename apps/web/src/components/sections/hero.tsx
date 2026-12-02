@@ -1,13 +1,19 @@
 'use client';
 
-import { Check, Layers, Play, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Globe, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
-import { useState } from 'react';
-import { LandingLauncher } from './landing-launcher';
-import { useToast } from './ui/toast';
+import { useRouter } from 'next/navigation';
+import { useId, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { GradientText } from '@/components/ui/gradient-text';
+import { Input } from '@/components/ui/input';
+import { KineticText } from '@/components/ui/kinetic-text';
+import { useToast } from '@/components/ui/toast';
+import { isSupabaseConfigured } from '@/lib/demo-auth';
 
 const HERO_PHRASES = ['Reverse-engineer', 'any website', 'into a'];
+const SAMPLE_TARGETS = ['https://vercel.com', 'https://supabase.com', 'https://resend.com'];
 
 interface HeroSpecimen {
   id: 'linear' | 'stripe' | 'apple';
@@ -97,31 +103,61 @@ function bezierSvgPath([x1, y1, x2, y2]: [number, number, number, number]): stri
   return `M ${xStart} ${yBottom} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${xEnd} ${yTop}`;
 }
 
-export function LandingHero({
-  isAuthenticated,
-  openAccess = false,
+export function Hero({
+  isAuthenticated = false,
+  openAccess = !isSupabaseConfigured(),
 }: {
-  isAuthenticated: boolean;
+  isAuthenticated?: boolean;
   openAccess?: boolean;
 }) {
+  const router = useRouter();
   const { toast } = useToast();
+  const urlInputId = useId();
+  const errorId = useId();
+  const [url, setUrl] = useState('');
+  const [launching, setLaunching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [specimenId, setSpecimenId] = useState<'linear' | 'stripe' | 'apple'>('linear');
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
   const [curveTick, setCurveTick] = useState(0);
 
   const specimen = HERO_SPECIMENS.find((s) => s.id === specimenId) ?? HERO_SPECIMENS[0];
 
-  const enter = (delay: number, y = 10) => ({
-    initial: { opacity: 0, y },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.36, delay, ease: [0.16, 1, 0.3, 1] as const },
-  });
+  const launchTarget = async (rawUrl: string) => {
+    const cleaned = rawUrl.trim();
+    if (!cleaned || launching) return;
+    setError(null);
+
+    if (!openAccess && !isAuthenticated) {
+      router.push(`/dashboard?url=${encodeURIComponent(cleaned)}`);
+      return;
+    }
+
+    setLaunching(true);
+    try {
+      const res = await fetch('/api/extractions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: cleaned, viewports: ['desktop'] }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+      if (!res.ok || !json.id) {
+        setError(json.error || 'Could not start extraction for this URL.');
+        setLaunching(false);
+        return;
+      }
+      router.push(`/extractions/${json.id}`);
+    } catch {
+      setError('Network error starting extraction. Check your connection and retry.');
+      setLaunching(false);
+    }
+  };
 
   const copySwatch = async (hex: string) => {
     try {
       await navigator.clipboard?.writeText(hex);
     } catch {
-      // ignore clipboard errors in headless environments
+      // ignore
     }
     setCopiedHex(hex);
     toast({ title: `Copied ${hex}`, description: `${specimen.label} specimen color token` });
@@ -129,94 +165,170 @@ export function LandingHero({
   };
 
   return (
-    <section className="relative border-b border-border overflow-hidden">
-      <div className="relative mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-16 lg:py-20">
-        <div className="grid gap-10 lg:gap-12 lg:grid-cols-12 lg:items-center">
-          <div className="space-y-5 sm:space-y-6 lg:col-span-7 min-w-0">
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[4rem] leading-[0.98] tracking-tight text-foreground text-balance">
-              {HERO_PHRASES.map((phrase, idx) => (
-                <span key={phrase} className="inline-block overflow-hidden align-bottom mr-[0.22em]">
-                  <motion.span
-                    initial={{ y: '105%', opacity: 0 }}
-                    animate={{ y: '0%', opacity: 1 }}
-                    transition={{
-                      duration: 0.42,
-                      delay: idx * 0.055,
-                      ease: [0.16, 1, 0.3, 1],
-                    }}
-                    className="inline-block"
-                  >
-                    {phrase}
-                  </motion.span>
-                </span>
-              ))}
-              <span className="inline-block overflow-hidden align-bottom mr-[0.22em]">
-                <motion.span
-                  initial={{ y: '105%', opacity: 0 }}
-                  animate={{ y: '0%', opacity: 1 }}
-                  transition={{ duration: 0.44, delay: 0.17, ease: [0.16, 1, 0.3, 1] }}
-                  className="inline-block text-accent font-kinetic-underline font-hover-glide cursor-default"
-                >
-                  design.md
-                </motion.span>
+    <section className="relative border-b border-border overflow-hidden py-20 sm:py-24 lg:py-32">
+      {/* Ambient decorative grid */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-6 grid-paper opacity-20 ambient-grid-motion"
+      />
+      <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="grid gap-12 lg:gap-16 lg:grid-cols-12 lg:items-center">
+          <div className="lg:col-span-7 space-y-6">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs uppercase tracking-[0.18em] text-accent">
+                Automated Design System Extraction
               </span>
-              <span className="inline-block overflow-hidden align-bottom">
-                <motion.span
-                  initial={{ y: '105%', opacity: 0 }}
-                  animate={{ y: '0%', opacity: 1 }}
-                  transition={{ duration: 0.44, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  className="inline-block"
-                >
-                  spec
-                </motion.span>
+            </div>
+
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[4rem] leading-[0.95] tracking-tight text-foreground">
+              <KineticText
+                tag="span"
+                className="block"
+                delay={0}
+                duration={0.5}
+                stagger={0.04}
+              >
+                {HERO_PHRASES.join(' ')}
+              </KineticText>
+              <GradientText className="block mt-2 text-4xl sm:text-5xl lg:text-[4rem] leading-[0.95]">
+                design.md
+              </GradientText>
+              <span className="block mt-2 font-mono text-xs text-muted-foreground">
+                spec · AI-ready · export-ready
               </span>
             </h1>
 
             <motion.p
-              {...enter(0.14, 8)}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="max-w-xl text-base sm:text-lg text-muted-foreground leading-relaxed text-pretty"
             >
-              Tokenlift inspects live DOM styles, OKLCH palettes, typography scales, Top &amp; Bottom
-              bar scroll transitions, and component anatomy—outputting an AI-ready{' '}
-              <code className="font-mono text-foreground">design.md</code>, Tailwind v4 theme, shadcn
-              variables, and a free-tier Figma payload.
+              Tokenlift inspects live DOM styles, OKLCH palettes, typography scales, Top &
+              Bottom bar scroll transitions, and component anatomy — outputting an AI-ready{' '}
+              <code className="font-mono text-foreground">design.md</code>, Tailwind v4 theme,
+              shadcn/ui variables, and a free-tier Figma payload.
             </motion.p>
 
             <motion.div
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
-              transition={{ duration: 0.42, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.4, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
               style={{ transformOrigin: 'left center' }}
               className="h-px w-full max-w-xl bg-border"
             />
 
-            <motion.div {...enter(0.22, 8)} className="space-y-4">
-              <LandingLauncher isAuthenticated={isAuthenticated} openAccess={openAccess} />
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-muted-foreground">
-                <Link href="/dashboard" className="font-hover-glide hover:text-foreground">
-                  Open workspace →
-                </Link>
-                <Link href="#examples" className="font-hover-glide hover:text-foreground">
-                  Inspect reference specs
-                </Link>
-                <span>8 export formats · WCAG 2.2 AA · SSRF guarded</span>
+            <div
+              className="mt-8 space-y-4"
+              style={{ animationDelay: '0.35s' }}
+            >
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void launchTarget(url);
+                }}
+                className="flex flex-col gap-3 sm:flex-row sm:items-center"
+              >
+                <div className="relative flex-1 group">
+                  <Globe
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground transition-colors duration-150 group-focus-within:text-accent"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id={urlInputId}
+                    name="url"
+                    type="text"
+                    value={url}
+                    onChange={(e) => {
+                      setUrl(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="https://example.com"
+                    aria-label="Website URL to extract"
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? errorId : undefined}
+                    required
+                    className="h-12 pl-10 pr-24 font-mono text-sm shadow-sm transition-shadow duration-200 focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center rounded-sm border border-border bg-muted/70 px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                    1440px
+                  </span>
+                </div>
+                <Button type="submit" size="lg" disabled={launching} className="shrink-0 group">
+                  {launching ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      Extracting…
+                    </>
+                  ) : (
+                    <>
+                      Extract spec
+                      <ArrowRight
+                        className="size-4 transition-transform duration-150 ease-out group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </>
+                  )}
+                </Button>
+              </form>
+              {error && (
+                <div
+                  id={errorId}
+                  role="alert"
+                  aria-live="polite"
+                  className="flex items-center gap-2 rounded-sm border border-destructive/30 bg-destructive/8 px-3 py-2 font-mono text-xs text-destructive"
+                >
+                  {error}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                <span className="mr-1">Try:</span>
+                {SAMPLE_TARGETS.map((sample) => {
+                  const host = sample.replace('https://', '');
+                  return (
+                    <button
+                      key={sample}
+                      type="button"
+                      onClick={() => {
+                        setUrl(sample);
+                        setError(null);
+                      }}
+                      className="rounded-sm border border-border bg-card px-2 py-0.5 text-[11px] text-muted-foreground hover:border-accent/50 hover:text-foreground transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+                    >
+                      {host}
+                    </button>
+                  );
+                })}
               </div>
-            </motion.div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-muted-foreground">
+              <Link href="/dashboard" className="font-hover-glide hover:text-foreground">
+                Open workspace →
+              </Link>
+              <Link href="#examples" className="font-hover-glide hover:text-foreground">
+                Inspect reference specs
+              </Link>
+              <span>8 export formats · WCAG 2.2 AA · SSRF guarded</span>
+            </div>
           </div>
 
-          {/* Interactive Live Specimen Workbench */}
-          <motion.div {...enter(0.16, 12)} className="lg:col-span-5">
+          {/* Live Specimen Workbench */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+            className="lg:col-span-5"
+          >
             <div className="relative overflow-hidden rounded-sm border border-border bg-card p-5 sm:p-6 space-y-5 shadow-[0px_0px_0px_1px_rgba(0,0,0,0.06),0px_1px_1px_-0.5px_rgba(0,0,0,0.06),0px_3px_3px_-1.5px_rgba(0,0,0,0.06),0px_6px_6px_-3px_rgba(0,0,0,0.06),0px_12px_12px_-6px_rgba(0,0,0,0.06),0px_24px_24px_-12px_rgba(0,0,0,0.06)] dark:shadow-none">
-              {/* Scoped blueprint dot-grid inside the live specimen frame */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-6 grid-paper opacity-35 ambient-grid-motion"
+                className="pointer-events-none absolute -inset-6 grid-paper opacity-30 ambient-grid-motion"
               />
 
               <div className="relative space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
                   <div className="flex items-center gap-2 font-mono text-xs text-foreground">
-                    <FileBadgeIcon />
                     <span className="font-hover-glide cursor-default">design.md</span>
                     <span className="text-muted-foreground">· {specimen.domain}</span>
                   </div>
@@ -286,7 +398,7 @@ export function LandingHero({
                           >
                             {copied && (
                               <span className="inline-flex size-5 items-center justify-center rounded-full bg-card/90 text-foreground shadow-xs">
-                                <Check className="size-3" aria-hidden="true" />
+                                <span className="size-3" aria-hidden="true">✓</span>
                               </span>
                             )}
                           </div>
@@ -303,7 +415,7 @@ export function LandingHero({
                   <div className="bg-muted/45 p-3 space-y-2">
                     <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
                       <span className="flex items-center gap-1">
-                        <Layers className="size-3 text-accent" aria-hidden="true" />
+                        <span className="size-3 text-accent" aria-hidden="true">▶</span>
                         Easing Curve
                       </span>
                       <button
@@ -312,7 +424,7 @@ export function LandingHero({
                         aria-label="Replay motion curve preview"
                         className="inline-flex items-center gap-1 border border-border bg-card px-1.5 py-0.5 text-[11px] text-foreground hover:border-accent/60 transition-colors cursor-pointer tabular-nums"
                       >
-                        <Play className="size-2.5 text-accent" aria-hidden="true" />
+                        <span className="size-2.5 text-accent" aria-hidden="true">▶</span>
                         {specimen.durationMs}ms
                       </button>
                     </div>
@@ -377,7 +489,7 @@ export function LandingHero({
                   <div className="bg-muted/45 p-3 space-y-2">
                     <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
                       <span className="flex items-center gap-1">
-                        <SlidersHorizontal className="size-3 text-accent" aria-hidden="true" />
+                        <span className="size-3 text-accent" aria-hidden="true">◐</span>
                         WCAG Audit
                       </span>
                       <span className="text-success font-semibold tabular-nums">100% AA</span>
@@ -417,23 +529,5 @@ export function LandingHero({
         </div>
       </div>
     </section>
-  );
-}
-
-function FileBadgeIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      className="size-4 text-accent"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      aria-hidden="true"
-    >
-      <path d="M5 2.5h6.5L15.5 6.5V17.5H5V2.5Z" />
-      <path d="M11.5 2.5V6.5H15.5" />
-      <path d="M7.5 10.5H12.5" />
-      <path d="M7.5 13.5H10.5" />
-    </svg>
   );
 }
