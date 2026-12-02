@@ -68,9 +68,13 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
     }
   };
 
+  const isTerminal =
+    (record.status === 'done' && Boolean(record.tokens && record.markdown && record.figma)) ||
+    record.status === 'failed';
+
   useEffect(() => {
     setElapsedSec(0);
-    if (record.status === 'done' || record.status === 'failed') return;
+    if (isTerminal) return;
 
     let cancelled = false;
     const timer = setInterval(() => {
@@ -86,7 +90,10 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
           if (typeof json.extraction.progress === 'number') {
             setProgress(json.extraction.progress);
           }
-          if (json.extraction.status === 'done' || json.extraction.status === 'failed') {
+          if (
+            (json.extraction.status === 'done' && json.extraction.tokens) ||
+            json.extraction.status === 'failed'
+          ) {
             setProgress(100);
             router.refresh();
           }
@@ -95,6 +102,11 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
         // ignore transient network error
       }
     };
+
+    // If initial SSR state is already done without payload hydrated, fetch immediately
+    if (record.status === 'done') {
+      void fetchLatest();
+    }
 
     // Always keep lightweight backup polling active alongside SSE so proxy buffering can never stall progress
     const pollTimer = setInterval(fetchLatest, 2500);
@@ -131,7 +143,7 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
       clearInterval(pollTimer);
       es.close();
     };
-  }, [record.id, record.status, router]);
+  }, [record.id, record.status, isTerminal, router]);
 
   if (record.status === 'done' && record.tokens && record.markdown && record.figma) {
     return (

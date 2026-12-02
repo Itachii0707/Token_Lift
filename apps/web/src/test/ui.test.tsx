@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandPalette } from '@/components/command-palette';
 import { CompareView } from '@/components/compare-view';
 import { DashboardClient } from '@/components/dashboard-client';
+import { ExtractionDetailClient } from '@/components/extraction-detail-client';
 import { LandingHero } from '@/components/landing-hero';
 import { LandingBento, LandingFaqAndCta } from '@/components/landing-sections';
 import { ResultView } from '@/components/result-view';
@@ -25,6 +26,7 @@ afterEach(() => {
   cleanup();
   mockPush.mockReset();
   mockRefresh.mockReset();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -291,6 +293,90 @@ describe('Tokenlift UI components', () => {
         expect.objectContaining({ method: 'POST' })
       );
       expect(mockPush).toHaveBeenCalledWith('/extractions/ext_live_open_123');
+    });
+  });
+
+  it('transitions ExtractionDetailClient to ResultView when SSE emits done before fetch completes', async () => {
+    const listeners: Array<(ev: MessageEvent) => void> = [];
+    class MockEventSource {
+      onmessage: ((ev: MessageEvent) => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        setTimeout(() => {
+          if (this.onmessage) listeners.push(this.onmessage);
+        }, 0);
+      }
+      close() {}
+    }
+    vi.stubGlobal('EventSource', MockEventSource);
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/versions')) {
+        return new Response(JSON.stringify({ versions: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          extraction: {
+            id: 'ext_live_sse_test',
+            url: 'https://linear.app',
+            viewports: ['desktop'],
+            status: 'done',
+            step: 'Completed',
+            error: null,
+            title: SHOWCASE_TOKENS.meta.title,
+            signed_screenshot_url: null,
+            tokens: SHOWCASE_TOKENS,
+            markdown: SHOWCASE_MARKDOWN,
+            figma: SHOWCASE_FIGMA,
+            icons: SHOWCASE_ICONS,
+            is_public: true,
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    render(
+      <ExtractionDetailClient
+        initial={{
+          id: 'ext_live_sse_test',
+          url: 'https://linear.app',
+          viewports: ['desktop'],
+          status: 'running',
+          step: 'Extracting computed tokens & interactions',
+          error: null,
+          title: null,
+          signed_screenshot_url: null,
+          tokens: null,
+          markdown: null,
+          figma: null,
+          icons: null,
+          is_public: true,
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(listeners.length).toBeGreaterThan(0);
+    });
+
+    listeners[0](
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          extractionId: 'ext_live_sse_test',
+          status: 'done',
+          step: 'Completed',
+          progress: 100,
+        }),
+      })
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Design Philosophy')).toBeTruthy();
     });
   });
 });
