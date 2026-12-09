@@ -18,7 +18,9 @@ import {
   generateFigmaPayload,
   generateOfficialDesignMd,
   generatePageSpecMarkdown,
+  HEAVY_MEDIA_OR_3D_RE,
   isBlockedIp,
+  isRecoverableBrowserFailure,
   normalizeColor,
   normalizeExtractionUrl,
   parseCssText,
@@ -134,6 +136,19 @@ describe('Crawler & bot-wall heuristics', () => {
       { href: 'https://other.com/pricing', text: 'External' },
     ]);
     expect(picked).toEqual(['https://example.com/pricing', 'https://example.com/features']);
+  });
+
+  it('distinguishes recoverable renderer crashes from bot walls and filters heavy 3D/media binaries', () => {
+    expect(isRecoverableBrowserFailure(new Error('page.waitForTimeout: Page crashed'))).toBe(true);
+    expect(isRecoverableBrowserFailure(new Error('Target page, context or browser has been closed'))).toBe(true);
+    expect(isRecoverableBrowserFailure(new Error('Site returned an access denied page.'))).toBe(false);
+    expect(isRecoverableBrowserFailure(new Error('Blocked by Cloudflare security challenge.'))).toBe(false);
+
+    expect(HEAVY_MEDIA_OR_3D_RE.test('/gl/models/disco-02.glb')).toBe(true);
+    expect(HEAVY_MEDIA_OR_3D_RE.test('/hdri/studio.hdr')).toBe(true);
+    expect(HEAVY_MEDIA_OR_3D_RE.test('/video/hero.mp4?v=1')).toBe(true);
+    expect(HEAVY_MEDIA_OR_3D_RE.test('/styles/main.css')).toBe(false);
+    expect(HEAVY_MEDIA_OR_3D_RE.test('/fonts/mona.woff2')).toBe(false);
   });
 });
 

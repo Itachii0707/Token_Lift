@@ -211,8 +211,36 @@ export function deleteLocalExtraction(id: string): boolean {
   }
 }
 
+const MAX_CONCURRENT_BROWSERS = Math.max(1, Number(process.env.MAX_CONCURRENT_EXTRACTIONS || '1'));
+const DIRECT_JOB_TIMEOUT_MS = Number(process.env.EXTRACTION_TIMEOUT_MS || '150000');
+
+let activeBrowserCount = 0;
+const waitQueue: Array<() => void> = [];
+
+async function acquireBrowserSlot(): Promise<() => void> {
+  if (activeBrowserCount < MAX_CONCURRENT_BROWSERS) {
+    activeBrowserCount += 1;
+    return () => {
+      activeBrowserCount = Math.max(0, activeBrowserCount - 1);
+      const next = waitQueue.shift();
+      if (next) next();
+    };
+  }
+  await new Promise<void>((resolve) => {
+    waitQueue.push(() => {
+      activeBrowserCount += 1;
+      resolve();
+    });
+  });
+  return () => {
+    activeBrowserCount = Math.max(0, activeBrowserCount - 1);
+    const next = waitQueue.shift();
+    if (next) next();
+  };
+}
+
 /**
- * Executes direct Playwright extraction in-process, reporting real-time progress.
+ * Executes direct Playwright extraction in-process with concurrency queuing and hard timeout protection.
  */
 export async function runDirectExtraction(
   id: string,
@@ -224,8 +252,11 @@ export async function runDirectExtraction(
     id,
     url,
     viewports,
-    status: 'running',
-    step: 'Launching sandboxed browser...',
+    status: activeBrowserCount >= MAX_CONCURRENT_BROWSERS ? 'queued' : 'running',
+    step:
+      activeBrowserCount >= MAX_CONCURRENT_BROWSERS
+        ? 'Queued (waiting for browser slot)...'
+        : 'Launching sandboxed browser...',
     progress: 10,
     error: null,
     title: url.replace(/^https?:\/\//, '').replace(/\/$/, ''),
@@ -252,21 +283,33 @@ export async function runDirectExtraction(
 
   // Run asynchronously without blocking response
   (async () => {
+    const release = await acquireBrowserSlot();
+    let timer: ReturnType<typeof setTimeout> | null = null;
     try {
-      const result = await runExtractionPipeline(
-        url,
-        viewports,
-        async (step, progress) => {
-          const current = getLocalExtraction(id) || initialRecord;
-          saveLocalExtraction({
-            ...current,
-            status: 'running',
-            step,
-            progress,
-          });
-        },
-        2 // Scan landing page + 1 deep link for speedy live response
-      );
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Extraction timed out before the website finished rendering.')),
+          DIRECT_JOB_TIMEOUT_MS
+        );
+      });
+
+      const result = await Promise.race([
+        runExtractionPipeline(
+          url,
+          viewports,
+          async (step, progress) => {
+            const current = getLocalExtraction(id) || initialRecord;
+            saveLocalExtraction({
+              ...current,
+              status: 'running',
+              step,
+              progress,
+            });
+          },
+          2 // Scan landing page + 1 deep link for speedy live response
+        ),
+        timeoutPromise,
+      ]);
 
       let screenshotUrl: string | null = null;
       if (result.desktopScreenshot) {
@@ -291,10 +334,10 @@ export async function runDirectExtraction(
     } catch (err) {
       console.error(`[DirectExtraction] Failed for ${url}:`, err);
       const current = getLocalExtraction(id) || initialRecord;
-      const errorMsg =
-        err instanceof Error
-          ? err.message
-          : 'Extraction failed: the website refused connection or timed out.';
+      const rawMsg = err instanceof Error ? err.message : '';
+      const errorMsg = /page crashed|target closed|has been closed/i.test(rawMsg)
+        ? 'The target website overloaded the headless browser renderer.'
+        : rawMsg || 'Extraction failed: the website refused connection or timed out.';
       saveLocalExtraction({
         ...current,
         status: 'failed',
@@ -302,6 +345,9 @@ export async function runDirectExtraction(
         progress: 100,
         error: errorMsg,
       });
+    } finally {
+      if (timer) clearTimeout(timer);
+      release();
     }
   })();
 }

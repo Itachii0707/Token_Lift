@@ -1,3 +1,4 @@
+import * as cheerio from 'cheerio';
 import dns from 'node:dns/promises';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { clusterColors, normalizeColor, type RawColorSample } from './color.js';
@@ -29,6 +30,17 @@ import { assertSafePublicDestination, isBlockedIp } from './url.js';
 
 const TRACKER_OR_NOISE_RE =
   /doubleclick\.net|googletagmanager\.com|google-analytics\.com|facebook\.net|hotjar\.com|intercom\.io|crisp\.chat|drift\.com|hubspot\.com|zendesk\.com|tawk\.to|ads\.|adservice\./i;
+
+export const HEAVY_MEDIA_OR_3D_RE =
+  /\.(mp4|webm|mov|m4v|avi|mkv|mp3|wav|ogg|m3u8|ts|glb|gltf|hdr|exr|ktx2|bin|fbx|obj|usdz|splinecode)(\?|$)/i;
+
+export function isRecoverableBrowserFailure(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  if (/access denied|cloudflare|captcha|bot protection|anti-bot|verify you are human|http 403|http 429|private network|blocked target|could not resolve/i.test(msg)) {
+    return false;
+  }
+  return /crash|has been closed|target closed|protocol error|timeout|oom|memory|net::err_/i.test(msg);
+}
 
 export interface BrowserCaptureOutput {
   finalUrl: string;
@@ -118,13 +130,24 @@ function inferBaseGrid(spacingValues: number[]): number {
   return 4;
 }
 
-async function installSsrfRouteGuard(context: BrowserContext): Promise<void> {
+async function installSsrfRouteGuard(
+  context: BrowserContext,
+  options?: { blockImages?: boolean }
+): Promise<void> {
   const dnsCache = new Map<string, boolean>();
+  const blockImages = Boolean(options?.blockImages);
 
   await context.route('**/*', async (route) => {
-    const reqUrl = route.request().url();
+    const req = route.request();
+    const reqUrl = req.url();
+    const resType = req.resourceType();
     if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:') || reqUrl.startsWith('about:')) {
       await route.continue();
+      return;
+    }
+
+    if (resType === 'media' || (blockImages && resType === 'image')) {
+      await route.abort('blockedbyclient');
       return;
     }
 
@@ -141,15 +164,7 @@ async function installSsrfRouteGuard(context: BrowserContext): Promise<void> {
       return;
     }
 
-    if (
-      route.request().resourceType() === 'media' ||
-      /\.(mp4|webm|mov|avi|m4v|mp3|wav|ogg)(\?|$)/i.test(parsed.pathname)
-    ) {
-      await route.abort('blockedbyclient');
-      return;
-    }
-
-    if (TRACKER_OR_NOISE_RE.test(parsed.hostname)) {
+    if (TRACKER_OR_NOISE_RE.test(parsed.hostname) || HEAVY_MEDIA_OR_3D_RE.test(parsed.pathname)) {
       await route.abort('blockedbyclient');
       return;
     }
@@ -789,6 +804,7 @@ export async function captureInteractionDeltas(
   ];
 
   for (const target of targets.slice(0, 8)) {
+    if (page.isClosed()) break;
     const locator = page.locator(target.selector).first();
     try {
       await locator.scrollIntoViewIfNeeded({ timeout: 2000 });
@@ -858,7 +874,7 @@ export async function captureInteractionDeltas(
   return deltas;
 }
 
-async function launchChromium(): Promise<Browser> {
+async function launchChromium(safeMode = false): Promise<Browser> {
   const args = [
     '--no-sandbox',
     '--disable-setuid-sandbox',
@@ -871,6 +887,9 @@ async function launchChromium(): Promise<Browser> {
     '--mute-audio',
     '--no-first-run',
   ];
+  if (safeMode) {
+    args.push('--disable-webgl', '--disable-webgl2', '--disable-3d-apis', '--blink-settings=imagesEnabled=false');
+  }
   try {
     return await chromium.launch({ headless: true, args });
   } catch (err) {
@@ -882,8 +901,204 @@ async function launchChromium(): Promise<Browser> {
   }
 }
 
+async function fetchStaticFallback(
+  targetUrl: URL,
+  onProgress?: ProgressCallback
+): Promise<BrowserCaptureOutput> {
+  await onProgress?.('Extracting stylesheet & HTML tokens (static fallback)', 45);
+  const res = await fetch(targetUrl.toString(), {
+    signal: AbortSignal.timeout(15_000),
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
+    },
+  });
+  const html = await res.text();
+  const $ = cheerio.load(html);
+  const title = $('title').first().text().trim() || targetUrl.hostname;
+  const botReason = detectBotWall(html, title, res.status);
+  if (botReason) {
+    throw new Error(botReason);
+  }
+
+  const finalUrl = res.url || targetUrl.toString();
+  const inlineStyles: string[] = [];
+  $('style').each((_, el) => {
+    const text = $(el).text();
+    if (text && text.length < 750_000) inlineStyles.push(text);
+  });
+
+  const stylesheetHrefs: string[] = [];
+  $('link[rel*="stylesheet" i]').each((_, el) => {
+    const href = $(el).attr('href');
+    if (href) {
+      try {
+        stylesheetHrefs.push(new URL(href, finalUrl).toString());
+      } catch {
+        // Ignore malformed link href
+      }
+    }
+  });
+
+  const cssTexts: Array<{ url: string; css: string }> = [];
+  for (const href of Array.from(new Set(stylesheetHrefs)).slice(0, 12)) {
+    try {
+      await assertSafePublicDestination(href);
+      const cssRes = await fetch(href, { signal: AbortSignal.timeout(5000) });
+      if (cssRes.ok) {
+        const css = await cssRes.text();
+        if (css.length < 750_000) cssTexts.push({ url: href, css });
+      }
+    } catch {
+      // Ignore unreachable or blocked external stylesheet
+    }
+  }
+
+  const cssVariables: Record<string, string> = {};
+  const breakpointSet = new Set<string>();
+  const keyframes: KeyframeToken[] = [];
+  const seenKeyframes = new Set<string>();
+  const easingCounts = new Map<string, number>();
+  const durationCounts = new Map<number, number>();
+  const gradientMap = new Map<string, GradientToken>();
+  const fontFiles = new Set<string>();
+  const fontDescriptors: FontFaceDescriptor[] = [];
+  const rawColorSamples: RawColorSample[] = [];
+  let totalRules = 0;
+  let totalDeclarations = 0;
+  let importantCount = 0;
+  let selectorCount = 0;
+
+  const ingest = (css: string, base: string) => {
+    const parsed = parseCssText(css, base);
+    totalRules += parsed.ruleCount;
+    totalDeclarations += parsed.declarationCount;
+    importantCount += parsed.importantCount;
+    selectorCount += parsed.selectorCount;
+    Object.assign(cssVariables, parsed.cssVariables);
+    parsed.breakpoints.forEach((b) => breakpointSet.add(b));
+    parsed.fontFiles.forEach((f) => fontFiles.add(f));
+    for (const fd of parsed.fontDescriptors) {
+      if (fontDescriptors.length < 24) fontDescriptors.push(fd);
+    }
+    for (const kf of parsed.keyframes) {
+      if (!seenKeyframes.has(kf.name)) {
+        seenKeyframes.add(kf.name);
+        keyframes.push(kf);
+      }
+    }
+    parsed.easings.forEach((c, k) => easingCounts.set(k, (easingCounts.get(k) ?? 0) + c));
+    parsed.durationsMs.forEach((c, k) => durationCounts.set(k, (durationCounts.get(k) ?? 0) + c));
+    parsed.gradients.forEach((g, k) => gradientMap.set(k, g));
+    for (const raw of parsed.rawColors.slice(0, 80)) {
+      rawColorSamples.push({ raw, context: 'accent', weight: 1, sourcePage: finalUrl });
+    }
+  };
+
+  for (const item of cssTexts) ingest(item.css, item.url);
+  for (const css of inlineStyles) ingest(css, finalUrl);
+
+  const fontFamilies = Array.from(new Set(fontDescriptors.map((d) => d.family).filter(Boolean))).slice(0, 10);
+  if (fontFamilies.length === 0) fontFamilies.push('system-ui');
+
+  const typeScale: TypographyToken[] = [
+    {
+      role: 'h1',
+      fontFamily: fontFamilies[0],
+      fontSize: '40px',
+      fontSizePx: 40,
+      fontWeight: 600,
+      lineHeight: '1.1',
+      letterSpacing: '-0.02em',
+      sampleText: $('h1').first().text().trim().slice(0, 80) || title,
+      sourcePage: finalUrl,
+      sourcePages: [finalUrl],
+    },
+    {
+      role: 'body',
+      fontFamily: fontFamilies[0],
+      fontSize: '16px',
+      fontSizePx: 16,
+      fontWeight: 400,
+      lineHeight: '1.5',
+      letterSpacing: '0',
+      sampleText: $('p').first().text().trim().slice(0, 80) || title,
+      sourcePage: finalUrl,
+      sourcePages: [finalUrl],
+    },
+  ];
+
+  const { blueprints, componentLibrary, icons, images } = buildComponentBlueprints([], html);
+  const clusteredColors = clusterColors(rawColorSamples);
+
+  return {
+    finalUrl,
+    title,
+    pagesScanned: [finalUrl],
+    stylesheetsLoaded: cssTexts.length,
+    colors: clusteredColors,
+    gradients: Array.from(gradientMap.values()).slice(0, 8),
+    cssVariables,
+    fontFamilies,
+    fontFiles: Array.from(fontFiles).slice(0, 20),
+    fontDescriptors,
+    typeScale,
+    baseGridPx: 4,
+    spacing: [
+      { name: 'space-1', px: 8, rem: '0.5rem', usageCount: 1, sourcePage: finalUrl, sourcePages: [finalUrl] },
+      { name: 'space-2', px: 16, rem: '1rem', usageCount: 1, sourcePage: finalUrl, sourcePages: [finalUrl] },
+      { name: 'space-3', px: 24, rem: '1.5rem', usageCount: 1, sourcePage: finalUrl, sourcePages: [finalUrl] },
+    ],
+    containerMaxWidths: ['1280px'],
+    gridTemplates: [],
+    breakpoints: Array.from(breakpointSet),
+    radii: [],
+    shadows: [],
+    backdropFilters: [],
+    zIndexLayers: [],
+    easings: Array.from(easingCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([value, usageCount], i) => ({ name: `ease-${i + 1}`, value, usageCount })),
+    durations: Array.from(durationCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([ms, usageCount], i) => ({ name: `duration-${i + 1}`, ms, value: `${ms}ms`, usageCount })),
+    keyframes: keyframes.slice(0, 12),
+    interactions: [],
+    scroll: { stickyHeader: false, scrollRevealCount: 0, observedProperties: [], notes: [] },
+    bars: [],
+    textMotion: [],
+    componentAnimations: [],
+    detectedLibraries: [],
+    motionAudit: {
+      compositorOnlyCount: 0,
+      layoutTriggeringCount: 0,
+      prefersReducedMotionSupported: false,
+      notes: ['Captured via static HTML & stylesheet fallback after heavy renderer limits.'],
+    },
+    cssStats: {
+      totalStylesheets: cssTexts.length,
+      totalRules,
+      totalDeclarations,
+      uniqueSelectors: selectorCount,
+      importantCount,
+      customPropertiesCount: Object.keys(cssVariables).length,
+      uniqueColorCount: clusteredColors.length,
+      uniqueFontSizeCount: typeScale.length,
+      maxZIndex: 0,
+    },
+    components: blueprints,
+    componentLibrary,
+    icons,
+    images,
+  };
+}
+
 /**
- * Runs Phases 1–4 of the extraction pipeline in an isolated Playwright Chromium instance.
+ * Runs Phases 1–4 of the extraction pipeline in an isolated Playwright Chromium instance,
+ * automatically falling back to low-memory Safe Mode (WebGL/3D/media disabled) and static CSS extraction
+ * if a heavy 3D/canvas page exceeds container renderer limits.
  */
 export async function captureSiteWithPlaywright(
   rawUrl: string,
@@ -894,19 +1109,63 @@ export async function captureSiteWithPlaywright(
   await onProgress?.('Validating public address', 8);
   const { url: targetUrl } = await assertSafePublicDestination(rawUrl);
 
+  try {
+    return await runPlaywrightCaptureAttempt(targetUrl, viewports, onProgress, maxPages, false);
+  } catch (richErr) {
+    if (!isRecoverableBrowserFailure(richErr)) {
+      throw richErr;
+    }
+    console.warn(`[Extractor] Rich browser pass crashed/timed out for ${targetUrl.toString()}, retrying in Safe Mode:`, richErr);
+    await onProgress?.('Retrying in low-memory safe mode (WebGL/media disabled)', 22);
+    try {
+      return await runPlaywrightCaptureAttempt(targetUrl, viewports, onProgress, Math.min(maxPages, 2), true);
+    } catch (safeErr) {
+      if (!isRecoverableBrowserFailure(safeErr)) {
+        throw safeErr;
+      }
+      console.warn(`[Extractor] Safe Mode browser pass failed for ${targetUrl.toString()}, using static HTML/CSS fallback:`, safeErr);
+      return await fetchStaticFallback(targetUrl, onProgress);
+    }
+  }
+}
+
+async function runPlaywrightCaptureAttempt(
+  targetUrl: URL,
+  viewports: ViewportKind[],
+  onProgress: ProgressCallback | undefined,
+  maxPages: number,
+  safeMode: boolean
+): Promise<BrowserCaptureOutput> {
   let browser: Browser | null = null;
   try {
-    await onProgress?.('Launching sandboxed browser', 15);
-    browser = await launchChromium();
+    await onProgress?.(safeMode ? 'Launching low-memory safe browser' : 'Launching sandboxed browser', 15);
+    browser = await launchChromium(safeMode);
 
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       userAgent:
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
       deviceScaleFactor: 1,
+      reducedMotion: safeMode ? 'reduce' : 'no-preference',
     });
 
-    await installSsrfRouteGuard(context);
+    if (safeMode) {
+      await context.addInitScript(() => {
+        const origGetContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (
+          this: HTMLCanvasElement,
+          type: string,
+          ...rest: unknown[]
+        ) {
+          if (typeof type === 'string' && /webgl|bitmaprenderer/i.test(type)) {
+            return null;
+          }
+          return origGetContext.apply(this, [type, ...rest] as Parameters<typeof origGetContext>);
+        } as typeof HTMLCanvasElement.prototype.getContext;
+      });
+    }
+
+    await installSsrfRouteGuard(context, { blockImages: safeMode });
     let page = await context.newPage();
 
     const interceptedCssTexts: Array<{ url: string; css: string }> = [];
@@ -964,11 +1223,11 @@ export async function captureSiteWithPlaywright(
 
     const statusCode = response.status() ?? 200;
     try {
-      await page.waitForLoadState('networkidle', { timeout: 10_000 });
+      await page.waitForLoadState('networkidle', { timeout: safeMode ? 4_000 : 8_000 });
     } catch {
       // Sites with long-polling connections never hit networkidle; proceed after DOM settles
     }
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(safeMode ? 350 : 750);
 
     const initialHtml = await page.content();
     const initialTitle = await page.title();
@@ -981,20 +1240,22 @@ export async function captureSiteWithPlaywright(
     if (detectJsShell(initialHtml)) {
       await onProgress?.('Waiting for SPA hydration', 30);
       try {
-        await page.waitForLoadState('networkidle', { timeout: 15_000 });
+        await page.waitForLoadState('networkidle', { timeout: safeMode ? 6_000 : 12_000 });
       } catch {
         // SPA may never reach networkidle; proceed after additional settle time
       }
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(safeMode ? 600 : 1200);
     }
 
     await stripNoiseElements(page).catch(() => {});
     await onProgress?.('Scrolling & capturing scroll animations', 38);
-    const scrollInfo = await progressiveScrollAndObserve(page);
+    const scrollInfo = await progressiveScrollAndObserve(page).catch(
+      (): ScrollBehaviorToken => ({ stickyHeader: false, scrollRevealCount: 0, observedProperties: [], notes: [] })
+    );
     const bars = await observeBarTransitions(page).catch(() => []);
 
     let desktopScreenshot: Buffer | undefined;
-    if (viewports.includes('desktop')) {
+    if (viewports.includes('desktop') && !safeMode) {
       try {
         desktopScreenshot = await page.screenshot({ type: 'png', fullPage: false, timeout: 10_000 });
       } catch {
@@ -1006,7 +1267,9 @@ export async function captureSiteWithPlaywright(
     const desktopEval = await evaluateDomTokens(page);
     const finalHtml = await page.content().catch(() => initialHtml);
     const primaryUrl = page.url();
-    const interactions = await captureInteractionDeltas(page, desktopEval.interactiveTargets);
+    const interactions = safeMode
+      ? []
+      : await captureInteractionDeltas(page, desktopEval.interactiveTargets).catch(() => []);
 
     // Emulate prefers-color-scheme: dark briefly to detect dual-theme surface/text overrides
     let darkModeColors: ReturnType<typeof clusterColors> | undefined;
@@ -1042,40 +1305,7 @@ export async function captureSiteWithPlaywright(
       // Dark emulation optional
     }
 
-    // Mobile pass (if requested) for responsive typography deltas & mobile screenshot
-    const mobileFontMap = new Map<string, number>();
-    let mobileScreenshot: Buffer | undefined;
-    if (viewports.includes('mobile')) {
-      try {
-        await onProgress?.('Inspecting mobile viewport (390x844)', 58);
-        const mobileContext = await browser.newContext({
-          viewport: { width: 390, height: 844 },
-          isMobile: true,
-          hasTouch: true,
-          userAgent:
-            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
-        });
-        await installSsrfRouteGuard(mobileContext);
-        const mobilePage = await mobileContext.newPage();
-        await mobilePage.goto(page.url(), { waitUntil: 'domcontentloaded', timeout: 25_000 });
-        try {
-          await mobilePage.waitForLoadState('networkidle', { timeout: 6_000 });
-        } catch {
-          // Proceed
-        }
-        await stripNoiseElements(mobilePage);
-        mobileScreenshot = await mobilePage.screenshot({ type: 'png', fullPage: false });
-        const mobileEval = await evaluateDomTokens(mobilePage);
-        for (const t of mobileEval.typography) {
-          mobileFontMap.set(t.role, t.fontSizePx);
-        }
-        await mobileContext.close();
-      } catch {
-        // Mobile viewport failure must not fail the whole extraction; desktop data is sufficient
-      }
-    }
-
-    // Inner-page crawl (up to 4 additional pages)
+    // Inner-page crawl on desktop context before freeing desktop memory for mobile pass
     const pagesScanned = [primaryUrl];
     const pageEvaluations: Array<{ url: string; eval: DomEvaluationPayload }> = [
       { url: primaryUrl, eval: desktopEval },
@@ -1098,25 +1328,25 @@ export async function captureSiteWithPlaywright(
     if (innerUrls.length > 0) {
       await onProgress?.(`Scanning ${innerUrls.length} inner pages`, 66);
       for (const innerUrl of innerUrls) {
-        let lastErr: unknown = null;
         let innerEval: DomEvaluationPayload | null = null;
         let scannedUrl = innerUrl;
-        // Retry inner page navigation once on transient failures
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
+            if (page.isClosed()) {
+              page = await context.newPage();
+              attachPageListeners(page);
+            }
             await page.goto(innerUrl, { waitUntil: 'domcontentloaded', timeout: 18_000 });
             await page.waitForTimeout(450);
-            await stripNoiseElements(page);
+            await stripNoiseElements(page).catch(() => {});
             innerEval = await evaluateDomTokens(page);
             scannedUrl = page.url() || innerUrl;
             break;
-          } catch (err) {
-            lastErr = err;
-            await new Promise((r) => setTimeout(r, 600));
+          } catch {
+            await new Promise((r) => setTimeout(r, 500));
           }
         }
         if (!innerEval) {
-          // Skip slow or failing inner pages without failing the whole job
           continue;
         }
         pagesScanned.push(scannedUrl);
@@ -1131,6 +1361,45 @@ export async function captureSiteWithPlaywright(
           ...innerEval.inlineStyles.map((css) => ({ css, base: scannedUrl }))
         );
         allHtmlChunks.push(await page.content().catch(() => ''));
+      }
+    }
+
+    // Free desktop context BEFORE opening mobile context so both viewports never share container RAM
+    await context.close().catch(() => {});
+
+    // Mobile pass (if requested) for responsive typography deltas & mobile screenshot
+    const mobileFontMap = new Map<string, number>();
+    let mobileScreenshot: Buffer | undefined;
+    if (viewports.includes('mobile')) {
+      try {
+        await onProgress?.('Inspecting mobile viewport (390x844)', 72);
+        const mobileContext = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          isMobile: true,
+          hasTouch: true,
+          reducedMotion: safeMode ? 'reduce' : 'no-preference',
+          userAgent:
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+        });
+        await installSsrfRouteGuard(mobileContext, { blockImages: safeMode });
+        const mobilePage = await mobileContext.newPage();
+        await mobilePage.goto(primaryUrl, { waitUntil: 'domcontentloaded', timeout: 25_000 });
+        try {
+          await mobilePage.waitForLoadState('networkidle', { timeout: 5_000 });
+        } catch {
+          // Proceed
+        }
+        await stripNoiseElements(mobilePage).catch(() => {});
+        if (!safeMode) {
+          mobileScreenshot = await mobilePage.screenshot({ type: 'png', fullPage: false, timeout: 10_000 }).catch(() => undefined);
+        }
+        const mobileEval = await evaluateDomTokens(mobilePage);
+        for (const t of mobileEval.typography) {
+          mobileFontMap.set(t.role, t.fontSizePx);
+        }
+        await mobileContext.close().catch(() => {});
+      } catch {
+        // Mobile viewport failure must not fail the whole extraction; desktop data is sufficient
       }
     }
 
