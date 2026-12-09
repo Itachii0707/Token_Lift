@@ -25,6 +25,7 @@ export type ExportFormatKey =
 
 interface ResultExportsTabProps {
   extractionId?: string;
+  isPublic?: boolean;
   tokens: TokensPayload;
   icons: SvgIcon[];
   markdown: string;
@@ -35,6 +36,7 @@ interface ResultExportsTabProps {
 
 export function ResultExportsTab({
   extractionId,
+  isPublic = false,
   tokens,
   icons,
   markdown,
@@ -112,6 +114,37 @@ export function ResultExportsTab({
                   {spec.type}.md
                 </Button>
               ))}
+            </div>
+          </div>
+        )}
+
+        {extractionId && isPublic && (
+          <div className="border-t border-border pt-3 space-y-2">
+            <span className="font-mono text-xs text-muted-foreground uppercase tracking-wider">
+              Direct AI-Agent Spec URLs (text/markdown &amp; JSON):
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {(['design.md', 'tokens.dtcg.json', 'skill.md'] as const).map((fmt) => {
+                const path = `/s/${extractionId}/raw?format=${fmt}`;
+                const fullUrl =
+                  typeof window !== 'undefined' ? `${window.location.origin}${path}` : path;
+                const copyId = `raw-url-${fmt}`;
+                return (
+                  <Button
+                    key={fmt}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onCopy(copyId, fullUrl, `${fmt} raw URL`)}
+                  >
+                    {copiedKey === copyId ? (
+                      <Check className="size-3.5 text-success" aria-hidden="true" />
+                    ) : (
+                      <Copy className="size-3.5" aria-hidden="true" />
+                    )}
+                    {fmt}
+                  </Button>
+                );
+              })}
             </div>
           </div>
         )}

@@ -30,6 +30,7 @@ export default async function PublicSharePage({
             figma={local.figma}
             icons={local.icons ?? []}
             screenshotUrl={local.signed_screenshot_url}
+            mobileScreenshotUrl={local.mobile_screenshot_url ?? null}
             isPublic
             canShare={false}
           />

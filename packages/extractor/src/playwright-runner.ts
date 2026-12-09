@@ -11,6 +11,7 @@ import type {
   ComponentLibrary,
   ComponentMotionBinding,
   CssTelemetryStats,
+  ExtractionLivePreview,
   FontFaceDescriptor,
   GradientToken,
   ImageMetric,
@@ -84,7 +85,11 @@ export interface BrowserCaptureOutput {
   mobileScreenshot?: Buffer;
 }
 
-export type ProgressCallback = (step: string, progress: number) => Promise<void> | void;
+export type ProgressCallback = (
+  step: string,
+  progress: number,
+  preview?: ExtractionLivePreview
+) => Promise<void> | void;
 
 interface DomEvaluationPayload {
   title: string;
@@ -901,56 +906,77 @@ async function launchChromium(safeMode = false): Promise<Browser> {
   }
 }
 
-async function fetchStaticFallback(
-  targetUrl: URL,
-  onProgress?: ProgressCallback
-): Promise<BrowserCaptureOutput> {
-  await onProgress?.('Extracting stylesheet & HTML tokens (static fallback)', 45);
-  const res = await fetch(targetUrl.toString(), {
-    signal: AbortSignal.timeout(15_000),
-    headers: {
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
-    },
-  });
-  const html = await res.text();
-  const $ = cheerio.load(html);
-  const title = $('title').first().text().trim() || targetUrl.hostname;
-  const botReason = detectBotWall(html, title, res.status);
-  if (botReason) {
-    throw new Error(botReason);
+async function safeFetchPublicText(
+  rawUrl: string,
+  timeoutMs = 15_000,
+  headers?: Record<string, string>
+): Promise<{ status: number; finalUrl: string; text: string }> {
+  let currentUrl = rawUrl;
+  for (let hop = 0; hop < 4; hop++) {
+    await assertSafePublicDestination(currentUrl);
+    const res = await fetch(currentUrl, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs),
+      headers,
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location');
+      if (!loc) {
+        throw new Error(`Blocked ambiguous redirect from ${currentUrl}`);
+      }
+      currentUrl = new URL(loc, currentUrl).toString();
+      continue;
+    }
+    return {
+      status: res.status,
+      finalUrl: res.url || currentUrl,
+      text: await res.text(),
+    };
   }
+  throw new Error('Too many redirects while fetching target URL.');
+}
 
-  const finalUrl = res.url || targetUrl.toString();
+async function buildStaticCaptureFromHtml(
+  finalUrl: string,
+  html: string,
+  extraCss?: string,
+  fetchLinkedStyles = true
+): Promise<BrowserCaptureOutput> {
+  const $ = cheerio.load(html);
+  const title = $('title').first().text().trim() || new URL(finalUrl).hostname;
+
   const inlineStyles: string[] = [];
+  if (extraCss?.trim()) {
+    inlineStyles.push(extraCss.slice(0, 750_000));
+  }
   $('style').each((_, el) => {
     const text = $(el).text();
     if (text && text.length < 750_000) inlineStyles.push(text);
   });
 
-  const stylesheetHrefs: string[] = [];
-  $('link[rel*="stylesheet" i]').each((_, el) => {
-    const href = $(el).attr('href');
-    if (href) {
-      try {
-        stylesheetHrefs.push(new URL(href, finalUrl).toString());
-      } catch {
-        // Ignore malformed link href
-      }
-    }
-  });
-
   const cssTexts: Array<{ url: string; css: string }> = [];
-  for (const href of Array.from(new Set(stylesheetHrefs)).slice(0, 12)) {
-    try {
-      await assertSafePublicDestination(href);
-      const cssRes = await fetch(href, { signal: AbortSignal.timeout(5000) });
-      if (cssRes.ok) {
-        const css = await cssRes.text();
-        if (css.length < 750_000) cssTexts.push({ url: href, css });
+  if (fetchLinkedStyles) {
+    const stylesheetHrefs: string[] = [];
+    $('link[rel*="stylesheet" i]').each((_, el) => {
+      const href = $(el).attr('href');
+      if (href) {
+        try {
+          stylesheetHrefs.push(new URL(href, finalUrl).toString());
+        } catch {
+          // Ignore malformed link href
+        }
       }
-    } catch {
-      // Ignore unreachable or blocked external stylesheet
+    });
+
+    for (const href of Array.from(new Set(stylesheetHrefs)).slice(0, 12)) {
+      try {
+        const cssRes = await safeFetchPublicText(href, 5000);
+        if (cssRes.status >= 200 && cssRes.status < 400 && cssRes.text.length < 750_000) {
+          cssTexts.push({ url: href, css: cssRes.text });
+        }
+      } catch {
+        // Ignore unreachable or blocked external stylesheet
+      }
     }
   }
 
@@ -1075,7 +1101,7 @@ async function fetchStaticFallback(
       compositorOnlyCount: 0,
       layoutTriggeringCount: 0,
       prefersReducedMotionSupported: false,
-      notes: ['Captured via static HTML & stylesheet fallback after heavy renderer limits.'],
+      notes: ['Captured via static HTML & stylesheet parser.'],
     },
     cssStats: {
       totalStylesheets: cssTexts.length,
@@ -1095,6 +1121,44 @@ async function fetchStaticFallback(
   };
 }
 
+async function fetchStaticFallback(
+  targetUrl: URL,
+  onProgress?: ProgressCallback
+): Promise<BrowserCaptureOutput> {
+  await onProgress?.('Extracting stylesheet & HTML tokens (static fallback)', 45);
+  const res = await safeFetchPublicText(targetUrl.toString(), 15_000, {
+    'User-Agent':
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
+  });
+  const $ = cheerio.load(res.text);
+  const title = $('title').first().text().trim() || targetUrl.hostname;
+  const botReason = detectBotWall(res.text, title, res.status);
+  if (botReason) {
+    throw new Error(botReason);
+  }
+  return buildStaticCaptureFromHtml(res.finalUrl, res.text);
+}
+
+/**
+ * Extracts tokens directly from user-pasted HTML/CSS (useful when target sites enforce strict 403 WAF blocks).
+ */
+export async function runManualHtmlCapture(
+  rawUrl: string,
+  html: string,
+  extraCss?: string,
+  onProgress?: ProgressCallback
+): Promise<BrowserCaptureOutput> {
+  await onProgress?.('Parsing pasted HTML & stylesheets', 42);
+  let normalizedUrl = 'https://manual-import.local/';
+  try {
+    normalizedUrl = rawUrl.trim().startsWith('http') ? rawUrl.trim() : `https://${rawUrl.trim()}`;
+    new URL(normalizedUrl);
+  } catch {
+    normalizedUrl = 'https://manual-import.local/';
+  }
+  return buildStaticCaptureFromHtml(normalizedUrl, html, extraCss, false);
+}
+
 /**
  * Runs Phases 1–4 of the extraction pipeline in an isolated Playwright Chromium instance,
  * automatically falling back to low-memory Safe Mode (WebGL/3D/media disabled) and static CSS extraction
@@ -1104,10 +1168,20 @@ export async function captureSiteWithPlaywright(
   rawUrl: string,
   viewports: ViewportKind[],
   onProgress?: ProgressCallback,
-  maxPages = 5
+  maxPages = 5,
+  options?: { forceSafeMode?: boolean }
 ): Promise<BrowserCaptureOutput> {
   await onProgress?.('Validating public address', 8);
   const { url: targetUrl } = await assertSafePublicDestination(rawUrl);
+
+  if (options?.forceSafeMode) {
+    try {
+      return await runPlaywrightCaptureAttempt(targetUrl, viewports, onProgress, Math.min(maxPages, 2), true);
+    } catch (safeErr) {
+      if (!isRecoverableBrowserFailure(safeErr)) throw safeErr;
+      return await fetchStaticFallback(targetUrl, onProgress);
+    }
+  }
 
   try {
     return await runPlaywrightCaptureAttempt(targetUrl, viewports, onProgress, maxPages, false);
@@ -1267,6 +1341,28 @@ async function runPlaywrightCaptureAttempt(
     const desktopEval = await evaluateDomTokens(page);
     const finalHtml = await page.content().catch(() => initialHtml);
     const primaryUrl = page.url();
+    const previewFonts = Array.from(
+      new Set(
+        desktopEval.typography
+          .flatMap((t) => t.fontFamily.split(',').map((f) => f.trim().replace(/^["']|["']$/g, '')))
+          .filter((f) => f && !['sans-serif', 'serif', 'monospace', 'system-ui', '-apple-system'].includes(f.toLowerCase()))
+      )
+    ).slice(0, 4);
+    const previewColors = clusterColors(desktopEval.colorSamples).length;
+    const previewIcons = (finalHtml.match(/<svg\b/gi) || []).length;
+    const previewThumb =
+      desktopScreenshot && desktopScreenshot.byteLength < 350_000
+        ? `data:image/png;base64,${desktopScreenshot.toString('base64')}`
+        : undefined;
+    await onProgress?.('Extracting computed tokens & interactions', 54, {
+      title: desktopEval.title,
+      finalUrl: primaryUrl,
+      fonts: previewFonts,
+      colorsCount: previewColors,
+      iconsCount: previewIcons,
+      stageTag: safeMode ? 'safe-mode' : 'rich',
+      desktopThumbnailDataUrl: previewThumb,
+    });
     const interactions = safeMode
       ? []
       : await captureInteractionDeltas(page, desktopEval.interactiveTargets).catch(() => []);

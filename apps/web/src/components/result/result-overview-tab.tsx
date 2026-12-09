@@ -1,7 +1,14 @@
 'use client';
 
-import { sanitizeSvgMarkup, type SvgIcon, type TokensPayload } from '@tokenlift/extractor/browser';
-import { Check, Play, Search } from 'lucide-react';
+import {
+  generateComponentJsxSnippet,
+  sanitizeSvgMarkup,
+  toReactSvg,
+  type ComponentBlueprint,
+  type SvgIcon,
+  type TokensPayload,
+} from '@tokenlift/extractor/browser';
+import { Check, Code2, Copy, Monitor, Play, Search, Smartphone } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { Badge } from '../ui/badge';
@@ -20,6 +27,7 @@ interface ResultOverviewTabProps {
   tokens: TokensPayload;
   icons: SvgIcon[];
   screenshotUrl?: string | null;
+  mobileScreenshotUrl?: string | null;
   copiedKey: string | null;
   onCopy: (key: string, value: string, label?: string) => void;
   versions: VersionItem[];
@@ -42,6 +50,7 @@ export function ResultOverviewTab({
   tokens,
   icons,
   screenshotUrl,
+  mobileScreenshotUrl,
   copiedKey,
   onCopy,
   versions,
@@ -58,6 +67,55 @@ export function ResultOverviewTab({
   const [showAllIcons, setShowAllIcons] = useState(false);
   const [motionReplayTick, setMotionReplayTick] = useState(0);
   const [svgBg, setSvgBg] = useState<'checker' | 'light' | 'dark'>('checker');
+  const [svgCopyMode, setSvgCopyMode] = useState<'svg' | 'jsx'>('svg');
+  const [viewportShot, setViewportShot] = useState<'desktop' | 'mobile'>('desktop');
+  const [openJsxIds, setOpenJsxIds] = useState<Record<string, boolean>>({});
+
+  const toggleJsxCode = (id: string) => {
+    setOpenJsxIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const renderBlueprintJsxControls = (keyId: string, bp: ComponentBlueprint) => {
+    const isOpen = Boolean(openJsxIds[keyId]);
+    const jsxCode = generateComponentJsxSnippet(bp, tokens);
+    return (
+      <div className="pt-2 border-t border-border/60 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => toggleJsxCode(keyId)}
+            aria-expanded={isOpen}
+            className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          >
+            <Code2 className="size-3.5 text-accent" aria-hidden="true" />
+            {isOpen ? 'Hide React JSX' : 'React JSX'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onCopy(`jsx-${keyId}`, jsxCode, `${bp.name} JSX`)}
+            className="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          >
+            {copiedKey === `jsx-${keyId}` ? (
+              <>
+                <Check className="size-3 text-success" aria-hidden="true" />
+                Copied JSX
+              </>
+            ) : (
+              <>
+                <Copy className="size-3" aria-hidden="true" />
+                Copy JSX
+              </>
+            )}
+          </button>
+        </div>
+        {isOpen && (
+          <pre className="overflow-x-auto rounded-sm border border-border bg-muted/40 p-3 font-mono text-xs text-foreground leading-relaxed">
+            <code>{jsxCode}</code>
+          </pre>
+        )}
+      </div>
+    );
+  };
 
   const hasPageAttribution = useMemo(
     () =>
@@ -118,6 +176,27 @@ export function ResultOverviewTab({
               </Badge>
             ))}
           </div>
+          {tokens.synthesis.styleProfile && (
+            <div className="border-t border-border pt-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs text-muted-foreground">Style taxonomy:</span>
+                <Badge variant="accent">{tokens.synthesis.styleProfile.styleTag}</Badge>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {tokens.synthesis.styleProfile.confidence} confidence
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {tokens.synthesis.styleProfile.traits.map((trait) => (
+                  <span
+                    key={trait}
+                    className="rounded-sm border border-border bg-muted/40 px-2 py-0.5 font-mono text-xs text-foreground"
+                  >
+                    {trait}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </Card>
 
         <Card className="p-6 space-y-4">
@@ -140,14 +219,58 @@ export function ResultOverviewTab({
       {(screenshotUrl || tokens.vision) && (
         <div className={`grid gap-6 ${screenshotUrl && tokens.vision ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
           {screenshotUrl && (
-            <Card className="p-4 space-y-2">
-              <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
-                Captured Viewport
-              </SectionHeading>
+            <Card className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+                  Captured Viewport
+                </SectionHeading>
+                {mobileScreenshotUrl && (
+                  <div
+                    className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted/50 p-0.5"
+                    role="group"
+                    aria-label="Viewport screenshot selector"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setViewportShot('desktop')}
+                      aria-pressed={viewportShot === 'desktop'}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-sm font-mono text-xs transition-colors cursor-pointer ${
+                        viewportShot === 'desktop'
+                          ? 'bg-card text-foreground shadow-xs font-semibold'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Monitor className="size-3" aria-hidden="true" />
+                      Desktop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewportShot('mobile')}
+                      aria-pressed={viewportShot === 'mobile'}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-sm font-mono text-xs transition-colors cursor-pointer ${
+                        viewportShot === 'mobile'
+                          ? 'bg-card text-foreground shadow-xs font-semibold'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Smartphone className="size-3" aria-hidden="true" />
+                      Mobile
+                    </button>
+                  </div>
+                )}
+              </div>
               <img
-                src={screenshotUrl}
-                alt={`Screenshot of ${tokens.meta.title}`}
-                className="w-full max-h-[540px] rounded-sm border border-border object-cover object-top"
+                src={
+                  viewportShot === 'mobile' && mobileScreenshotUrl
+                    ? mobileScreenshotUrl
+                    : screenshotUrl
+                }
+                alt={`${viewportShot === 'mobile' ? 'Mobile' : 'Desktop'} screenshot of ${tokens.meta.title}`}
+                className={
+                  viewportShot === 'mobile' && mobileScreenshotUrl
+                    ? 'mx-auto w-full max-w-[320px] max-h-[560px] rounded-sm border border-border object-cover object-top'
+                    : 'w-full max-h-[540px] rounded-sm border border-border object-cover object-top'
+                }
               />
             </Card>
           )}
@@ -593,6 +716,27 @@ export function ResultOverviewTab({
                   </button>
                 ))}
               </div>
+              <div
+                className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted/50 p-0.5"
+                role="group"
+                aria-label="SVG copy mode"
+              >
+                {(['svg', 'jsx'] as const).map((copyKind) => (
+                  <button
+                    key={copyKind}
+                    type="button"
+                    onClick={() => setSvgCopyMode(copyKind)}
+                    aria-pressed={svgCopyMode === copyKind}
+                    className={`px-2 py-1 rounded-sm font-mono text-[11px] uppercase transition-colors cursor-pointer ${
+                      svgCopyMode === copyKind
+                        ? 'bg-card text-foreground shadow-xs font-semibold'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {copyKind}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -600,6 +744,8 @@ export function ResultOverviewTab({
             {filteredIcons.map((icon, idx) => {
               const safeSvg = sanitizeSvgMarkup(icon.svg);
               if (!safeSvg) return null;
+              const copyValue = svgCopyMode === 'jsx' ? toReactSvg(safeSvg) : safeSvg;
+              const copySuffix = svgCopyMode === 'jsx' ? 'tsx' : 'svg';
               const cellSurface =
                 svgBg === 'dark'
                   ? 'bg-[#141413] text-zinc-100 hover:bg-[#1f1f1d]'
@@ -610,8 +756,8 @@ export function ResultOverviewTab({
                 <button
                   key={`${icon.id}-${idx}`}
                   type="button"
-                  title={icon.name}
-                  onClick={() => onCopy(`svg-${idx}`, safeSvg, `${icon.name}.svg`)}
+                  title={`Copy ${icon.name}.${copySuffix}`}
+                  onClick={() => onCopy(`svg-${idx}`, copyValue, `${icon.name}.${copySuffix}`)}
                   className={`group relative flex flex-col items-center justify-center gap-1.5 rounded-sm border border-border p-2.5 h-16 transition-all duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/60 cursor-pointer ${cellSurface}`}
                 >
                   <span
@@ -730,8 +876,8 @@ export function ResultOverviewTab({
 
       {/* Component Library & Blueprints */}
       <section className="space-y-3" aria-label="Component library and blueprints">
-        <div className="flex items-center justify-between">
-          <SectionHeading className="font-mono text-xs uppercase tracking-[0.18em] text-accent">
+        <div className="flex items-center justify-between gap-2">
+          <SectionHeading className="font-mono text-xs uppercase tracking-[0.18em] text-accent text-balance">
             {filteredLibrary.length > 0 ? 'Consolidated Component Library' : 'Component Blueprints'}
           </SectionHeading>
           {filteredLibrary.length > 0 && (
@@ -758,9 +904,9 @@ export function ResultOverviewTab({
                     </div>
 
                     <div className="space-y-1">
-                      <p className="font-mono text-xs text-muted-foreground">{bp.layout}</p>
+                      <p className="font-mono text-xs text-muted-foreground text-pretty">{bp.layout}</p>
                       <p className="text-sm text-foreground text-pretty">{bp.anatomy.join(' → ')}</p>
-                      <p className="font-mono text-xs text-muted-foreground">{bp.responsiveNotes}</p>
+                      <p className="font-mono text-xs text-muted-foreground text-pretty">{bp.responsiveNotes}</p>
                     </div>
 
                     {lib.variants.length > 0 && (
@@ -794,11 +940,12 @@ export function ResultOverviewTab({
                         </div>
                       </div>
                     )}
+                    {renderBlueprintJsxControls(lib.id, bp)}
                   </Card>
                 );
               })
             : filteredComponents.map((bp) => (
-                <Card key={bp.id} className="p-5 space-y-2">
+                <Card key={bp.id} className="p-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <CardHeading className="font-display text-2xl text-foreground">{bp.name}</CardHeading>
                     <div className="flex items-center gap-1.5">
@@ -810,9 +957,10 @@ export function ResultOverviewTab({
                       <Badge variant="muted">{bp.kind}</Badge>
                     </div>
                   </div>
-                  <p className="font-mono text-xs text-muted-foreground">{bp.layout}</p>
-                  <p className="text-sm text-foreground">{bp.anatomy.join(' → ')}</p>
-                  <p className="font-mono text-xs text-muted-foreground">{bp.responsiveNotes}</p>
+                  <p className="font-mono text-xs text-muted-foreground text-pretty">{bp.layout}</p>
+                  <p className="text-sm text-foreground text-pretty">{bp.anatomy.join(' → ')}</p>
+                  <p className="font-mono text-xs text-muted-foreground text-pretty">{bp.responsiveNotes}</p>
+                  {renderBlueprintJsxControls(bp.id, bp)}
                 </Card>
               ))}
         </div>
@@ -891,11 +1039,11 @@ export function ResultOverviewTab({
       <section className="space-y-3" aria-label="Design system version history">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <SectionHeading className="font-mono text-xs uppercase tracking-[0.18em] text-accent">
+            <SectionHeading className="font-mono text-xs uppercase tracking-[0.18em] text-accent text-balance">
               Design System Version Snapshots
             </SectionHeading>
-            <p className="text-xs text-muted-foreground">
-              Track design system evolution and store point-in-time spec revisions
+            <p className="text-xs text-muted-foreground text-pretty">
+              Track design system evolution and store point-in-time revisions.
             </p>
           </div>
           <Button size="sm" variant="outline" onClick={onCreateSnapshot}>

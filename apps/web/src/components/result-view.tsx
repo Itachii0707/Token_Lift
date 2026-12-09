@@ -9,7 +9,7 @@ import {
   type SvgIcon,
   type TokensPayload,
 } from '@tokenlift/extractor/browser';
-import { Check, Copy, Download, ExternalLink, Share2 } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, RefreshCw, Share2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { triggerTextDownload } from '@/lib/download';
@@ -40,9 +40,12 @@ export interface ResultViewProps {
   figma: FigmaPayload;
   icons: SvgIcon[];
   screenshotUrl?: string | null;
+  mobileScreenshotUrl?: string | null;
   isPublic?: boolean;
   canShare?: boolean;
   headingLevel?: 'h1' | 'h2';
+  onRescan?: () => void;
+  rescanBusy?: boolean;
 }
 
 export function ResultView({
@@ -52,9 +55,12 @@ export function ResultView({
   figma,
   icons,
   screenshotUrl,
+  mobileScreenshotUrl,
   isPublic: initialPublic = false,
   canShare = false,
   headingLevel = 'h1',
+  onRescan,
+  rescanBusy = false,
 }: ResultViewProps) {
   const [tab, setTab] = useState<ResultTab>('overview');
   const tabGroupId = useId();
@@ -289,6 +295,15 @@ export function ResultView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onRescan && (
+            <Button variant="outline" size="sm" onClick={onRescan} disabled={rescanBusy}>
+              <RefreshCw
+                className={`size-3.5 ${rescanBusy ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              {rescanBusy ? 'Re-scanning…' : 'Re-scan & Diff'}
+            </Button>
+          )}
           {canShare && extractionId && (
             <>
               <Button variant="outline" size="sm" onClick={toggleShare} disabled={sharingBusy}>
@@ -407,6 +422,7 @@ export function ResultView({
             tokens={tokens}
             icons={icons}
             screenshotUrl={screenshotUrl}
+            mobileScreenshotUrl={mobileScreenshotUrl}
             copiedKey={copiedKey}
             onCopy={copyText}
             versions={versions}
@@ -424,6 +440,7 @@ export function ResultView({
         {tab === 'exports' && (
           <ResultExportsTab
             extractionId={extractionId}
+            isPublic={isPublic || Boolean(extractionId?.startsWith('ext_demo_'))}
             tokens={tokens}
             icons={icons}
             markdown={markdown}

@@ -40,3 +40,25 @@ export function sanitizeSvgMarkup(rawSvg: string): string {
 
   return clean;
 }
+
+/**
+ * Converts sanitized SVG markup into React-ready JSX (camelCase SVG props + className).
+ */
+export function toReactSvg(rawSvg: string): string {
+  const safe = sanitizeSvgMarkup(rawSvg);
+  if (!safe) return '';
+  return safe
+    .replace(/\sclass=/g, ' className=')
+    .replace(/\sstroke-width=/g, ' strokeWidth=')
+    .replace(/\sstroke-linecap=/g, ' strokeLinecap=')
+    .replace(/\sstroke-linejoin=/g, ' strokeLinejoin=')
+    .replace(/\sstroke-dasharray=/g, ' strokeDasharray=')
+    .replace(/\sstroke-dashoffset=/g, ' strokeDashoffset=')
+    .replace(/\sstroke-opacity=/g, ' strokeOpacity=')
+    .replace(/\sfill-rule=/g, ' fillRule=')
+    .replace(/\sclip-rule=/g, ' clipRule=')
+    .replace(/\sclip-path=/g, ' clipPath=')
+    .replace(/\sfill-opacity=/g, ' fillOpacity=')
+    .replace(/\sstop-color=/g, ' stopColor=')
+    .replace(/\sstop-opacity=/g, ' stopOpacity=');
+}

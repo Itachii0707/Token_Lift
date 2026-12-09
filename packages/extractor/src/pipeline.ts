@@ -2,9 +2,14 @@ import { buildDesignFindings, buildWcagAudit } from './audit.js';
 import { classifyPageType } from './crawler.js';
 import { generateFigmaPayload } from './exports/figma.js';
 import { generateDesignSystemMarkdown } from './exports/markdown.js';
-import { captureSiteWithPlaywright, type ProgressCallback } from './playwright-runner.js';
+import {
+  captureSiteWithPlaywright,
+  runManualHtmlCapture,
+  type BrowserCaptureOutput,
+  type ProgressCallback,
+} from './playwright-runner.js';
 import { runSynthesisAndVision } from './synthesize.js';
-import type { FigmaPayload, PageSpec, ResponsiveMap, SvgIcon, TokensPayload, ViewportKind } from './types.js';
+import type { FigmaPayload, SvgIcon, TokensPayload, ViewportKind } from './types.js';
 
 export interface ExtractionPipelineResult {
   tokens: TokensPayload;
@@ -15,17 +20,12 @@ export interface ExtractionPipelineResult {
   mobileScreenshot?: Buffer;
 }
 
-/**
- * Orchestrates the complete 6-phase extraction pipeline from public URL to AI & Figma artifacts.
- */
-export async function runExtractionPipeline(
+async function assemblePipelineResult(
   url: string,
-  viewports: ViewportKind[] = ['desktop'],
-  onProgress?: ProgressCallback,
-  maxPages = 5
+  viewports: ViewportKind[],
+  capture: BrowserCaptureOutput,
+  onProgress?: ProgressCallback
 ): Promise<ExtractionPipelineResult> {
-  const capture = await captureSiteWithPlaywright(url, viewports, onProgress, maxPages);
-
   await onProgress?.('Synthesizing design rules & screenshot analysis', 78);
   const { synthesis, vision } = await runSynthesisAndVision(capture);
   const wcagAudit = buildWcagAudit(capture.colors);
@@ -158,4 +158,31 @@ export async function runExtractionPipeline(
     desktopScreenshot: capture.desktopScreenshot,
     mobileScreenshot: capture.mobileScreenshot,
   };
+}
+
+/**
+ * Orchestrates the complete 6-phase extraction pipeline from public URL to AI & Figma artifacts.
+ */
+export async function runExtractionPipeline(
+  url: string,
+  viewports: ViewportKind[] = ['desktop'],
+  onProgress?: ProgressCallback,
+  maxPages = 5,
+  options?: { forceSafeMode?: boolean }
+): Promise<ExtractionPipelineResult> {
+  const capture = await captureSiteWithPlaywright(url, viewports, onProgress, maxPages, options);
+  return assemblePipelineResult(url, viewports, capture, onProgress);
+}
+
+/**
+ * Runs the extraction pipeline on user-supplied HTML & CSS (free bypass for strict 403 WAF websites).
+ */
+export async function runManualHtmlPipeline(
+  url: string,
+  html: string,
+  extraCss?: string,
+  onProgress?: ProgressCallback
+): Promise<ExtractionPipelineResult> {
+  const capture = await runManualHtmlCapture(url, html, extraCss, onProgress);
+  return assemblePipelineResult(url, ['desktop'], capture, onProgress);
 }

@@ -294,6 +294,12 @@ export interface CssTelemetryStats {
   maxZIndex: number;
 }
 
+export interface UiStyleProfile {
+  styleTag: string;
+  confidence: 'high' | 'medium';
+  traits: string[];
+}
+
 export interface SynthesisResult {
   designPhilosophy: string;
   keywords: string[];
@@ -303,6 +309,7 @@ export interface SynthesisResult {
   aiDirective: string;
   source: 'ai' | 'ai-free-llm' | 'ai-ollama' | 'deterministic-fallback';
   drift?: DesignDrift[];
+  styleProfile?: UiStyleProfile;
 }
 
 export type PageType =
@@ -457,10 +464,22 @@ export interface FigmaPayload {
   icons: Array<{ name: string; svg: string }>;
 }
 
+export interface ExtractionLivePreview {
+  title?: string;
+  finalUrl?: string;
+  colorsCount?: number;
+  fonts?: string[];
+  iconsCount?: number;
+  cssRules?: number;
+  stageTag?: 'rich' | 'safe-mode' | 'static-fallback';
+  desktopThumbnailDataUrl?: string;
+}
+
 export interface ExtractionProgressEvent {
   extractionId: string;
   status: 'queued' | 'running' | 'done' | 'failed';
   step: string;
   progress: number;
   error?: string;
+  preview?: ExtractionLivePreview;
 }

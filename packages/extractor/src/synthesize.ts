@@ -1,6 +1,56 @@
 import { z } from 'zod';
 import type { BrowserCaptureOutput } from './playwright-runner.js';
-import type { DesignDrift, SynthesisResult, VisionAnalysis } from './types.js';
+import type { DesignDrift, SynthesisResult, UiStyleProfile, VisionAnalysis } from './types.js';
+
+/**
+ * Classifies an extracted site into a curated UI style profile aligned with UI Style Guide taxonomies.
+ */
+export function classifyUiStyleProfile(capture: BrowserCaptureOutput): UiStyleProfile {
+  const surface = capture.colors.find((c) => c.role === 'surface-primary')?.hex?.toLowerCase() ?? '#ffffff';
+  const fonts = capture.fontFamilies.join(' ').toLowerCase();
+  const isDarkSurface =
+    /^#[0-3][0-9a-f]/i.test(surface) ||
+    surface === '#000000' ||
+    surface.startsWith('#1') ||
+    surface.startsWith('#0');
+  const hasSerif = /serif|garamond|georgia|playfair|instrument|editorial/i.test(fonts);
+  const hasMono = /mono|plex mono|jetbrains|fira|space/i.test(fonts);
+  const hasZeroRadius = capture.radii.length === 0 || capture.radii.every((r) => r.px <= 4);
+  const hasRichMotion =
+    (capture.detectedLibraries?.length ?? 0) > 0 ||
+    capture.keyframes.length >= 4 ||
+    (capture.componentAnimations?.length ?? 0) >= 3;
+
+  const traits: string[] = [];
+  if (isDarkSurface) traits.push('Dark Canvas');
+  else traits.push('Light Canvas');
+  if (hasSerif) traits.push('Editorial Serif');
+  if (hasMono) traits.push('Technical Monospace');
+  if (hasZeroRadius) traits.push('Sharp Geometry (<=4px)');
+  if (capture.backdropFilters.length > 0) traits.push('Backdrop Glass');
+  if (hasRichMotion) traits.push('Kinetic Choreography');
+
+  let styleTag = 'Daylight Product UI';
+  if (hasSerif && !isDarkSurface && hasZeroRadius) {
+    styleTag = 'Swiss Editorial';
+  } else if (isDarkSurface && hasRichMotion) {
+    styleTag = 'Kinetic Dark Showcase';
+  } else if (isDarkSurface) {
+    styleTag = 'Minimal Dark Workspace';
+  } else if (hasZeroRadius && capture.shadows.length === 0) {
+    styleTag = 'Minimalist Grid';
+  } else if (capture.backdropFilters.length > 0 && capture.gradients.length > 0) {
+    styleTag = 'Layered Glass & Gradient';
+  } else if (capture.baseGridPx === 8 && capture.colors.length <= 8) {
+    styleTag = 'Swiss Precision System';
+  }
+
+  return {
+    styleTag,
+    confidence: traits.length >= 3 ? 'high' : 'medium',
+    traits: traits.slice(0, 4),
+  };
+}
 
 const SynthesisSchema = z.object({
   designPhilosophy: z.string(),
@@ -499,6 +549,7 @@ ${tokenDigest}
     synthesis: {
       ...synthesis,
       drift: synthesis.drift ?? detectDesignDrift(capture),
+      styleProfile: synthesis.styleProfile ?? classifyUiStyleProfile(capture),
     },
     vision,
   };

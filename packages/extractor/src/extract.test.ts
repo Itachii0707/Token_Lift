@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   assertSafePublicDestination,
   buildComponentBlueprints,
@@ -8,11 +8,13 @@ import {
   buildWcagAudit,
   buildWebsiteBundleZip,
   classifyPageType,
+  classifyUiStyleProfile,
   clusterColors,
   consolidateComponentLibrary,
   detectBotWall,
   detectDesignDrift,
   detectJsShell,
+  generateComponentJsxSnippet,
   generateDesignSystemMarkdown,
   generateDeveloperExports,
   generateFigmaPayload,
@@ -25,7 +27,9 @@ import {
   normalizeExtractionUrl,
   parseCssText,
   pickInnerPages,
+  runManualHtmlPipeline,
   sanitizeSvg,
+  toReactSvg,
   validatePublicUrl,
   type PageSpec,
   type TokensPayload,
@@ -754,5 +758,81 @@ describe('Component parsing, SVG sanitization & exporters', () => {
     expect(normalizeExtractionUrl('https://Example.COM/pricing/?utm_source=x&fbclid=1&b=2&a=1#hero')).toBe(
       'https://example.com/pricing?a=1&b=2'
     );
+  });
+
+  it('converts SVG markup to React JSX, generates component JSX snippets, and classifies UI style profiles', async () => {
+    const jsxSvg = toReactSvg('<svg class="w-4 h-4" stroke-width="1.5" stroke-linecap="round" viewBox="0 0 24 24"><path d="M2 2"/></svg>');
+    expect(jsxSvg).toContain('className="w-4 h-4"');
+    expect(jsxSvg).toContain('strokeWidth="1.5"');
+    expect(jsxSvg).toContain('strokeLinecap="round"');
+
+    const editorialProfile = classifyUiStyleProfile({
+      finalUrl: 'https://example.com/',
+      title: 'Editorial',
+      viewports: ['desktop'],
+      pagesScanned: ['https://example.com/'],
+      stylesheetsLoaded: 1,
+      baseGridPx: 4,
+      cssVariables: {},
+      colors: [{ name: 'surface-primary', role: 'surface-primary', hex: '#faf9f5', hsl: 'hsl(48, 33%, 97%)', oklch: 'oklch(0.98 0.01 90)', usageCount: 20, contexts: ['background'] }],
+      gradients: [],
+      fontFamilies: ['Instrument Serif', 'Inter', 'JetBrains Mono'],
+      fontFiles: [],
+      typeScale: [],
+      spacing: [],
+      radii: [{ name: 'radius-sm', value: '4px', px: 4, usageCount: 5 }],
+      shadows: [],
+      zIndexLayers: [],
+      breakpoints: [],
+      backdropFilters: [],
+      containerMaxWidths: [],
+      motion: [],
+      keyframes: [],
+      scrollAnimations: [],
+      detectedLibraries: [],
+      icons: [],
+      images: [],
+      components: [],
+      rawComponents: [],
+      telemetry: { totalCssRules: 1, totalDeclarations: 1, uniqueSelectors: 1, importantCount: 0, customPropertiesCount: 0, uniqueColorCount: 1, uniqueFontSizeCount: 0, maxZIndex: 1 },
+      findings: [],
+      pageSpecs: [],
+    });
+    expect(editorialProfile.styleTag).toBe('Swiss Editorial');
+    expect(editorialProfile.traits).toContain('Editorial Serif');
+
+    // Keep manual pipeline test deterministic offline by forcing immediate heuristic fallback
+    const origFetch = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockRejectedValue(new Error('offline-test'))
+    );
+    try {
+      const manual = await runManualHtmlPipeline(
+        'https://example.com/manual',
+        '<!doctype html><html><head><title>Manual Site</title></head><body><h1>Hello</h1><button>Go</button></body></html>',
+        ':root { --accent: #c2410c; } h1 { font-size: 40px; } button { background: #c2410c; color: #fff; }'
+      );
+      expect(manual.tokens.meta.title).toBe('Manual Site');
+      expect(manual.tokens.cssVariables['--accent']).toBe('#c2410c');
+      expect(manual.markdown).toContain('Manual Site');
+
+      const snippet = generateComponentJsxSnippet(
+        {
+          id: 'bp-hero',
+          kind: 'hero',
+          name: 'Hero Section',
+          layout: 'flex flex-col',
+          anatomy: ['Headline', 'Primary CTA'],
+          tokensUsed: [],
+          responsiveNotes: 'Stacks on mobile',
+        },
+        manual.tokens
+      );
+      expect(snippet).toContain('export function HeroSection');
+      expect(snippet).toContain('return (');
+    } finally {
+      vi.stubGlobal('fetch', origFetch);
+    }
   });
 });

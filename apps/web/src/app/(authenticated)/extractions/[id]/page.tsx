@@ -34,6 +34,8 @@ export default async function ExtractionDetailPage({
       icons: local.icons,
       viewports: local.viewports,
       signed_screenshot_url: local.signed_screenshot_url,
+      mobile_screenshot_url: local.mobile_screenshot_url ?? null,
+      live_preview: local.live_preview,
       is_public: local.is_public,
       error: local.error,
     };

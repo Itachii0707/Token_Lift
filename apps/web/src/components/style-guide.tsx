@@ -1,7 +1,7 @@
 'use client';
 
 import type { TokensPayload } from '@tokenlift/extractor/browser';
-import { Monitor, Moon, Smartphone, Sun } from 'lucide-react';
+import { Check, Copy, Monitor, Moon, RotateCcw, Smartphone, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -36,13 +36,35 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
   const [darkPreview, setDarkPreview] = useState(false);
   const [frameWidth, setFrameWidth] = useState<'desktop' | 'mobile'>('desktop');
   const [specimenInput, setSpecimenInput] = useState('name@company.com');
+  const [customAccent, setCustomAccent] = useState<string | null>(null);
+  const [customRadiusPx, setCustomRadiusPx] = useState<number | null>(null);
+  const [copiedCss, setCopiedCss] = useState(false);
 
   const surfacePrimary = tokens.colors.find((c) => c.role === 'surface-primary')?.hex ?? '#ffffff';
   const surfaceSecondary = tokens.colors.find((c) => c.role === 'surface-secondary')?.hex ?? surfacePrimary;
   const textPrimary = tokens.colors.find((c) => c.role === 'text-primary')?.hex ?? '#111111';
   const textMuted = tokens.colors.find((c) => c.role === 'text-muted')?.hex ?? '#666666';
-  const accentPrimary = tokens.colors.find((c) => c.role === 'accent-primary')?.hex ?? '#f25820';
+  const extractedAccent = tokens.colors.find((c) => c.role === 'accent-primary')?.hex ?? '#f25820';
   const borderSubtle = tokens.colors.find((c) => c.role === 'border-subtle')?.hex ?? '#d4d4d8';
+
+  const accentPrimary = customAccent ?? extractedAccent;
+  const extractedRadiusRaw = tokens.layout.radii[0]?.value ?? '4px';
+  const extractedRadiusNum = Number.parseInt(extractedRadiusRaw, 10);
+  const defaultRadiusNum = Number.isFinite(extractedRadiusNum) ? Math.min(24, Math.max(0, extractedRadiusNum)) : 4;
+  const radius = customRadiusPx !== null ? `${customRadiusPx}px` : extractedRadiusRaw;
+  const pickerHex = /^#[0-9a-fA-F]{6}$/.test(accentPrimary) ? accentPrimary : '#c2410c';
+  const hasOverrides = customAccent !== null || customRadiusPx !== null;
+
+  const copyCustomCss = async () => {
+    const css = `:root {\n  --surface-primary: ${surfacePrimary};\n  --surface-secondary: ${surfaceSecondary};\n  --text-primary: ${textPrimary};\n  --accent-primary: ${accentPrimary};\n  --radius-base: ${radius};\n}\n`;
+    try {
+      await navigator.clipboard?.writeText(css);
+      setCopiedCss(true);
+      setTimeout(() => setCopiedCss(false), 1800);
+    } catch {
+      // clipboard blocked in headless test environments
+    }
+  };
 
   const bg = darkPreview ? '#111214' : surfacePrimary;
   const isDarkBg = relativeLuminance(bg) < 0.35;
@@ -71,7 +93,6 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
 
   const displayFont = tokens.fonts.families[0] || 'system-ui, sans-serif';
   const bodyFont = tokens.fonts.families[1] || tokens.fonts.families[0] || 'system-ui, sans-serif';
-  const radius = tokens.layout.radii[0]?.value ?? '4px';
   const h1Spec = tokens.fonts.scale.find((t) => t.role === 'h1');
   const bodySpec = tokens.fonts.scale.find((t) => t.role === 'body');
 
@@ -128,6 +149,60 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
             {darkPreview ? <Sun className="size-3.5" aria-hidden="true" /> : <Moon className="size-3.5" aria-hidden="true" />}
             {darkPreview ? 'Light specimen' : 'Dark specimen'}
           </Button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-border bg-muted/30 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-5">
+          <label className="inline-flex items-center gap-2 font-mono text-xs text-foreground">
+            <span className="text-muted-foreground">Accent</span>
+            <input
+              type="color"
+              aria-label="Custom accent color"
+              value={pickerHex}
+              onChange={(e) => setCustomAccent(e.target.value)}
+              className="h-6 w-8 cursor-pointer rounded-sm border border-border bg-transparent p-0"
+            />
+            <span className="tabular-nums">{pickerHex}</span>
+          </label>
+          <label className="inline-flex items-center gap-2 font-mono text-xs text-foreground">
+            <span className="text-muted-foreground">Radius</span>
+            <input
+              type="range"
+              aria-label="Custom corner radius"
+              min={0}
+              max={24}
+              step={2}
+              value={customRadiusPx ?? defaultRadiusNum}
+              onChange={(e) => setCustomRadiusPx(Number(e.target.value))}
+              className="w-24 accent-[var(--accent)] cursor-pointer"
+            />
+            <span className="w-10 tabular-nums">{radius}</span>
+          </label>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => void copyCustomCss()}>
+            {copiedCss ? (
+              <Check className="size-3.5 text-success" aria-hidden="true" />
+            ) : (
+              <Copy className="size-3.5" aria-hidden="true" />
+            )}
+            {copiedCss ? 'Copied CSS' : 'Copy Custom CSS'}
+          </Button>
+          {hasOverrides && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setCustomAccent(null);
+                setCustomRadiusPx(null);
+              }}
+            >
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              Reset
+            </Button>
+          )}
         </div>
       </div>
 

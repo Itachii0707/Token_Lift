@@ -12,9 +12,15 @@ import { Testimonials } from '@/components/sections/testimonials';
 import { ResultView } from '@/components/result-view';
 import { ShowcaseSwitcher } from '@/components/showcase-switcher';
 import { StatusBadge } from '@/components/status-badge';
+import { StyleGuide } from '@/components/style-guide';
 import { WelcomeGreet } from '@/components/welcome-greet';
 import { canAccessLocalExtraction } from '@/lib/workspace';
-import { signSessionCookie, verifySessionCookie } from '@/lib/session-crypto';
+import {
+  signSessionCookie,
+  signWorkspaceRestoreToken,
+  verifySessionCookie,
+  verifyWorkspaceRestoreToken,
+} from '@/lib/session-crypto';
 import { SHOWCASE_FIGMA, SHOWCASE_ICONS, SHOWCASE_MARKDOWN, SHOWCASE_TOKENS } from '@/lib/showcase';
 
 const mockPush = vi.fn();
@@ -420,5 +426,138 @@ describe('Tokenlift UI components', () => {
     expect(verifySessionCookie(token)?.id).toBe('demo_123');
     const tampered = token.slice(0, -4) + 'AAAA';
     expect(verifySessionCookie(tampered)).toBeNull();
+
+    const validWsId = 'ws_0123456789abcdef0123456789abcdef';
+    const wsToken = signWorkspaceRestoreToken(validWsId);
+    expect(verifyWorkspaceRestoreToken(wsToken)).toBe(validWsId);
+    expect(verifyWorkspaceRestoreToken(wsToken.slice(0, -3) + 'ZZZ')).toBeNull();
+    expect(verifyWorkspaceRestoreToken(signWorkspaceRestoreToken('ws_too_short'))).toBeNull();
+  });
+
+  it('renders StyleGuide Token Playground controls with reset and copy CSS', () => {
+    render(<StyleGuide tokens={SHOWCASE_TOKENS} />);
+    const radiusSlider = screen.getByLabelText('Custom corner radius') as HTMLInputElement;
+    fireEvent.change(radiusSlider, { target: { value: '12' } });
+    expect(screen.getByText('12px')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy Custom CSS' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
+  });
+
+  it('renders Blueprint Viewport Scanner telemetry and Safe Mode / Manual HTML recovery on failure', () => {
+    render(
+      <ExtractionDetailClient
+        key="scanner"
+        initial={{
+          id: 'ext_live_scanner_1',
+          url: 'https://linear.app',
+          viewports: ['desktop'],
+          status: 'running',
+          step: 'Scrolling & capturing scroll animations',
+          error: null,
+          title: null,
+          signed_screenshot_url: null,
+          live_preview: {
+            colorsCount: 14,
+            fonts: ['Inter', 'JetBrains Mono'],
+            iconsCount: 12,
+            cssRules: 240,
+            stageTag: 'rich',
+          },
+          tokens: null,
+          markdown: null,
+          figma: null,
+          icons: null,
+          is_public: false,
+        }}
+      />
+    );
+
+    expect(screen.getByText('14 colors')).toBeTruthy();
+    expect(screen.getByText('240 CSS rules')).toBeTruthy();
+    expect(screen.getByText('SCAN')).toBeTruthy();
+
+    cleanup();
+    render(
+      <ExtractionDetailClient
+        key="failed"
+        initial={{
+          id: 'ext_live_failed_1',
+          url: 'https://landonorris.com',
+          viewports: ['desktop'],
+          status: 'failed',
+          step: 'Failed',
+          error: 'Target timed out',
+          title: null,
+          signed_screenshot_url: null,
+          tokens: null,
+          markdown: null,
+          figma: null,
+          icons: null,
+          is_public: false,
+        }}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'Retry in Safe Mode' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste Page HTML / CSS' }));
+    expect(screen.getByLabelText('Rendered HTML')).toBeTruthy();
+  });
+
+  it('renders Dashboard batch mode, crawl depth, safe mode, and workspace sync', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id: 'ext_batch_1', ids: ['ext_batch_1', 'ext_batch_2'] }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<DashboardClient initialHistory={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: '5pg' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Safe Mode/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Batch (1-4)' }));
+
+    fireEvent.change(screen.getByLabelText(/Batch Queue/i), {
+      target: { value: 'https://linear.app\nhttps://stripe.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Run batch extraction/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/extractions',
+        expect.objectContaining({ method: 'POST' })
+      );
+      expect(mockPush).toHaveBeenCalledWith('/extractions/ext_batch_1');
+    });
+
+    expect(screen.getByRole('button', { name: 'Sync workspace' })).toBeTruthy();
+  });
+
+  it('renders JSX blueprint snippet, SVG JSX mode, Re-scan button, and raw spec URLs in ResultView', async () => {
+    const onRescan = vi.fn();
+    render(
+      <ResultView
+        extractionId="ext_demo_linear"
+        tokens={SHOWCASE_TOKENS}
+        markdown={SHOWCASE_MARKDOWN}
+        figma={SHOWCASE_FIGMA}
+        icons={SHOWCASE_ICONS}
+        isPublic
+        onRescan={onRescan}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Re-scan & Diff' }));
+    expect(onRescan).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'jsx' }));
+    const jsxButtons = screen.getAllByRole('button', { name: 'React JSX' });
+    fireEvent.click(jsxButtons[0]);
+    expect(screen.getAllByText(/export function/).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Exports' }));
+    expect(screen.getByRole('button', { name: 'tokens.dtcg.json' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'skill.md' })).toBeTruthy();
   });
 });

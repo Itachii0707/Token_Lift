@@ -6,13 +6,24 @@ import { isSupabaseConfigured, WORKSPACE_COOKIE_NAME } from '@/lib/demo-auth';
 import { checkRateLimit, enqueueExtractionJob, refundRateLimit } from '@/lib/queue';
 import { createSupabaseAdminClient, signScreenshotUrl } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { findRecentLocalExtraction, listLocalExtractions, runDirectExtraction } from '@/lib/extractions-store';
+import {
+  findRecentLocalExtraction,
+  listLocalExtractions,
+  runDirectExtraction,
+  runManualExtraction,
+} from '@/lib/extractions-store';
 import { generateWorkspaceId, getActiveWorkspaceId } from '@/lib/workspace';
 
 const StartExtractionSchema = z.object({
-  url: z.string().min(1),
+  url: z.string().min(1).optional(),
+  urls: z.array(z.string().min(1)).min(1).max(4).optional(),
   viewports: z.array(ViewportKindSchema).min(1).max(2).default(['desktop']),
   force: z.boolean().optional().default(false),
+  maxPages: z.number().int().min(1).max(5).optional().default(2),
+  safeMode: z.boolean().optional().default(false),
+  mode: z.enum(['live', 'manual']).optional().default('live'),
+  html: z.string().max(1_500_000).optional(),
+  css: z.string().max(500_000).optional(),
 });
 
 export async function GET() {
@@ -135,6 +146,63 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid input.' }, { status: 400 });
   }
 
+  // Handle Manual HTML/CSS fallback submission (zero browser required)
+  if (parsed.data.mode === 'manual') {
+    const rawHtml = parsed.data.html?.trim() || '';
+    const manualUrl = parsed.data.url?.trim() || 'https://manual-import.local/';
+    if (rawHtml.length < 20) {
+      return NextResponse.json(
+        { error: 'Please paste valid page HTML (at least 20 characters).' },
+        { status: 400 }
+      );
+    }
+    const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const record = await runManualExtraction(directId, manualUrl, rawHtml, parsed.data.css, userId);
+    return attachWorkspaceCookie(
+      NextResponse.json({ id: record.id, status: record.status }, { status: 201 })
+    );
+  }
+
+  // Handle Batch URL submission (up to 4 URLs queued cleanly)
+  if (parsed.data.urls && parsed.data.urls.length > 0) {
+    const validatedUrls: URL[] = [];
+    for (const raw of parsed.data.urls) {
+      const rate = await checkRateLimit(rateKey);
+      if (!rate.allowed) {
+        return NextResponse.json(
+          { error: 'Hourly extraction limit reached while queuing batch.' },
+          { status: 429 }
+        );
+      }
+      try {
+        const res = await assertSafePublicDestination(raw);
+        validatedUrls.push(res.url);
+      } catch (err) {
+        await refundRateLimit(rateKey);
+        return NextResponse.json(
+          { error: err instanceof Error ? err.message : `Invalid or blocked URL: ${raw}` },
+          { status: 400 }
+        );
+      }
+    }
+    const ids: string[] = [];
+    for (const u of validatedUrls) {
+      const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      void runDirectExtraction(directId, u.toString(), parsed.data.viewports, userId, {
+        maxPages: parsed.data.maxPages,
+        forceSafeMode: parsed.data.safeMode,
+      });
+      ids.push(directId);
+    }
+    return attachWorkspaceCookie(
+      NextResponse.json({ ids, id: ids[0], status: 'queued' }, { status: 201 })
+    );
+  }
+
+  if (!parsed.data.url) {
+    return NextResponse.json({ error: 'Please enter a website URL.' }, { status: 400 });
+  }
+
   const rate = await checkRateLimit(rateKey);
   if (!rate.allowed) {
     return NextResponse.json(
@@ -172,7 +240,10 @@ export async function POST(req: Request) {
   // If Supabase Admin is not configured or in local direct mode, trigger direct in-process extraction
   if (!admin) {
     const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    void runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId);
+    void runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId, {
+      maxPages: parsed.data.maxPages,
+      forceSafeMode: parsed.data.safeMode,
+    });
     return attachWorkspaceCookie(
       NextResponse.json({ id: directId, status: 'running' }, { status: 201 })
     );

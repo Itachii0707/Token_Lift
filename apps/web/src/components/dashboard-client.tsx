@@ -1,7 +1,7 @@
 'use client';
 
 import type { ViewportKind } from '@tokenlift/extractor/browser';
-import { ArrowRight, Search, Trash2 } from 'lucide-react';
+import { ArrowRight, Layers, Link2, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -38,8 +38,13 @@ export function DashboardClient({
   const errorId = useId();
 
   const [url, setUrl] = useState(initialUrl);
+  const [batchMode, setBatchMode] = useState(false);
+  const [batchText, setBatchText] = useState('');
   const [desktop, setDesktop] = useState(true);
   const [mobile, setMobile] = useState(false);
+  const [maxPages, setMaxPages] = useState<1 | 2 | 5>(2);
+  const [safeMode, setSafeMode] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>(initialHistory);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'done' | 'running' | 'failed'>('all');
@@ -85,12 +90,51 @@ export function DashboardClient({
       return;
     }
 
+    if (batchMode) {
+      const urls = batchText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      if (urls.length === 0) {
+        setError('Enter 1 to 4 website URLs (one per line).');
+        return;
+      }
+      if (urls.length > 4) {
+        setError('Batch queue supports up to 4 URLs per run.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const res = await fetch('/api/extractions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ urls, viewports, maxPages, safeMode }),
+        });
+        const json = (await res.json()) as { id?: string; ids?: string[]; error?: string };
+        if (!res.ok || !json.id) {
+          setError(json.error || 'Could not queue batch extraction.');
+          return;
+        }
+        toast({
+          title: `Queued ${json.ids?.length ?? 1} extractions`,
+          description: 'Opening the first scan live — others continue in your history.',
+          tone: 'success',
+        });
+        router.push(`/extractions/${json.id}`);
+      } catch {
+        setError('Network error while starting batch extraction.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch('/api/extractions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, viewports }),
+        body: JSON.stringify({ url, viewports, maxPages, safeMode }),
       });
       const json = (await res.json()) as { id?: string; error?: string };
       if (!res.ok || !json.id) {
@@ -102,6 +146,32 @@ export function DashboardClient({
       setError('Network error while starting extraction.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSyncWorkspace = async () => {
+    setSyncBusy(true);
+    try {
+      const res = await fetch('/api/workspace/restore', { method: 'POST' });
+      const json = (await res.json()) as { restoreUrl?: string; error?: string };
+      if (!res.ok || !json.restoreUrl) {
+        toast({
+          title: 'Workspace sync unavailable',
+          description: json.error || 'Run an extraction first to initialize a workspace cookie.',
+          tone: 'error',
+        });
+        return;
+      }
+      await navigator.clipboard?.writeText(json.restoreUrl).catch(() => {});
+      toast({
+        title: 'Workspace sync link copied',
+        description: 'Open this signed link on another browser or device to restore your extractions.',
+        tone: 'success',
+      });
+    } catch {
+      toast({ title: 'Could not generate workspace sync link', tone: 'error' });
+    } finally {
+      setSyncBusy(false);
     }
   };
 
@@ -169,29 +239,51 @@ export function DashboardClient({
         )}
 
         <form onSubmit={startExtraction} className="space-y-4">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <label htmlFor={urlInputId} className="sr-only">
-              Website URL to extract
-            </label>
-            <Input
-              id={urlInputId}
-              type="text"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="Enter your URL here"
-              required
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? errorId : undefined}
-              className="h-11 font-mono text-sm"
-            />
-            <Button type="submit" size="lg" disabled={submitting} className="shrink-0">
-              {submitting ? 'Starting...' : 'Run extraction'}
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
+          {batchMode ? (
+            <div className="space-y-2">
+              <label htmlFor={urlInputId} className="block font-mono text-xs text-muted-foreground">
+                Batch Queue (1–4 URLs, one per line)
+              </label>
+              <textarea
+                id={urlInputId}
+                rows={3}
+                value={batchText}
+                onChange={(e) => setBatchText(e.target.value)}
+                placeholder={'https://linear.app\nhttps://stripe.com'}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? errorId : undefined}
+                className="w-full rounded-sm border border-border bg-background px-3 py-2 font-mono text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              <Button type="submit" size="lg" disabled={submitting}>
+                {submitting ? 'Starting batch...' : 'Run batch extraction'}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <label htmlFor={urlInputId} className="sr-only">
+                Website URL to extract
+              </label>
+              <Input
+                id={urlInputId}
+                type="text"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="Enter your URL here"
+                required
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? errorId : undefined}
+                className="h-11 font-mono text-sm"
+              />
+              <Button type="submit" size="lg" disabled={submitting} className="shrink-0">
+                {submitting ? 'Starting...' : 'Run extraction'}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Button>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-6 font-mono text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-5 font-mono text-xs text-muted-foreground">
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -210,6 +302,50 @@ export function DashboardClient({
                 />
                 Mobile (390×844)
               </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer" title="Skip heavy third-party media & force fast settle">
+                <input
+                  type="checkbox"
+                  checked={safeMode}
+                  onChange={(e) => setSafeMode(e.target.checked)}
+                  className="accent-[var(--accent)]"
+                />
+                <ShieldCheck className="size-3.5 text-accent" aria-hidden="true" />
+                Safe Mode
+              </label>
+              <div
+                className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted/40 p-0.5"
+                role="group"
+                aria-label="Crawl page depth"
+              >
+                {([1, 2, 5] as const).map((depth) => (
+                  <button
+                    key={depth}
+                    type="button"
+                    onClick={() => setMaxPages(depth)}
+                    aria-pressed={maxPages === depth}
+                    className={`rounded-sm px-2 py-0.5 text-xs transition-colors cursor-pointer ${
+                      maxPages === depth
+                        ? 'bg-card text-foreground font-semibold shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {depth}pg
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setBatchMode((prev) => !prev)}
+                aria-pressed={batchMode}
+                className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 text-xs transition-colors cursor-pointer ${
+                  batchMode
+                    ? 'border-accent bg-accent/10 text-foreground font-semibold'
+                    : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Layers className="size-3" aria-hidden="true" />
+                Batch (1-4)
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
@@ -218,7 +354,13 @@ export function DashboardClient({
                 <button
                   key={preset}
                   type="button"
-                  onClick={() => setUrl(preset)}
+                  onClick={() => {
+                    if (batchMode) {
+                      setBatchText((prev) => (prev.trim() ? `${prev.trim()}\n${preset}` : preset));
+                    } else {
+                      setUrl(preset);
+                    }
+                  }}
                   className="rounded-sm border border-border bg-muted/40 px-2 py-0.5 hover:border-accent/50 hover:text-foreground transition-colors cursor-pointer"
                 >
                   {preset.replace('https://', '')}
@@ -282,6 +424,17 @@ export function DashboardClient({
                 </div>
               </>
             )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleSyncWorkspace()}
+              disabled={syncBusy}
+              className="font-mono text-xs"
+            >
+              <Link2 className="size-3.5" aria-hidden="true" />
+              {syncBusy ? 'Linking…' : 'Sync workspace'}
+            </Button>
             <Link
               href="/compare"
               className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground underline underline-offset-4 transition-colors"

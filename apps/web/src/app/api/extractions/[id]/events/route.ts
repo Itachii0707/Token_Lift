@@ -37,6 +37,7 @@ export async function GET(
           step: local.step,
           progress: local.progress,
           error: local.error ?? undefined,
+          preview: local.live_preview,
         });
 
         if (local.status === 'done' || local.status === 'failed') {
@@ -48,7 +49,14 @@ export async function GET(
           return;
         }
 
-        const onProgress = (event: { extractionId: string; status: string; step: string; progress: number; error?: string }) => {
+        const onProgress = (event: {
+          extractionId: string;
+          status: string;
+          step: string;
+          progress: number;
+          error?: string;
+          preview?: unknown;
+        }) => {
           send(event);
           if (event.status === 'done' || event.status === 'failed') {
             cleanup();
@@ -67,6 +75,7 @@ export async function GET(
               step: latest.step,
               progress: latest.progress,
               error: latest.error ?? undefined,
+              preview: latest.live_preview,
             });
             if (latest.status === 'done' || latest.status === 'failed') {
               cleanup();

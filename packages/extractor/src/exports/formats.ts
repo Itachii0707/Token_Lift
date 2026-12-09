@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { SvgIcon, TokensPayload } from '../types.js';
+import type { ComponentBlueprint, SvgIcon, TokensPayload } from '../types.js';
 import { generateDesignSystemMarkdown, generateOfficialDesignMd, generatePageSpecMarkdown } from './markdown.js';
 
 export interface DeveloperExportFormats {
@@ -195,6 +195,58 @@ ${tokens.synthesis.motionGuidelines.map((m) => `- ${m}`).join('\n')}
     officialDesignMd: generateOfficialDesignMd(tokens),
     evidenceJson: JSON.stringify(evidencePayload, null, 2),
   };
+}
+
+/**
+ * Generates a clean React + Tailwind JSX starter component from an extracted ComponentBlueprint and palette.
+ */
+export function generateComponentJsxSnippet(bp: ComponentBlueprint, tokens: TokensPayload): string {
+  const bg = tokens.colors.find((c) => c.role === 'surface-primary')?.hex ?? '#ffffff';
+  const cardBg = tokens.colors.find((c) => c.role === 'surface-secondary')?.hex ?? bg;
+  const fg = tokens.colors.find((c) => c.role === 'text-primary')?.hex ?? '#111111';
+  const muted = tokens.colors.find((c) => c.role === 'text-muted')?.hex ?? '#555555';
+  const accent = tokens.colors.find((c) => c.role === 'accent-primary')?.hex ?? '#111111';
+  const radius = tokens.layout.radii[0]?.value ?? '4px';
+  const compName = bp.name.replace(/[^a-zA-Z0-9]+/g, '') || 'ExtractedSection';
+  const isGrid = bp.layout.toLowerCase().includes('grid');
+  const isFlex = bp.layout.toLowerCase().includes('flex');
+
+  if (bp.kind === 'header') {
+    return `export function ${compName}() {
+  return (
+    <header className="sticky top-0 z-40 border-b px-6 py-4" style={{ backgroundColor: '${bg}', color: '${fg}' }}>
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+        <span className="font-semibold tracking-tight">${tokens.meta.title.split(' ')[0] || 'Brand'}</span>
+        <nav className="hidden md:flex items-center gap-6 text-sm" style={{ color: '${muted}' }}>
+          <a href="#features">Features</a>
+          <a href="#pricing">Pricing</a>
+          <a href="#docs">Docs</a>
+        </nav>
+        <button className="px-4 py-2 text-xs font-medium text-white" style={{ backgroundColor: '${accent}', borderRadius: '${radius}' }}>
+          Get started
+        </button>
+      </div>
+    </header>
+  );
+}`;
+  }
+
+  return `export function ${compName}() {
+  return (
+    <section className="px-6 py-12" style={{ backgroundColor: '${bg}', color: '${fg}' }}>
+      <div className="${isGrid ? 'mx-auto grid max-w-6xl gap-6 md:grid-cols-3' : isFlex ? 'mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6' : 'mx-auto max-w-4xl space-y-4'}">
+        {/* ${bp.anatomy.join(' -> ')} */}
+        <div className="border p-6 space-y-3" style={{ backgroundColor: '${cardBg}', borderRadius: '${radius}' }}>
+          <h2 className="text-2xl font-semibold tracking-tight">${bp.name}</h2>
+          <p className="text-sm" style={{ color: '${muted}' }}>${bp.responsiveNotes}</p>
+          <button className="px-4 py-2 text-xs font-medium text-white" style={{ backgroundColor: '${accent}', borderRadius: '${radius}' }}>
+            Primary Action
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}`;
 }
 
 export async function buildSvgBundleZip(icons: SvgIcon[]): Promise<Buffer> {

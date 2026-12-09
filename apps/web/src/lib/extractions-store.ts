@@ -11,6 +11,8 @@ import {
 import {
   normalizeExtractionUrl,
   runExtractionPipeline,
+  runManualHtmlPipeline,
+  type ExtractionLivePreview,
   type FigmaPayload,
   type SvgIcon,
   type TokensPayload,
@@ -34,6 +36,8 @@ export interface LocalExtractionRecord {
   error: string | null;
   title: string | null;
   signed_screenshot_url: string | null;
+  mobile_screenshot_url?: string | null;
+  live_preview?: ExtractionLivePreview;
   tokens: TokensPayload | null;
   markdown: string | null;
   figma: FigmaPayload | null;
@@ -53,6 +57,56 @@ extractionEvents.setMaxListeners(100);
 const CACHE_DIR = process.env.VERCEL
   ? path.join(os.tmpdir(), 'tokenlift-cache')
   : path.resolve(process.cwd(), '.extractions-cache');
+
+const SCREENSHOTS_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'tokenlift-screenshots')
+  : path.resolve(process.cwd(), '.data', 'screenshots');
+
+function safeFileSegment(id: string): string {
+  return id.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+function saveExtractionScreenshot(id: string, kind: 'desktop' | 'mobile', buf?: Buffer): string | null {
+  if (!buf || buf.byteLength === 0) return null;
+  const safeId = safeFileSegment(id);
+  if (!safeId) return null;
+  try {
+    if (!fs.existsSync(SCREENSHOTS_DIR)) {
+      fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
+    }
+    fs.writeFileSync(path.join(SCREENSHOTS_DIR, `${safeId}-${kind}.png`), buf);
+    return `/api/extractions/${encodeURIComponent(safeId)}/screenshot?kind=${kind}`;
+  } catch {
+    return `data:image/png;base64,${buf.toString('base64')}`;
+  }
+}
+
+export function readExtractionScreenshot(id: string, kind: 'desktop' | 'mobile'): Buffer | null {
+  const safeId = safeFileSegment(id);
+  if (!safeId) return null;
+  const filePath = path.join(SCREENSHOTS_DIR, `${safeId}-${kind}.png`);
+  try {
+    if (fs.existsSync(filePath)) {
+      return fs.readFileSync(filePath);
+    }
+  } catch {
+    // Ignore read error
+  }
+  return null;
+}
+
+function deleteScreenshotFiles(id: string): void {
+  const safeId = safeFileSegment(id);
+  if (!safeId) return;
+  for (const kind of ['desktop', 'mobile'] as const) {
+    try {
+      const p = path.join(SCREENSHOTS_DIR, `${safeId}-${kind}.png`);
+      if (fs.existsSync(p)) fs.unlinkSync(p);
+    } catch {
+      // Best-effort cleanup
+    }
+  }
+}
 
 function ensureCacheDir() {
   try {
@@ -200,6 +254,7 @@ export function findRecentLocalExtraction(
 export function deleteLocalExtraction(id: string): boolean {
   memoryStore.delete(id);
   deleteFromSqlite(id);
+  deleteScreenshotFiles(id);
   try {
     const filePath = path.join(CACHE_DIR, `${id}.json`);
     if (fs.existsSync(filePath)) {
@@ -208,6 +263,21 @@ export function deleteLocalExtraction(id: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+function pruneStaleLocalExtractions(): void {
+  const all = Array.from(memoryStore.values());
+  if (all.length <= 60) return;
+  const cutoffMs = Date.now() - 14 * 24 * 60 * 60 * 1000;
+  const stale = all.filter(
+    (rec) =>
+      rec.id.startsWith('ext_live_') &&
+      !rec.is_public &&
+      Date.parse(rec.updated_at || rec.created_at || '') < cutoffMs
+  );
+  for (const rec of stale.slice(0, 20)) {
+    deleteLocalExtraction(rec.id);
   }
 }
 
@@ -239,6 +309,12 @@ async function acquireBrowserSlot(): Promise<() => void> {
   };
 }
 
+export interface DirectExtractionOptions {
+  maxPages?: number;
+  forceSafeMode?: boolean;
+  onCompleteSummary?: (resultTokens: TokensPayload) => Partial<LocalExtractionRecord>;
+}
+
 /**
  * Executes direct Playwright extraction in-process with concurrency queuing and hard timeout protection.
  */
@@ -246,8 +322,10 @@ export async function runDirectExtraction(
   id: string,
   url: string,
   viewports: ViewportKind[] = ['desktop'],
-  userId = 'usr_demo_studio'
+  userId = 'usr_demo_studio',
+  options?: DirectExtractionOptions
 ): Promise<void> {
+  const existing = getLocalExtraction(id);
   const initialRecord: LocalExtractionRecord = {
     id,
     url,
@@ -259,17 +337,19 @@ export async function runDirectExtraction(
         : 'Launching sandboxed browser...',
     progress: 10,
     error: null,
-    title: url.replace(/^https?:\/\//, '').replace(/\/$/, ''),
-    signed_screenshot_url: null,
-    tokens: null,
-    markdown: null,
-    figma: null,
-    icons: [],
-    is_public: false,
-    created_at: new Date().toISOString(),
+    title: existing?.title || url.replace(/^https?:\/\//, '').replace(/\/$/, ''),
+    signed_screenshot_url: existing?.signed_screenshot_url ?? null,
+    mobile_screenshot_url: existing?.mobile_screenshot_url ?? null,
+    live_preview: undefined,
+    tokens: existing?.tokens ?? null,
+    markdown: existing?.markdown ?? null,
+    figma: existing?.figma ?? null,
+    icons: existing?.icons ?? [],
+    is_public: existing?.is_public ?? false,
+    created_at: existing?.created_at || new Date().toISOString(),
     updated_at: new Date().toISOString(),
     user_id: userId,
-    versions: [
+    versions: existing?.versions ?? [
       {
         id: `v-init-${id}`,
         version_number: 'v1.0.0',
@@ -280,6 +360,8 @@ export async function runDirectExtraction(
   };
 
   saveLocalExtraction(initialRecord);
+
+  const maxPages = Math.min(5, Math.max(1, options?.maxPages ?? 2));
 
   // Run asynchronously without blocking response
   (async () => {
@@ -297,26 +379,40 @@ export async function runDirectExtraction(
         runExtractionPipeline(
           url,
           viewports,
-          async (step, progress) => {
+          async (step, progress, preview) => {
             const current = getLocalExtraction(id) || initialRecord;
-            saveLocalExtraction({
+            const mergedPreview = preview
+              ? { ...(current.live_preview || {}), ...preview }
+              : current.live_preview;
+            const updated: LocalExtractionRecord = {
               ...current,
               status: 'running',
               step,
               progress,
-            });
+              live_preview: mergedPreview,
+            };
+            saveLocalExtraction(updated);
+            if (preview) {
+              extractionEvents.emit(`progress:${id}`, {
+                extractionId: id,
+                status: 'running',
+                step,
+                progress,
+                preview: mergedPreview,
+              });
+            }
           },
-          2 // Scan landing page + 1 deep link for speedy live response
+          maxPages,
+          { forceSafeMode: options?.forceSafeMode }
         ),
         timeoutPromise,
       ]);
 
-      let screenshotUrl: string | null = null;
-      if (result.desktopScreenshot) {
-        screenshotUrl = `data:image/png;base64,${result.desktopScreenshot.toString('base64')}`;
-      }
+      const desktopUrl = saveExtractionScreenshot(id, 'desktop', result.desktopScreenshot);
+      const mobileUrl = saveExtractionScreenshot(id, 'mobile', result.mobileScreenshot);
 
       const current = getLocalExtraction(id) || initialRecord;
+      const extraPatch = options?.onCompleteSummary ? options.onCompleteSummary(result.tokens) : {};
       saveLocalExtraction({
         ...current,
         status: 'done',
@@ -327,10 +423,14 @@ export async function runDirectExtraction(
         markdown: result.markdown,
         figma: result.figma,
         icons: result.icons,
-        signed_screenshot_url: screenshotUrl,
+        signed_screenshot_url: desktopUrl,
+        mobile_screenshot_url: mobileUrl,
+        live_preview: undefined,
         pages_scanned: result.tokens.meta.pagesScanned.length,
         error: null,
+        ...extraPatch,
       });
+      pruneStaleLocalExtractions();
     } catch (err) {
       console.error(`[DirectExtraction] Failed for ${url}:`, err);
       const current = getLocalExtraction(id) || initialRecord;
@@ -350,4 +450,93 @@ export async function runDirectExtraction(
       release();
     }
   })();
+}
+
+/**
+ * Extracts tokens synchronously from pasted HTML/CSS for WAF-protected websites.
+ */
+export async function runManualExtraction(
+  id: string,
+  url: string,
+  html: string,
+  extraCss: string | undefined,
+  userId: string
+): Promise<LocalExtractionRecord> {
+  const result = await runManualHtmlPipeline(url, html, extraCss);
+  const now = new Date().toISOString();
+  const record: LocalExtractionRecord = {
+    id,
+    url,
+    viewports: ['desktop'],
+    status: 'done',
+    step: 'Completed (Manual HTML/CSS)',
+    progress: 100,
+    error: null,
+    title: result.tokens.meta.title || url,
+    signed_screenshot_url: null,
+    mobile_screenshot_url: null,
+    tokens: result.tokens,
+    markdown: result.markdown,
+    figma: result.figma,
+    icons: result.icons,
+    is_public: false,
+    pages_scanned: 1,
+    created_at: now,
+    updated_at: now,
+    user_id: userId,
+    versions: [
+      {
+        id: `v-init-${id}`,
+        version_number: 'v1.0.0',
+        change_summary: 'Manual HTML/CSS extraction',
+        created_at: now,
+      },
+    ],
+  };
+  saveLocalExtraction(record);
+  return record;
+}
+
+/**
+ * Re-scans an existing local extraction and appends a quantified diff snapshot to its version history.
+ */
+export function rescanLocalExtraction(
+  existing: LocalExtractionRecord,
+  userId: string,
+  options?: { maxPages?: number; forceSafeMode?: boolean }
+): void {
+  const prevColors = new Set((existing.tokens?.colors ?? []).map((c) => c.hex.toLowerCase()));
+  const prevScore = existing.tokens?.wcagAudit?.scorePct ?? 0;
+  const existingVersions = existing.versions ?? [
+    {
+      id: `v-init-${existing.id}`,
+      version_number: 'v1.0.0',
+      change_summary: 'Baseline extraction',
+      created_at: existing.created_at,
+    },
+  ];
+
+  void runDirectExtraction(existing.id, existing.url, existing.viewports, userId, {
+    maxPages: options?.maxPages,
+    forceSafeMode: options?.forceSafeMode,
+    onCompleteSummary: (newTokens) => {
+      const nextColors = new Set(newTokens.colors.map((c) => c.hex.toLowerCase()));
+      const added = Array.from(nextColors).filter((h) => !prevColors.has(h)).length;
+      const removed = Array.from(prevColors).filter((h) => !nextColors.has(h)).length;
+      const wcagDelta = (newTokens.wcagAudit?.scorePct ?? 0) - prevScore;
+      const deltaStr = wcagDelta === 0 ? 'WCAG unchanged' : `WCAG ${wcagDelta > 0 ? '+' : ''}${wcagDelta}%`;
+      const summary = `Re-scan diff: +${added}/-${removed} colors, ${deltaStr}`;
+      return {
+        versions: [
+          {
+            id: `v-rescan-${Date.now()}`,
+            version_number: `v1.${existingVersions.length}.0`,
+            change_summary: summary,
+            created_at: new Date().toISOString(),
+          },
+          ...existingVersions,
+        ],
+      };
+    },
+  });
 }

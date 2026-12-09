@@ -112,3 +112,35 @@ export function verifyPassword(password: string, storedHash: string): boolean {
     return false;
   }
 }
+
+/**
+ * Signs a cross-device OSS workspace sync token (`<wsId>.<hmac>`).
+ */
+export function signWorkspaceRestoreToken(workspaceId: string): string {
+  const sig = createHmac('sha256', getSessionSecret())
+    .update(`restore:${workspaceId}`)
+    .digest('base64url');
+  return `${workspaceId}.${sig}`;
+}
+
+/**
+ * Verifies a workspace sync token in constant time and returns the workspace ID or null.
+ */
+export function verifyWorkspaceRestoreToken(token?: string | null): string | null {
+  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [wsId, providedSig] = parts;
+  if (!/^ws_[a-f0-9]{24,64}$/.test(wsId) || !providedSig) return null;
+  try {
+    const expected = createHmac('sha256', getSessionSecret())
+      .update(`restore:${wsId}`)
+      .digest('base64url');
+    const a = Buffer.from(providedSig, 'utf-8');
+    const b = Buffer.from(expected, 'utf-8');
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+    return wsId;
+  } catch {
+    return null;
+  }
+}
