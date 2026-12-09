@@ -1,6 +1,7 @@
 import { extractionEvents, getLocalExtraction } from '@/lib/extractions-store';
 import { createRedisSubscriber } from '@/lib/queue';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { canAccessLocalExtraction, getActiveWorkspaceId } from '@/lib/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,12 +10,16 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  const currentUserId = await getActiveWorkspaceId();
 
   const encoder = new TextEncoder();
 
-  // 1. Check local extractions store first
+  // 1. Check local extractions store first (enforce owner or public share)
   const local = getLocalExtraction(id);
   if (local) {
+    if (!canAccessLocalExtraction(local, currentUserId, 'read')) {
+      return new Response('Extraction not found', { status: 404 });
+    }
     const stream = new ReadableStream({
       start(controller) {
         const send = (payload: unknown) => {

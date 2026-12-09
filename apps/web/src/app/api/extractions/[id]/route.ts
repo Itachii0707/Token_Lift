@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getLocalExtraction, deleteLocalExtraction } from '@/lib/extractions-store';
 import { signScreenshotUrl } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { getActiveWorkspaceId } from '@/lib/workspace';
+import { canAccessLocalExtraction, getActiveWorkspaceId } from '@/lib/workspace';
 
 export async function GET(
   _req: Request,
@@ -15,7 +15,7 @@ export async function GET(
   // 1. Check local extractions store first (respect ownership or public share flag)
   const local = getLocalExtraction(id);
   if (local) {
-    if (local.user_id && local.user_id !== currentUserId && !local.is_public) {
+    if (!canAccessLocalExtraction(local, currentUserId, 'read')) {
       return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
     }
     return NextResponse.json({

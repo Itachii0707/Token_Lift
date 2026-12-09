@@ -1,6 +1,6 @@
 'use client';
 
-import type { SvgIcon, TokensPayload } from '@tokenlift/extractor/browser';
+import { sanitizeSvgMarkup, type SvgIcon, type TokensPayload } from '@tokenlift/extractor/browser';
 import { Check, Play, Search } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
@@ -598,7 +598,7 @@ export function ResultOverviewTab({
 
           <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-9 lg:grid-cols-12 gap-2">
             {filteredIcons.map((icon, idx) => {
-              const safeSvg = !/<script|on\w+=/i.test(icon.svg) ? icon.svg : '';
+              const safeSvg = sanitizeSvgMarkup(icon.svg);
               if (!safeSvg) return null;
               const cellSurface =
                 svgBg === 'dark'

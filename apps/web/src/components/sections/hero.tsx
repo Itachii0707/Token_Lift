@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { GradientText } from '@/components/ui/gradient-text';
 import { Input } from '@/components/ui/input';
 import { KineticText } from '@/components/ui/kinetic-text';
 import { useToast } from '@/components/ui/toast';
@@ -186,13 +185,7 @@ export function Hero({
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-12 lg:gap-16 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7 space-y-6">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs uppercase tracking-[0.18em] text-accent">
-                Automated Design System Extraction
-              </span>
-            </div>
-
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[4rem] leading-[0.95] tracking-tight text-foreground">
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[4rem] leading-[0.98] tracking-tight text-foreground">
               <KineticText
                 tag="span"
                 className="block"
@@ -202,11 +195,8 @@ export function Hero({
               >
                 {HERO_PHRASES.join(' ')}
               </KineticText>
-              <GradientText className="block mt-2 text-4xl sm:text-5xl lg:text-[4rem] leading-[0.95]">
+              <span className="block mt-1 text-accent">
                 design.md
-              </GradientText>
-              <span className="block mt-2 font-mono text-xs text-muted-foreground">
-                spec · AI-ready · export-ready
               </span>
             </h1>
 

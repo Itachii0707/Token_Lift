@@ -85,7 +85,7 @@ export function Pricing() {
                     {plan.name}
                   </h3>
                   {plan.popular && (
-                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-sm border border-accent/30 bg-accent/8 px-2.5 py-0.5 font-mono text-[10px] text-accent uppercase tracking-[0.14em]">
+                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-sm border border-accent/30 bg-accent/8 px-2.5 py-0.5 font-mono text-xs text-accent uppercase tracking-[0.12em]">
                       Default Open Mode
                     </span>
                   )}

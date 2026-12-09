@@ -3,16 +3,21 @@ import { NextResponse } from 'next/server';
 import { getLocalExtraction } from '@/lib/extractions-store';
 import { SHOWCASE_PRESETS } from '@/lib/showcase';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { canAccessLocalExtraction, getActiveWorkspaceId } from '@/lib/workspace';
 
 export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  const currentUserId = await getActiveWorkspaceId();
 
-  // 1. Local extraction icons
+  // 1. Local extraction icons (strictly enforce owner or public share)
   const local = getLocalExtraction(id);
   if (local) {
+    if (!canAccessLocalExtraction(local, currentUserId, 'read')) {
+      return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
+    }
     const zipBuffer = await buildSvgBundleZip(local.icons ?? []);
     return new Response(new Uint8Array(zipBuffer), {
       headers: {

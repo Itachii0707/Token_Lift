@@ -68,18 +68,11 @@ export async function POST(req: Request) {
       provider: 'email',
     };
   } else {
-    let resolvedId = body.id?.trim() || '';
-    if (!resolvedId) {
-      if (!normalizedEmail || normalizedEmail === DEFAULT_DEMO_USER.email) {
-        resolvedId = DEFAULT_DEMO_USER.id;
-      } else if (normalizedEmail.endsWith('@tokenlift.local')) {
-        // Isolate every beta OAuth preview visitor into their own workspace ID
-        resolvedId = `usr_${randomBytes(6).toString('hex')}`;
-      } else {
-        const digest = createHash('sha256').update(normalizedEmail).digest('hex').slice(0, 12);
-        resolvedId = `usr_${digest}`;
-      }
-    }
+    // Demo mode cannot claim arbitrary client IDs or collide with password-protected signup (`usr_<sha256>`) IDs
+    const isDefaultStudio = !normalizedEmail || normalizedEmail === DEFAULT_DEMO_USER.email;
+    const resolvedId = isDefaultStudio
+      ? DEFAULT_DEMO_USER.id
+      : `demo_${randomBytes(8).toString('hex')}`;
 
     user = {
       id: resolvedId,
@@ -90,12 +83,14 @@ export async function POST(req: Request) {
   }
 
   const response = NextResponse.json({ ok: true, user });
+  const isHttps =
+    req.headers.get('x-forwarded-proto') === 'https' || req.url.startsWith('https://');
 
   response.cookies.set({
     name: DEMO_COOKIE_NAME,
     value: signSessionCookie(user),
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isHttps,
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 24 * 7, // 7 days

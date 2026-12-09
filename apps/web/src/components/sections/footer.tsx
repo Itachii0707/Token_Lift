@@ -41,11 +41,11 @@ export function Footer() {
             <div className="space-y-3 lg:col-span-2">
               <div className="flex items-center gap-2">
                 <span className="font-display text-xl text-foreground">Tokenlift</span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent border border-border px-1.5 py-0.5 rounded-sm">
+                <span className="font-mono text-xs uppercase tracking-[0.14em] text-accent border border-border px-1.5 py-0.5 rounded-sm">
                   v1.0
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed text-pretty">
+              <p className="max-w-[54ch] text-xs text-muted-foreground leading-relaxed text-pretty">
                 Automated Design System &amp; Motion Extraction Engine. Inspects live DOM styles,
                 OKLCH palettes, variable fonts, bar scroll choreography, and WCAG 2.2 contrast into{' '}
                 <code className="font-mono text-foreground">design.md</code>, Tailwind v4, and Figma.
@@ -54,7 +54,7 @@ export function Footer() {
 
             {FOOTER_LINKS.map((group) => (
               <div key={group.title} className="space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-foreground">
+                <p className="font-mono text-xs uppercase tracking-[0.14em] text-foreground">
                   {group.title}
                 </p>
                 <ul className="space-y-2 font-mono text-xs text-muted-foreground">
@@ -75,7 +75,7 @@ export function Footer() {
         </ScrollReveal>
 
         <ScrollReveal delay={0.1}>
-          <div className="flex flex-col gap-3 border-t border-border pt-8 sm:flex-row sm:items-center sm:justify-between font-mono text-[10px] text-muted-foreground">
+          <div className="flex flex-col gap-3 border-t border-border pt-8 sm:flex-row sm:items-center sm:justify-between font-mono text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
               <span className="inline-block size-1.5 rounded-full bg-success" aria-hidden="true" />
               <span>SSRF DNS Guard · Zero-telemetry local SQLite + Playwright engine</span>

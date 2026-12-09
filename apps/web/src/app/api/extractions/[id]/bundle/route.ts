@@ -3,27 +3,34 @@ import { NextResponse } from 'next/server';
 import { getLocalExtraction } from '@/lib/extractions-store';
 import { SHOWCASE_PRESETS } from '@/lib/showcase';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { canAccessLocalExtraction, getActiveWorkspaceId } from '@/lib/workspace';
 
 export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  const currentUserId = await getActiveWorkspaceId();
 
-  // 1. Local extraction bundle
+  // 1. Local extraction bundle (strictly enforce owner or public share)
   const local = getLocalExtraction(id);
-  if (local && local.tokens) {
-    const zipBuffer = await buildWebsiteBundleZip(
-      local.tokens,
-      local.icons ?? [],
-      local.markdown ?? undefined
-    );
-    return new Response(new Uint8Array(zipBuffer), {
-      headers: {
-        'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="tokenlift-bundle-${id.slice(0, 16)}.zip"`,
-      },
-    });
+  if (local) {
+    if (!canAccessLocalExtraction(local, currentUserId, 'read')) {
+      return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
+    }
+    if (local.tokens) {
+      const zipBuffer = await buildWebsiteBundleZip(
+        local.tokens,
+        local.icons ?? [],
+        local.markdown ?? undefined
+      );
+      return new Response(new Uint8Array(zipBuffer), {
+        headers: {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': `attachment; filename="tokenlift-bundle-${id.slice(0, 16)}.zip"`,
+        },
+      });
+    }
   }
 
   // 2. Showcase preset bundle

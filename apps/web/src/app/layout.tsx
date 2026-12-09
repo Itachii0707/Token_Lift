@@ -3,8 +3,13 @@ import { AppProviders } from '@/components/app-providers';
 import { PageTransition } from '@/components/ui/page-transition';
 import './globals.css';
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_APP_URL ||
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000');
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://tokenlift-production.up.railway.app'),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'Tokenlift — Automated Design System Extraction Engine',
     template: '%s · Tokenlift',
@@ -34,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        {/* impeccable-disable-next-line overused-font -- Instrument Serif display voice is pinned by DESIGN.md */}
         <link
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap"
@@ -47,12 +53,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to content
         </a>
-        <div className="ambient-glow" aria-hidden="true" />
-        <div className="floating-particle" style={{ top: '18%', left: '12%', animationDelay: '0s' }} aria-hidden="true" />
-        <div className="floating-particle" style={{ top: '42%', left: '78%', animationDelay: '3.5s' }} aria-hidden="true" />
-        <div className="floating-particle" style={{ top: '68%', left: '35%', animationDelay: '7s' }} aria-hidden="true" />
-        <div className="floating-particle" style={{ top: '12%', left: '88%', animationDelay: '10.5s' }} aria-hidden="true" />
-        <div className="floating-particle" style={{ top: '82%', left: '62%', animationDelay: '14s' }} aria-hidden="true" />
         <AppProviders>
           <PageTransition>{children}</PageTransition>
         </AppProviders>

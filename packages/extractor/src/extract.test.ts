@@ -139,11 +139,19 @@ describe('Crawler & bot-wall heuristics', () => {
 
 describe('Component parsing, SVG sanitization & exporters', () => {
   it('strips dangerous tags/handlers from inline SVGs and generates all export formats', async () => {
-    const dirty = `<svg viewBox="0 0 24 24" width="24" height="24" onclick="alert(1)"><script>evil()</script><path d="M0 0h24v24H0z"/></svg>`;
+    const dirty = `<svg viewBox="0 0 24 24" width="24" height="24" fill="red" onclick="alert(1)"><script>evil()</script><style>@import url(https://evil.test)</style><animate attributeName="href" to="javascript:alert(1)"/><path d="M0 0h24v24H0z"/></svg>`;
     const clean = sanitizeSvg(dirty, 0);
     expect(clean?.svg).not.toContain('script');
     expect(clean?.svg).not.toContain('onclick');
+    expect(clean?.svg).not.toContain('<style');
+    expect(clean?.svg).not.toContain('<animate');
+    expect(clean?.svg).not.toContain('javascript:');
     expect(clean?.svg).toContain('<path');
+
+    const breakout = `<svg fill='"><img src=x onerror=alert(1)>' viewBox="0 0 24 24" width="24" height="24"><path d="M0 0h24v24H0z"/></svg>`;
+    const safeBreakout = sanitizeSvg(breakout, 1);
+    expect(safeBreakout?.svg).not.toContain('onerror');
+    expect(safeBreakout?.svg).toContain('fill="currentColor"');
 
     const { blueprints, icons } = buildComponentBlueprints(
       [

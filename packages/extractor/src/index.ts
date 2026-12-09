@@ -1,5 +1,6 @@
 export * from './types.js';
 export * from './url.js';
+export * from './svg-safe.js';
 export * from './color.js';
 export * from './audit.js';
 export * from './css.js';

@@ -13,6 +13,8 @@ import { ResultView } from '@/components/result-view';
 import { ShowcaseSwitcher } from '@/components/showcase-switcher';
 import { StatusBadge } from '@/components/status-badge';
 import { WelcomeGreet } from '@/components/welcome-greet';
+import { canAccessLocalExtraction } from '@/lib/workspace';
+import { signSessionCookie, verifySessionCookie } from '@/lib/session-crypto';
 import { SHOWCASE_FIGMA, SHOWCASE_ICONS, SHOWCASE_MARKDOWN, SHOWCASE_TOKENS } from '@/lib/showcase';
 
 const mockPush = vi.fn();
@@ -394,5 +396,29 @@ describe('Tokenlift UI components', () => {
     expect(screen.queryByText(/OSS Mode/i)).toBeNull();
     expect(screen.queryByText(/^Spec$/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /Open command palette/i })).toBeNull();
+  });
+
+  it('enforces BOLA ownership & public share flags in canAccessLocalExtraction and HMAC cookie verification', () => {
+    const privateRecord = { user_id: 'ws_owner_1', is_public: false };
+    const sharedRecord = { user_id: 'ws_owner_1', is_public: true };
+
+    expect(canAccessLocalExtraction(privateRecord, 'ws_owner_1', 'read')).toBe(true);
+    expect(canAccessLocalExtraction(privateRecord, 'ws_owner_1', 'write')).toBe(true);
+    expect(canAccessLocalExtraction(privateRecord, 'ws_attacker_2', 'read')).toBe(false);
+    expect(canAccessLocalExtraction(privateRecord, 'ws_attacker_2', 'write')).toBe(false);
+    expect(canAccessLocalExtraction(privateRecord, null, 'read')).toBe(false);
+
+    expect(canAccessLocalExtraction(sharedRecord, 'ws_attacker_2', 'read')).toBe(true);
+    expect(canAccessLocalExtraction(sharedRecord, 'ws_attacker_2', 'write')).toBe(false);
+
+    const token = signSessionCookie({
+      id: 'demo_123',
+      email: 'alice@example.com',
+      name: 'Alice',
+      provider: 'github',
+    });
+    expect(verifySessionCookie(token)?.id).toBe('demo_123');
+    const tampered = token.slice(0, -4) + 'AAAA';
+    expect(verifySessionCookie(tampered)).toBeNull();
   });
 });

@@ -48,9 +48,9 @@ export function Features() {
             </h2>
           </ScrollReveal>
           <ScrollReveal delay={0.1}>
-            <p className="text-lg text-muted-foreground leading-relaxed">
-              Real computed styles from live websites, ready to drop into your design system or AI
-              coding agent.
+            <p className="text-lg text-muted-foreground leading-relaxed text-pretty">
+              Real computed styles from live websites, ready to compile into your design system or
+              coding&nbsp;agent.
             </p>
           </ScrollReveal>
         </div>

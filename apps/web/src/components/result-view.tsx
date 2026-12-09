@@ -269,9 +269,9 @@ export function ResultView({
           </TitleTag>
           <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-muted-foreground tabular-nums">
             <a
-              href={tokens.meta.finalUrl}
+              href={/^https?:\/\//i.test(tokens.meta.finalUrl) ? tokens.meta.finalUrl : '#'}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 hover:text-foreground underline transition-colors truncate max-w-xs sm:max-w-md"
             >
               {tokens.meta.finalUrl}

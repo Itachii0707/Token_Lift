@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { isSupabaseConfigured, WORKSPACE_COOKIE_NAME } from './demo-auth';
+import type { LocalExtractionRecord } from './extractions-store';
 import { createSupabaseServerClient } from './supabase/server';
 
 const WORKSPACE_ID_RE = /^ws_[a-f0-9]{24,64}$/;
@@ -12,6 +13,20 @@ export function generateWorkspaceId(): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   return `ws_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Enforces workspace ownership (and public share visibility on reads) for local extraction records.
+ */
+export function canAccessLocalExtraction(
+  record: Pick<LocalExtractionRecord, 'user_id' | 'is_public'> | null | undefined,
+  activeWorkspaceId: string | null,
+  mode: 'read' | 'write' = 'read'
+): boolean {
+  if (!record) return false;
+  if (!record.user_id) return true;
+  if (record.user_id === activeWorkspaceId) return true;
+  return mode === 'read' && Boolean(record.is_public);
 }
 
 /**

@@ -3,30 +3,30 @@
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { StatCounter } from '@/components/ui/stat-counter';
 
-const TESTIMONIALS = [
+const GUARANTEES = [
   {
-    quote: "Tokenlift cut our design system audit from weeks to minutes. The OKLCH tokens and WCAG audit are spot-on.",
-    author: 'Sarah Chen',
-    role: 'Lead Product Designer',
-    company: 'Vercel',
+    title: 'Computed OKLCH & WCAG 2.2 Audits',
+    detail: 'Reads live rendered styles rather than scraping raw stylesheet text, pairing semantic colors against AA (4.5:1) and AAA (7:1) thresholds.',
+    tag: 'Accessibility & Tokens',
+    scope: 'packages/extractor/src/audit.ts',
   },
   {
-    quote: "The Figma export works flawlessly on Starter tier. No OAuth dance, just import and go.",
-    author: 'Marcus Rivera',
-    role: 'Design Systems Engineer',
-    company: 'Linear',
+    title: 'Free Figma Starter Drafts Bridge',
+    detail: 'Generates single-mode Variable collections, Text Styles, Shadow Effects, and SVG layers with zero Figma OAuth or paid seats required.',
+    tag: 'Figma Plugin ZIP',
+    scope: 'apps/web/public/figma-plugin',
   },
   {
-    quote: "Finally a tool that captures motion and scroll bar behavior, not just static colors.",
-    author: 'Elena Petrova',
-    role: 'Senior Frontend Engineer',
-    company: 'Stripe',
+    title: 'Scroll Bar & Interaction Choreography',
+    detail: 'Captures sticky/glass top-bar scroll deltas, cubic-bezier easings, WAAPI keyframes, and hover/focus state diffs across viewports.',
+    tag: 'Playwright Motion',
+    scope: 'packages/extractor/src/playwright-runner.ts',
   },
 ];
 
 const STATS = [
   { value: 8, label: 'Export formats', suffix: '' },
-  { value: 100, label: 'WCAG AA coverage', suffix: '%' },
+  { value: 4, label: 'Extraction layers', suffix: '' },
   { value: 2, label: 'Viewports captured', suffix: '' },
   { value: 0, label: 'API keys required', suffix: '' },
 ];
@@ -51,23 +51,24 @@ export function Testimonials() {
         <div className="mt-16 border-t border-border pt-12">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <h2 className="font-display text-3xl sm:text-4xl text-foreground text-balance">
-              What teams are saying
+              Engineered for verifiable output
             </h2>
           </div>
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {TESTIMONIALS.map((t, idx) => (
-              <ScrollReveal key={t.author} delay={idx * 0.1} amount={0.15}>
-                <div className="rounded-sm border border-border bg-card p-6 h-full flex flex-col justify-between">
-                  <p className="mb-4 text-lg text-foreground leading-relaxed">
-                    &ldquo;{t.quote}&rdquo;
-                  </p>
-                  <div className="flex items-center gap-3">
-                    <div className="flex flex-col">
-                      <p className="font-mono text-sm text-foreground">{t.author}</p>
-                      <p className="font-mono text-xs text-muted-foreground">
-                        {t.role}, {t.company}
-                      </p>
-                    </div>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {GUARANTEES.map((item, idx) => (
+              <ScrollReveal key={item.title} delay={idx * 0.1} amount={0.15} className="min-w-0">
+                <div className="min-w-0 rounded-sm border border-border bg-card p-6 h-full flex flex-col justify-between gap-5">
+                  <div className="space-y-2 min-w-0">
+                    <h3 className="font-display text-2xl text-foreground text-balance">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed text-pretty">
+                      {item.detail}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 min-w-0 font-mono text-xs text-muted-foreground border-t border-border pt-3">
+                    <span className="truncate min-w-0">{item.scope}</span>
+                    <span className="shrink-0 text-accent">{item.tag}</span>
                   </div>
                 </div>
               </ScrollReveal>

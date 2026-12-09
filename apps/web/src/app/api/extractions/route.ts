@@ -100,9 +100,13 @@ export async function POST(req: Request) {
   }
 
   const userId = activeWorkspaceId || 'usr_anonymous';
-  const forwardedFor = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  const rateKey = user?.id || (openAccess && (forwardedFor || realIp) ? `ip:${forwardedFor || realIp}` : userId);
+  const trustedIp =
+    req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip')?.trim() ||
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  // Bind rate limits strictly to verified user/existing workspace cookie so header spoofing cannot evade quotas;
+  // fall back to IP only when minting a fresh anonymous cookie.
+  const rateKey = user?.id || (!mintedCookieId ? userId : trustedIp ? `ip:${trustedIp}` : userId);
 
   const attachWorkspaceCookie = (res: NextResponse) => {
     if (mintedCookieId) {

@@ -1,15 +1,20 @@
 import { NextResponse } from 'next/server';
 import { getLocalExtraction, saveLocalExtraction } from '@/lib/extractions-store';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { canAccessLocalExtraction, getActiveWorkspaceId } from '@/lib/workspace';
 
 export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  const currentUserId = await getActiveWorkspaceId();
 
   const local = getLocalExtraction(id);
   if (local) {
+    if (!canAccessLocalExtraction(local, currentUserId, 'read')) {
+      return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
+    }
     const versions = local.versions && local.versions.length > 0
       ? local.versions
       : [
@@ -68,6 +73,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  const currentUserId = await getActiveWorkspaceId();
 
   let body: { changeSummary?: string; versionNumber?: string } = {};
   try {
@@ -76,12 +82,15 @@ export async function POST(
     // empty body
   }
 
-  const versionNumber = body.versionNumber || `v${Date.now().toString().slice(-4)}`;
-  const changeSummary = body.changeSummary || 'Design spec version snapshot';
+  const versionNumber = String(body.versionNumber || `v${Date.now().toString().slice(-4)}`).slice(0, 32);
+  const changeSummary = String(body.changeSummary || 'Design spec version snapshot').slice(0, 240);
 
-  // 1. Local extraction version snapshot (persisted to disk)
+  // 1. Local extraction version snapshot (strictly require workspace ownership)
   const local = getLocalExtraction(id);
   if (local) {
+    if (!canAccessLocalExtraction(local, currentUserId, 'write')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+    }
     const existing = local.versions && local.versions.length > 0
       ? local.versions
       : [
@@ -131,10 +140,18 @@ export async function POST(
     );
   }
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const { data: extraction, error: extError } = await supabase
     .from('extractions')
     .select('id, tokens, markdown')
     .eq('id', id)
+    .eq('user_id', user.id)
     .single();
 
   if (extError || !extraction) {

@@ -1,11 +1,51 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { DemoUser } from './demo-auth';
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __tokenlift_runtime_secret: string | undefined;
+}
+
+function getOrCreateRuntimeSecret(): string {
+  if (globalThis.__tokenlift_runtime_secret) {
+    return globalThis.__tokenlift_runtime_secret;
+  }
+
+  const secretDir = process.env.VERCEL
+    ? path.join(os.tmpdir(), 'tokenlift-data')
+    : path.resolve(process.cwd(), '.data');
+  const secretPath = path.join(secretDir, '.session-secret');
+
+  try {
+    if (fs.existsSync(secretPath)) {
+      const existing = fs.readFileSync(secretPath, 'utf-8').trim();
+      if (existing.length >= 32) {
+        globalThis.__tokenlift_runtime_secret = existing;
+        return existing;
+      }
+    }
+    if (!fs.existsSync(secretDir)) {
+      fs.mkdirSync(secretDir, { recursive: true });
+    }
+    const generated = randomBytes(32).toString('hex');
+    fs.writeFileSync(secretPath, generated, { encoding: 'utf-8', mode: 0o600 });
+    globalThis.__tokenlift_runtime_secret = generated;
+    return generated;
+  } catch {
+    const ephemeral = randomBytes(32).toString('hex');
+    globalThis.__tokenlift_runtime_secret = ephemeral;
+    return ephemeral;
+  }
+}
 
 function getSessionSecret(): string {
   return (
     process.env.AUTH_SECRET?.trim() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    `tokenlift-${process.env.VERCEL_PROJECT_ID || 'local'}-hmac-session-v1`
+    getOrCreateRuntimeSecret()
   );
 }
 

@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import { sanitizeSvgColorAttr, sanitizeSvgMarkup } from './svg-safe.js';
 import type { ComponentBlueprint, ComponentLibrary, ComponentVariant, ImageMetric, SvgIcon } from './types.js';
 
 const DANGEROUS_SVG_TAGS = new Set([
@@ -8,6 +9,14 @@ const DANGEROUS_SVG_TAGS = new Set([
   'object',
   'embed',
   'applet',
+  'style',
+  'animate',
+  'animatetransform',
+  'animatemotion',
+  'set',
+  'use',
+  'handler',
+  'listener',
   'base',
   'link',
   'meta',
@@ -38,8 +47,13 @@ export function sanitizeSvg(rawSvg: string, index: number): SvgIcon | null {
         $(node).removeAttr(attr);
         continue;
       }
-      // Strip dangerous href / xlink:href schemes (javascript:, vbscript:, data:text/html)
-      if ((lowerAttr === 'href' || lowerAttr.endsWith(':href') || lowerAttr === 'src') && DANGEROUS_URL_SCHEMES.test(val.replace(/\s+/g, ''))) {
+      // Strip style attributes containing url(), expression(), or script schemes
+      if (lowerAttr === 'style' && /(url\s*\(|expression\s*\(|javascript:|vbscript:)/i.test(val)) {
+        $(node).removeAttr(attr);
+        continue;
+      }
+      // Strip href / xlink:href / src on child elements so external SVG resource loads or javascript: URIs cannot execute
+      if (lowerAttr === 'href' || lowerAttr.endsWith(':href') || lowerAttr === 'src' || DANGEROUS_URL_SCHEMES.test(val.replace(/\s+/g, ''))) {
         $(node).removeAttr(attr);
         continue;
       }
@@ -49,7 +63,7 @@ export function sanitizeSvg(rawSvg: string, index: number): SvgIcon | null {
   for (const attr of Object.keys(svgEl.attr() ?? {})) {
     const lowerAttr = attr.toLowerCase();
     const val = (svgEl.attr(attr) ?? '').trim();
-    if (lowerAttr.startsWith('on') || lowerAttr.startsWith('data-')) {
+    if (lowerAttr.startsWith('on') || lowerAttr.startsWith('data-') || lowerAttr === 'style') {
       svgEl.removeAttr(attr);
     }
     if ((lowerAttr === 'href' || lowerAttr.endsWith(':href')) && DANGEROUS_URL_SCHEMES.test(val.replace(/\s+/g, ''))) {
@@ -57,16 +71,18 @@ export function sanitizeSvg(rawSvg: string, index: number): SvgIcon | null {
     }
   }
 
-  const viewBox = svgEl.attr('viewBox') || svgEl.attr('viewbox') || '0 0 24 24';
-  const width = parseFloat(svgEl.attr('width') || '24') || 24;
-  const height = parseFloat(svgEl.attr('height') || '24') || 24;
+  const rawViewBox = (svgEl.attr('viewBox') || svgEl.attr('viewbox') || '').trim();
+  const viewBox = /^[\d.\s,-]{1,64}$/.test(rawViewBox) ? rawViewBox : '0 0 24 24';
+  const width = Math.min(128, Math.max(1, parseFloat(svgEl.attr('width') || '24') || 24));
+  const height = Math.min(128, Math.max(1, parseFloat(svgEl.attr('height') || '24') || 24));
+  const safeFill = sanitizeSvgColorAttr(svgEl.attr('fill'), 'currentColor');
   const inner = svgEl.html()?.trim() ?? '';
   if (!inner || inner.length > 15_000) return null;
 
-  // Skip oversized decorative illustrations; keep icon-sized SVGs
-  if (width > 128 || height > 128) return null;
-
-  const cleanSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${width}" height="${height}" fill="${svgEl.attr('fill') ?? 'currentColor'}">${inner}</svg>`;
+  const cleanSvg = sanitizeSvgMarkup(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${width}" height="${height}" fill="${safeFill}">${inner}</svg>`
+  );
+  if (!cleanSvg) return null;
   const ariaLabel = svgEl.attr('aria-label')?.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-');
 
   return {

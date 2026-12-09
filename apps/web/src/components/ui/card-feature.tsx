@@ -32,16 +32,16 @@ export function CardFeature({
         className
       )}
     >
-      {icon && (
-        <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-muted/50">
-          {icon}
+      {(icon || title) && (
+        <div className="mb-2.5 flex items-center gap-2.5">
+          {icon && <span className="shrink-0 text-accent">{icon}</span>}
+          {title && (
+            <h3 className="font-display text-lg sm:text-xl text-foreground">{title}</h3>
+          )}
         </div>
       )}
-      {title && (
-        <h3 className="mb-2 font-display text-lg sm:text-xl text-foreground">{title}</h3>
-      )}
       {description && (
-        <p className="text-sm text-muted-foreground leading-relaxed">{description}</p>
+        <p className="text-sm text-muted-foreground leading-relaxed text-pretty">{description}</p>
       )}
       {href && (
         <Comp
