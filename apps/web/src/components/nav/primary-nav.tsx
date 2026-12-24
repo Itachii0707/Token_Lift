@@ -205,6 +205,15 @@ export function PrimaryNav({
             </AnimatePresence>
           </Button>
 
+          {!openAccess && !isAuthenticated && (
+            <Link
+              href="/login"
+              className="ml-1 inline-flex h-8 items-center justify-center rounded-sm border border-border bg-card px-3 font-mono text-xs font-medium text-foreground shadow-sm hover:bg-muted/70 transition-colors"
+            >
+              Sign in
+            </Link>
+          )}
+
           {!openAccess && isAuthenticated && (
             <div className="flex items-center gap-2 ml-1">
               {userLabel && (

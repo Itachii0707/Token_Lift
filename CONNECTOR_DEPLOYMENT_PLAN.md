@@ -50,22 +50,24 @@ Production boot rules already enforced in code (`lib/env.ts` instrumentation):
 ## Phase 1 — Supabase (database + auth + storage)
 
 ### 1A. OWNER: create project
-- [ ] Create project at supabase.com (name e.g. `tokenlift-prod`, region near users).
-- [ ] **Settings → API:** copy Project URL, `anon` key, `service_role` key. Store in a password manager — never in git.
+- [x] Create project at supabase.com (`Token_Lift`, ref `zjwusmotkwzbopvuyeym`, region `eu-west-1`, status `ACTIVE_HEALTHY`).
+- [ ] **Settings → API:** copy `service_role` key and pooler `DATABASE_URL` into your password manager / Vercel env UI (Project URL `https://zjwusmotkwzbopvuyeym.supabase.co` and `anon` key are already wired to Vercel via Supabase MCP).
 
 ### 1B. Gemini/OWNER: apply migrations in order
-Apply in SQL Editor (or `psql "$DATABASE_URL"` / Supabase CLI `db push` if linked), strictly in order:
-- [ ] `drizzle/migrations/0000_init.sql` — profiles, extractions, versions, RPC, RLS, screenshots bucket
-- [ ] `drizzle/migrations/0001_status_updated_index.sql` — redundant index guard (`IF NOT EXISTS`; safe on fresh DBs)
-- [ ] `drizzle/migrations/0002_security_hardening.sql` — **`extraction_versions` RLS + `start_extraction` caller check (do not skip)**
-- [ ] `drizzle/migrations/0003_automation_tables.sql` — schedules/webhooks/deliveries + RLS
+Applied via `supabase_mcp` (`apply_migration`) in order:
+- [x] `drizzle/migrations/0000_init.sql` — profiles, extractions, versions, RPC, RLS, screenshots bucket
+- [x] `drizzle/migrations/0001_status_updated_index.sql` — redundant index guard (`IF NOT EXISTS`; safe on fresh DBs)
+- [x] `drizzle/migrations/0002_security_hardening.sql` — **`extraction_versions` RLS + `start_extraction` caller check (do not skip)**
+- [x] `drizzle/migrations/0003_automation_tables.sql` — schedules/webhooks/deliveries + RLS
+- [x] `drizzle/migrations/0004_function_search_path_hardening.sql` — pinned `search_path` + revoked `handle_new_user` RPC execute
+- [x] `drizzle/migrations/0005_role_grants.sql` — least-privilege table grants for `anon`, `authenticated`, `service_role`
 
 ### 1C. Gemini: verify RLS actually protects data (critical gate)
-Run with the **anon key only** (no session) and confirm results:
-- [ ] `GET {SUPABASE_URL}/rest/v1/extraction_versions?select=*` → returns `[]`/403 for private rows (must NOT list other users' versions)
-- [ ] `POST {SUPABASE_URL}/rest/v1/rpc/start_extraction` with someone else's `p_user_id` → error (not a created row)
-- [ ] SQL Editor check: `select tablename, policyname from pg_policies where schemaname='public';` → policies exist on profiles, extractions, extraction_versions, schedules, webhooks, webhook_deliveries
-- [ ] Storage: bucket `screenshots` exists and is **private** (0000 creates it non-public; confirm in dashboard)
+Verified against `https://zjwusmotkwzbopvuyeym.supabase.co` with publishable + anon keys:
+- [x] `GET {SUPABASE_URL}/rest/v1/extraction_versions?select=*` → returns `200 []` (private rows blocked by RLS)
+- [x] `POST {SUPABASE_URL}/rest/v1/rpc/start_extraction` with someone else's `p_user_id` → `401 permission denied for function start_extraction`
+- [x] SQL Editor check: `select tablename, policyname from pg_policies where schemaname='public';` → 12 policies verified across `profiles`, `extractions`, `extraction_versions`, `schedules`, `webhooks`, `webhook_deliveries`
+- [x] Storage: bucket `screenshots` exists and is **private** (`public: false` verified in `storage.buckets`)
 
 ### 1D. OWNER: Auth configuration
 - [ ] **Authentication → URL Configuration:** Site URL = production URL; Redirect URLs add `https://<domain>/**` and `http://localhost:3000/**`
