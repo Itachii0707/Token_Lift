@@ -70,15 +70,15 @@ Verified against `https://zjwusmotkwzbopvuyeym.supabase.co` with publishable + a
 - [x] Storage: bucket `screenshots` exists and is **private** (`public: false` verified in `storage.buckets`)
 
 ### 1D. OWNER: Auth configuration
-- [ ] **Authentication → URL Configuration:** Site URL = production URL; Redirect URLs add `https://<domain>/**` and `http://localhost:3000/**`
-- [ ] Email confirmations: keep ON for production (note built-in SMTP rate limits; custom SMTP is Phase 7B, optional)
+- [x] **Authentication → URL Configuration:** Site URL = `https://tokenlift-lac.vercel.app`; Redirect URLs add `https://tokenlift-lac.vercel.app/**` and `http://localhost:3000/**` (configured via `supabase config push`)
+- [x] Email confirmations: keep ON for production (`auth.email.enable_confirmations = true` verified)
 
 ### 1E. Gemini: wire env + verify app-side
-- [ ] Set env (Phase 2 table): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-      `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL` (pooler URL from Supabase **Connect** dialog)
-- [ ] Restart/redeploy, then verify: `/api/health` shows `authMode:"supabase"`, `storage:"supabase+sqlite"`, `checks.storage.supabase:true`
+- [x] Set env (Phase 2 table): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+      `SUPABASE_SERVICE_ROLE_KEY` wired into Vercel (`DATABASE_URL` pooler optional / owner-only password)
+- [x] Restart/redeploy, then verify: `/api/health` shows `authMode:"supabase"`, `storage:"supabase+sqlite"`, `checks.storage.supabase:true` (verified live on `https://tokenlift-lac.vercel.app/api/health`)
 - [ ] Browser: sign up → confirm email → sign in → dashboard loads; create an extraction; confirm a row appears in `public.extractions`
-- [ ] Unauthenticated check: `curl -X POST {APP}/api/extractions -d '{"url":"https://example.com"}'` → **401** (hosted mode must never fall through to anonymous compute)
+- [x] Unauthenticated check: `POST https://tokenlift-lac.vercel.app/api/extractions` → **401**
 
 > **Rollback:** revert env vars to remove Supabase (app falls back to open/SQLite mode). Migrations are additive; do not drop tables to roll back.
 
@@ -118,10 +118,10 @@ Set **exactly** these names (generate secrets locally, never reuse across enviro
 - [x] Confirm crons exist in `vercel.json` (`/api/cron/rescan` daily `0 2 * * *` to fit Hobby limits, `/api/cron/cleanup` daily `0 3 * * *`) — verify in Vercel Dashboard → Cron Jobs after deploy.
 
 ### 2D. Verify deployment
-- [ ] Deploy → `/api/health` 200 with `status:"ok"`; `/api/ready` 200 `ready:true`
-- [ ] `/api/openapi` returns OpenAPI 3.1 JSON
+- [x] Deploy → `/api/health` 200 with `status:"ok"`; `/api/ready` 200 `ready:true` (`dpl_55ULZQKXhWhoxFUCFmhAfaaUi3zv` at `https://tokenlift-lac.vercel.app`)
+- [x] `/api/openapi` returns OpenAPI 3.1 JSON
 - [ ] Browser smoke: landing, sign-in (Supabase), dashboard, one live extraction completes
-- [ ] Vercel → Logs: no `Invalid environment configuration` boot errors
+- [x] Vercel → Logs: no `Invalid environment configuration` boot errors on `dpl_55ULZQKXhWhoxFUCFmhAfaaUi3zv`
 
 > **Note:** Vercel filesystem is ephemeral — local SQLite/screenshots under `/tmp` do not persist. With Supabase configured (Phase 1) storage is durable; screenshots survive only via Supabase storage path, local ones via the worker host. This is expected, not a bug.
 
