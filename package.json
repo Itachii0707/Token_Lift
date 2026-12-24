@@ -15,6 +15,7 @@
     "typecheck": "npm run build --workspace=@tokenlift/extractor && npm run typecheck --workspaces --if-present",
     "test": "npm run build --workspace=@tokenlift/extractor && npm run test --workspaces --if-present",
     "backup": "node scripts/backup.mjs",
+    "connectors:check": "node scripts/check-connectors.mjs",
     "accuracy-report": "npm run build --workspace=@tokenlift/extractor && node scripts/accuracy-report.mjs",
     "mcp": "node packages/mcp/dist/index.js"
   },

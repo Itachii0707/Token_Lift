@@ -1,0 +1,254 @@
+# TokenLift — Connector & Deployment Implementation Plan
+
+**For:** Gemini (implementing agent) · **Owner:** repo maintainer (dashboard actions)
+**Created:** 2026-12-24 · **Codebase:** `main` @ `8715649` (118 tests, build, lint, coverage, accuracy, Playwright all passing locally)
+
+> **How to use this plan:** execute phases **in order**. Tick `- [ ]` → `- [x]` as each
+> step is *verified* (not just attempted). Items marked **OWNER** need account/dashboard
+> access only the repo owner has — do those steps yourself, then hand back to Gemini to
+> verify in code/config. **Never** print, commit, or paste real secrets into git, chat
+> logs, or this file. Reference env vars by name only. Stop and report at every
+> **⛔ OWNER GATE** instead of guessing credentials.
+>
+> **Global rules for Gemini**
+> 1. Read the target file before editing it. Smallest change that satisfies the step.
+> 2. After every code/config change run: `npm run typecheck`, `npm test`, `npm run build`.
+> 3. Additive-only schema changes; never edit an already-applied migration — add a new numbered one.
+> 4. SSRF/LLM-opt-in invariants stay: `FREE_LLM_ENABLED` defaults `false`; webhook/SSRF guards unchanged.
+> 5. End each phase with the verification commands listed for that phase and paste actual output in your summary.
+
+---
+
+## 0. Current state (verified 2026-12-24)
+
+| Connector | In code/config today | Missing to go live |
+|---|---|---|
+| GitHub | `main` pushed, CI green on prior commits, `ci.yml` + `drift.yml` + composite `action.yml` | Confirm CI green for `8715649`; branch protection (optional) |
+| Vercel | `vercel.json` (npm ci, crons, 60s function caps) | Project import, env vars, domain, Supabase-backed storage |
+| Supabase | SQL migrations `0000`–`0003`, RLS, Auth via `@supabase/ssr`, admin client | Project creation, apply migrations, Auth redirects, storage bucket check |
+| Redis | BullMQ queue, atomic rate limits, pub/sub cancel + progress, `STRICT_RATE_LIMIT` | Hosted Redis (Upstash), worker deployment |
+| Worker | `apps/worker/Dockerfile`, heartbeat/orphan recovery/graceful shutdown | Host it somewhere with Docker (Fly/Render/Railway/VPS) |
+| Render | `render.yaml` (free, `/api/ready` healthcheck, generated `AUTH_SECRET`) | Persistent disk (paid) or accept ephemeral + Supabase |
+| Docker | `docker-compose.yml` full stack (web+redis+worker profiles) | Use for self-host path |
+| S3/R2 backups | SigV4 upload in cleanup cron (`BACKUP_S3_*`), restore-drill test | Bucket + credentials + lifecycle rule |
+| Sentry | DSN-gated envelope reporting (web + worker), no-op when unset | Project + `SENTRY_DSN` |
+
+Production boot rules already enforced in code (`lib/env.ts` instrumentation):
+**fail fast in production without `AUTH_SECRET` (≥32 chars) and durable storage**
+(Supabase env, `DATABASE_URL`, or `TOKENLIFT_DATA_DIR`). Plan accordingly below.
+
+---
+
+## Phase 0 — Repo-side connector doctor (Gemini, runs anywhere)
+
+- [ ] Run `npm run connectors:check` (see `scripts/check-connectors.mjs`): reports
+      PASS/WARN/FAIL per connector from env presence + safe live probes (Supabase REST,
+      Redis PING, optional `--url <app>` health/ready), never printing secret values.
+      Use `--strict` in CI/deploy gates to fail when required-for-production items are missing.
+- [ ] Confirm GitHub CI is green for the base commit before starting Phase 1.
+
+## Phase 1 — Supabase (database + auth + storage)
+
+### 1A. OWNER: create project
+- [ ] Create project at supabase.com (name e.g. `tokenlift-prod`, region near users).
+- [ ] **Settings → API:** copy Project URL, `anon` key, `service_role` key. Store in a password manager — never in git.
+
+### 1B. Gemini/OWNER: apply migrations in order
+Apply in SQL Editor (or `psql "$DATABASE_URL"` / Supabase CLI `db push` if linked), strictly in order:
+- [ ] `drizzle/migrations/0000_init.sql` — profiles, extractions, versions, RPC, RLS, screenshots bucket
+- [ ] `drizzle/migrations/0001_status_updated_index.sql` — redundant index guard (`IF NOT EXISTS`; safe on fresh DBs)
+- [ ] `drizzle/migrations/0002_security_hardening.sql` — **`extraction_versions` RLS + `start_extraction` caller check (do not skip)**
+- [ ] `drizzle/migrations/0003_automation_tables.sql` — schedules/webhooks/deliveries + RLS
+
+### 1C. Gemini: verify RLS actually protects data (critical gate)
+Run with the **anon key only** (no session) and confirm results:
+- [ ] `GET {SUPABASE_URL}/rest/v1/extraction_versions?select=*` → returns `[]`/403 for private rows (must NOT list other users' versions)
+- [ ] `POST {SUPABASE_URL}/rest/v1/rpc/start_extraction` with someone else's `p_user_id` → error (not a created row)
+- [ ] SQL Editor check: `select tablename, policyname from pg_policies where schemaname='public';` → policies exist on profiles, extractions, extraction_versions, schedules, webhooks, webhook_deliveries
+- [ ] Storage: bucket `screenshots` exists and is **private** (0000 creates it non-public; confirm in dashboard)
+
+### 1D. OWNER: Auth configuration
+- [ ] **Authentication → URL Configuration:** Site URL = production URL; Redirect URLs add `https://<domain>/**` and `http://localhost:3000/**`
+- [ ] Email confirmations: keep ON for production (note built-in SMTP rate limits; custom SMTP is Phase 7B, optional)
+
+### 1E. Gemini: wire env + verify app-side
+- [ ] Set env (Phase 2 table): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+      `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL` (pooler URL from Supabase **Connect** dialog)
+- [ ] Restart/redeploy, then verify: `/api/health` shows `authMode:"supabase"`, `storage:"supabase+sqlite"`, `checks.storage.supabase:true`
+- [ ] Browser: sign up → confirm email → sign in → dashboard loads; create an extraction; confirm a row appears in `public.extractions`
+- [ ] Unauthenticated check: `curl -X POST {APP}/api/extractions -d '{"url":"https://example.com"}'` → **401** (hosted mode must never fall through to anonymous compute)
+
+> **Rollback:** revert env vars to remove Supabase (app falls back to open/SQLite mode). Migrations are additive; do not drop tables to roll back.
+
+---
+
+## Phase 2 — Vercel (primary web host)
+
+### 2A. OWNER: import project
+- [x] Vercel Dashboard → Add New → Project → import `Itachii0707/Token_Lift` (Done via Vercel MCP: project `tokenlift`, id `prj_6T9j3huIZszdAwhOv290Gc9Zrg1K`, `main` branch, `deploy: false`)
+- [x] Root Directory: `./` (repo root — `vercel.json` already sets build/output commands)
+- [x] Framework Preset: Next.js (auto-detected from `vercel.json`)
+
+### 2B. OWNER + Gemini: environment variables (Production scope)
+Set **exactly** these names (generate secrets locally, never reuse across environments):
+
+| Variable | Required | Value / generation |
+|---|---|---|
+| `AUTH_SECRET` | ✅ prod boot fails without it | `openssl rand -hex 32` (≥32 chars) |
+| `CRON_SECRET` | ✅ enables cron endpoints | `openssl rand -hex 24`; Vercel Cron sends it only if also set as env (it is read by `/api/cron/*` Bearer checks) |
+| `NEXT_PUBLIC_SUPABASE_URL` | ✅ hosted mode | from Phase 1A |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | ✅ server-only | service role key (never expose client-side) |
+| `DATABASE_URL` | recommended | Supabase pooler connection string |
+| `NEXT_PUBLIC_APP_URL` | ✅ | `https://<your-domain>` (no trailing slash) |
+| `REDIS_URL` | Phase 3 | `rediss://…` Upstash URL |
+| `STRICT_RATE_LIMIT` | Phase 3 | `true` once Redis is live |
+| `FREE_LLM_ENABLED` | keep `false` | set `true` only deliberately (sends scraped digests to Pollinations) |
+| `GEMINI_API_KEY` / `OPENAI_API_KEY` | optional | only if you want hosted AI synthesis |
+| `EXTRACTION_TIMEOUT_MS` | ⚠️ see 2C | must be **< function cap** on Vercel in-process path |
+| `SENTRY_DSN` | Phase 6 (optional) | from Sentry project |
+
+### 2C. Gemini: reconcile timeout mismatch (do before first deploy)
+- `vercel.json` caps functions at **60s**, but default `EXTRACTION_TIMEOUT_MS=180000`.
+- [x] Either raise `maxDuration` in `vercel.json` (300s needs Pro plan) **or** set env
+      `EXTRACTION_TIMEOUT_MS=50000` for the Vercel deployment and rely on the worker
+      (Phase 3) for long extractions. Record the choice in `vercel.json`/README. (Hobby plan capped at 60s; `extractions-store.ts` now defaults to `50_000`ms on Vercel and `README.md` records `EXTRACTION_TIMEOUT_MS=50000`.)
+- [x] Confirm crons exist in `vercel.json` (`/api/cron/rescan` hourly, `/api/cron/cleanup` daily 03:00) — already added; verify in Vercel Dashboard → Cron Jobs after deploy.
+
+### 2D. Verify deployment
+- [ ] Deploy → `/api/health` 200 with `status:"ok"`; `/api/ready` 200 `ready:true`
+- [ ] `/api/openapi` returns OpenAPI 3.1 JSON
+- [ ] Browser smoke: landing, sign-in (Supabase), dashboard, one live extraction completes
+- [ ] Vercel → Logs: no `Invalid environment configuration` boot errors
+
+> **Note:** Vercel filesystem is ephemeral — local SQLite/screenshots under `/tmp` do not persist. With Supabase configured (Phase 1) storage is durable; screenshots survive only via Supabase storage path, local ones via the worker host. This is expected, not a bug.
+
+---
+
+## Phase 3 — Redis + Worker (queue, rate limits, long extractions)
+
+### 3A. OWNER: hosted Redis
+- [ ] Create Upstash Redis (free tier OK) → copy `rediss://…` URL.
+  Alternative self-host: the `redis` service in `docker-compose.yml` (binds loopback only).
+
+### 3B. Gemini: wire + deploy worker
+- [ ] Set `REDIS_URL` (web + worker envs) and `STRICT_RATE_LIMIT=true` (web) — rate limits fail closed if Redis drops.
+- [ ] Deploy `apps/worker/Dockerfile` to Fly.io / Render / Railway / VPS (pick ONE primary):
+  - Build context = repo root, Dockerfile = `apps/worker/Dockerfile`
+  - Env: `REDIS_URL`, `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`), `SUPABASE_SERVICE_ROLE_KEY`,
+    `EXTRACTION_TIMEOUT_MS=180000`, `WORKER_CONCURRENCY` (start 2), `WORKER_HEARTBEAT_MS=30000`
+  - Health: process logs `[tokenlift-worker] Ready and listening…` (no HTTP port required)
+- [ ] Resource floor: ≥2GB RAM, `shm_size: 1gb` equivalent (Chromium), non-root already in image.
+
+### 3C. Verify end-to-end queue path
+- [ ] `/api/health` → `queueMode:"bullmq-redis"`, `checks.queue.ready:true`
+- [ ] Submit extraction on Vercel → row status `queued` → `running` → `done` in Supabase, with worker logs showing the job
+- [ ] Cancel test: start a slow extraction, disconnect/close the tab → worker pipeline aborts (log + status reflects cancel/failure, no zombie running row after heartbeat window)
+- [ ] Redis down test (temporarily): health degrades to `redis-unreachable-fallback-direct`; with `STRICT_RATE_LIMIT=true` extraction POSTs return 429 instead of unbounded compute
+
+> **Rollback:** unset `REDIS_URL` → app returns to in-process direct extraction automatically.
+
+---
+
+## Phase 4 — Alternative self-host path (choose only if not using Phases 2+3)
+
+### 4A. Docker Compose (single VPS)
+- [ ] `docker compose --profile worker-queue up -d --build` (web + redis + worker)
+- [ ] Compose already defaults a **local-only** `AUTH_SECRET` — override it for any shared host: `AUTH_SECRET=… docker compose up -d`
+- [ ] Verify: `curl localhost:3000/api/ready` → 200; worker logs ready; volumes `tokenlift_data` persist SQLite
+
+### 4B. Render blueprint
+- [ ] `render.yaml` is applied; it generates `AUTH_SECRET`, sets `TOKENLIFT_DATA_DIR=/app/apps/web/.data`, healthcheck `/api/ready`
+- [ ] ⚠️ Free plan filesystem is ephemeral — attach a paid persistent disk mounted at `/app/apps/web/.data`
+      **or** complete Phase 1 (Supabase) so SQLite is not the system of record. Do not run free+SQLite in production.
+
+### 4C. Gemini verification (either path)
+- [ ] `docker compose ps` all healthy / Render service events show deploy success
+- [ ] Full live extraction through the public URL completes; restart the container and confirm history persists (volume/disk/Supabase)
+
+---
+
+## Phase 5 — Off-box backups (S3 / Cloudflare R2)
+
+### 5A. OWNER: create bucket
+- [ ] Cloudflare R2 (no egress fees) or AWS S3 bucket, e.g. `tokenlift-backups`
+- [ ] Create access key scoped to **PutObject/ListBucket on that bucket only**; set a lifecycle rule (expire after 30–90 days)
+
+### 5B. Gemini: wire env (web environment)
+- [ ] `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION` (`auto` for R2), `BACKUP_S3_ACCESS_KEY_ID`,
+      `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com` (R2 only)
+- [ ] These are already in `.env.example` and validated as optional in `lib/env.ts` — no code change expected
+
+### 5C. Verify (required gate)
+- [ ] Trigger cleanup: `curl -H "Authorization: Bearer $CRON_SECRET" {APP}/api/cron/cleanup`
+      → response `backup.uploadStatus:"uploaded"`
+- [ ] Bucket console shows `backups/tokenlift-<timestamp>.db`
+- [ ] **Restore drill:** download one object, open with `node:sqlite`, confirm tables exist
+      (`extractions`, `schedules`, …); for Postgres also `psql "$DATABASE_URL" < <dump>` into a scratch DB once
+- [ ] Confirm Vercel Cron (daily 03:00) runs it unattended — check next day's object + cron run log
+
+---
+
+## Phase 6 — Sentry (optional, recommended)
+
+- [ ] **OWNER:** create Sentry project (Next.js + generic Node for worker) → copy DSN
+- [ ] **Gemini:** set `SENTRY_DSN` in web + worker envs (already read by `lib/logger.ts` reportError paths; no SDK install needed)
+- [ ] **Verify:** trigger a handled error (e.g. a failed extraction job), confirm the event appears in Sentry with `extractionId` context; confirm local dev without DSN stays silent/no-op
+
+---
+
+## Phase 7 — Domain, email, polish (owner-led, Gemini verifies)
+
+- [ ] **Domain:** attach domain in Vercel (or host proxy), enable HTTPS (automatic), set
+      `NEXT_PUBLIC_APP_URL=https://<domain>` everywhere + Supabase Site URL/redirects (Phase 1D)
+- [ ] **Auth email:** Supabase built-in SMTP is rate-limited; for real launch use custom SMTP
+      (Resend/Postmark) in Supabase **Authentication → SMTP** — OWNER action, Gemini re-verifies signup emails arrive
+- [ ] **Drift gate baseline:** `node scripts/ci-drift-gate.mjs --url https://<domain> --baseline .tokenlift/baseline.json --approve`,
+      commit the baseline, confirm `drift.yml` runs green on the next deployment (it skips gracefully until then)
+
+---
+
+## Phase 8 — Live acceptance checklist (Gemini executes, paste outputs)
+
+- [ ] `GET /api/health` → 200, `status:"ok"`, correct `authMode`/`storage`/`queueMode`/`llmMode`
+- [ ] `GET /api/ready` → 200 `ready:true`; `GET /api/openapi` → `openapi:"3.1.0"`
+- [ ] Unauthenticated `POST /api/extractions` (Supabase mode) → **401**
+- [ ] Signed-up user: live extraction of `https://example.com` → `done`, tokens + `design.md` + Figma 1.2.0 payload present
+- [ ] SSE progress streams (watch network tab, events arrive without polling-only fallback)
+- [ ] Share toggle → public `/s/<id>` opens logged-out; private extraction `/s/<id>` does **not**
+- [ ] Webhook: register endpoint → trigger extraction → receiver verifies
+      `X-TokenLift-Signature == sha256=HMAC(secret, timestamp + "." + rawBody)` (test with a tiny Node/Python receiver)
+- [ ] Schedule: create hourly schedule → appears in dashboard Automation panel → delete works
+- [ ] Cron: no secret → 401; wrong secret → 401; correct `Bearer $CRON_SECRET` → 200 (`/api/cron/cleanup` includes `backup.uploadStatus`)
+- [ ] Worker: kill/restart mid-job behaviour sane (no permanent `running` zombies beyond orphan window)
+- [ ] GitHub CI on the deployment commit: **green** (typecheck/test/coverage/lint/build/accuracy/Playwright/audit/Docker builds)
+
+---
+
+## Master env-var table (production)
+
+| Variable | Web | Worker | Required | Notes |
+|---|---|---|---|---|
+| `AUTH_SECRET` | ✅ | – | ✅ prod | ≥32 chars; boot fails without it |
+| `CRON_SECRET` | ✅ | – | ✅ for crons | unset → cron endpoints 503 (fail-closed) |
+| `NEXT_PUBLIC_SUPABASE_URL` | ✅ | alt. | ✅ hosted | worker accepts `SUPABASE_URL` too |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | – | ✅ hosted | public-safe key |
+| `SUPABASE_SERVICE_ROLE_KEY` | ✅ | ✅ | ✅ hosted | server-only, most sensitive secret |
+| `DATABASE_URL` | ✅ | – | recommended | Supabase pooler string; enables durable-storage check + pg_dump backups |
+| `REDIS_URL` | ✅ | ✅ | ✅ for queue | `rediss://` on Upstash; worker requires it in prod |
+| `STRICT_RATE_LIMIT` | ✅ | – | `true` with Redis | fail-closed limits |
+| `NEXT_PUBLIC_APP_URL` | ✅ | – | ✅ | canonical production URL |
+| `EXTRACTION_TIMEOUT_MS` | ✅ | ✅ | set < Vercel cap | see Phase 2C |
+| `FREE_LLM_ENABLED` | ✅ | ✅ | keep `false` | `true` sends digests to Pollinations |
+| `GEMINI_API_KEY`/`OPENAI_API_KEY` | optional | optional | – | hosted AI synthesis tiers |
+| `BACKUP_S3_*` (5 vars) | ✅ | – | Phase 5 | bucket/region/key/secret/endpoint |
+| `SENTRY_DSN` | optional | optional | – | Phase 6 |
+| `TOKENLIFT_DATA_DIR` | self-host | – | Docker/Render | persistent SQLite location |
+
+## Explicitly not in this plan
+
+- B1 async Postgres runtime cutover for automation (schema `0003` is ready; runtime still
+  SQLite locally — migrate the repository layer when hosted automation is required).
+- Cheerio/parse5 upstream fix (CI audits `critical`; revisit monthly).
+- i18n (EN-only by documented decision).
+- Billing/teams/multi-tenancy (product decisions, not connectors).
