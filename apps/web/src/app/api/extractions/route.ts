@@ -1,4 +1,4 @@
-import { ViewportKindSchema } from '@tokenlift/extractor/browser';
+import { ViewportKindSchema, type BrowserExtractionOptions } from '@tokenlift/extractor/browser';
 import { assertSafePublicDestination, normalizeExtractionUrl } from '@tokenlift/extractor/url';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -12,29 +12,60 @@ import {
   runDirectExtraction,
   runManualExtraction,
 } from '@/lib/extractions-store';
+import { paginate, parseLimit, decodeCursor } from '@/lib/pagination';
 import { generateWorkspaceId, getActiveWorkspaceId } from '@/lib/workspace';
+
+function browserOptionsFromBody(body: z.infer<typeof StartExtractionSchema>): BrowserExtractionOptions {
+  return {
+    sitemap: body.sitemap,
+    slow: body.slow,
+    locale: body.locale,
+    timezone: body.timezone,
+    browser: body.browser,
+    acceptLanguage: body.locale ? `${body.locale},en;q=0.8` : undefined,
+  };
+}
 
 const StartExtractionSchema = z.object({
   url: z.string().min(1).optional(),
   urls: z.array(z.string().min(1)).min(1).max(4).optional(),
   viewports: z.array(ViewportKindSchema).min(1).max(2).default(['desktop']),
   force: z.boolean().optional().default(false),
-  maxPages: z.number().int().min(1).max(5).optional().default(2),
+  maxPages: z.number().int().min(1).max(10).optional().default(4),
   safeMode: z.boolean().optional().default(false),
+  sitemap: z.boolean().optional().default(false),
+  slow: z.boolean().optional().default(false),
+  locale: z.string().max(35).optional(),
+  timezone: z.string().max(64).optional(),
+  browser: z.enum(['chromium', 'firefox']).optional(),
   mode: z.enum(['live', 'manual']).optional().default('live'),
   html: z.string().max(1_500_000).optional(),
   css: z.string().max(500_000).optional(),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const limit = parseLimit(url.searchParams.get('limit'));
+  const offset = decodeCursor(url.searchParams.get('cursor'));
+  if (limit === null || offset === null) {
+    return NextResponse.json({ error: 'Invalid limit or cursor parameter.' }, { status: 400 });
+  }
+  const headers = { 'Cache-Control': 'private, no-store' };
+  const pageResponse = (items: Array<Record<string, unknown>>) => {
+    const page = paginate(items, limit, offset);
+    return NextResponse.json(
+      { extractions: page.items, total: page.total, limit: page.limit, nextCursor: page.nextCursor },
+      { headers }
+    );
+  };
+
   const openAccess = !isSupabaseConfigured();
   const activeWorkspaceId = await getActiveWorkspaceId();
   const supabase = openAccess ? null : await createSupabaseServerClient();
   if (!supabase || openAccess) {
     // Scope history strictly to the caller's browser workspace cookie
-    return NextResponse.json({
-      extractions: activeWorkspaceId ? listLocalExtractions(activeWorkspaceId) : [],
-    });
+    const items = (activeWorkspaceId ? listLocalExtractions(activeWorkspaceId) : []) as unknown as Array<Record<string, unknown>>;
+    return pageResponse(items);
   }
 
   const {
@@ -42,7 +73,10 @@ export async function GET() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ extractions: [] });
+    return NextResponse.json(
+      { extractions: [], total: 0, limit, nextCursor: null },
+      { headers }
+    );
   }
 
   const localExtractions = listLocalExtractions(user.id);
@@ -55,7 +89,7 @@ export async function GET() {
     .limit(50);
 
   if (error) {
-    return NextResponse.json({ extractions: localExtractions });
+    return pageResponse(localExtractions as unknown as Array<Record<string, unknown>>);
   }
 
   const items = await Promise.all(
@@ -89,7 +123,7 @@ export async function GET() {
   }
 
   merged.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
-  return NextResponse.json({ extractions: merged });
+  return pageResponse(merged as unknown as Array<Record<string, unknown>>);
 }
 
 export async function POST(req: Request) {
@@ -101,6 +135,15 @@ export async function POST(req: Request) {
       data: { user: authUser },
     } = await supabase.auth.getUser();
     user = authUser;
+  }
+
+  // Hosted (Supabase) mode must never fall through to shared-anonymous compute:
+  // unauthenticated requests get an explicit 401 instead of free extraction.
+  if (!openAccess && !user) {
+    return NextResponse.json(
+      { error: 'Authentication required to start an extraction.' },
+      { status: 401 }
+    );
   }
 
   let activeWorkspaceId = openAccess ? await getActiveWorkspaceId() : user?.id ?? null;
@@ -127,7 +170,7 @@ export async function POST(req: Request) {
         httpOnly: true,
         sameSite: 'lax',
         path: '/',
-        maxAge: 60 * 60 * 24 * 365,
+        maxAge: 60 * 60 * 24 * 30,
         secure: isHttps,
       });
     }
@@ -154,6 +197,15 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: 'Please paste valid page HTML (at least 20 characters).' },
         { status: 400 }
+      );
+    }
+    // Manual mode still runs a synchronous parse + optional LLM synthesis; count it
+    // against the same hourly quota as live extraction.
+    const manualRate = await checkRateLimit(rateKey);
+    if (!manualRate.allowed) {
+      return NextResponse.json(
+        { error: 'Hourly extraction limit reached. Please wait a bit before starting another scan.' },
+        { status: 429 }
       );
     }
     const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -191,6 +243,7 @@ export async function POST(req: Request) {
       void runDirectExtraction(directId, u.toString(), parsed.data.viewports, userId, {
         maxPages: parsed.data.maxPages,
         forceSafeMode: parsed.data.safeMode,
+        browserOptions: browserOptionsFromBody(parsed.data),
       });
       ids.push(directId);
     }
@@ -243,6 +296,7 @@ export async function POST(req: Request) {
     void runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId, {
       maxPages: parsed.data.maxPages,
       forceSafeMode: parsed.data.safeMode,
+      browserOptions: browserOptionsFromBody(parsed.data),
     });
     return attachWorkspaceCookie(
       NextResponse.json({ id: directId, status: 'running' }, { status: 201 })
@@ -259,7 +313,11 @@ export async function POST(req: Request) {
     // If DB RPC is not available, gracefully fallback to direct in-process extraction!
     console.warn('[Extraction] Supabase start_extraction RPC unavailable, running direct fallback:', rpcError?.message);
     const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    void runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId);
+    void runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId, {
+      maxPages: parsed.data.maxPages,
+      forceSafeMode: parsed.data.safeMode,
+      browserOptions: browserOptionsFromBody(parsed.data),
+    });
     return attachWorkspaceCookie(
       NextResponse.json({ id: directId, status: 'running' }, { status: 201 })
     );
@@ -271,11 +329,18 @@ export async function POST(req: Request) {
       userId,
       url: safeUrl.toString(),
       viewports: parsed.data.viewports,
+      maxPages: parsed.data.maxPages,
+      safeMode: parsed.data.safeMode,
+      browserOptions: browserOptionsFromBody(parsed.data),
     });
   } catch {
     // If queue/Redis is unavailable, fallback to direct in-process extraction for this extractionId
     console.warn('[Extraction] Redis queue unavailable, running direct fallback for', extractionId);
-    void runDirectExtraction(String(extractionId), safeUrl.toString(), parsed.data.viewports, userId);
+    void runDirectExtraction(String(extractionId), safeUrl.toString(), parsed.data.viewports, userId, {
+      maxPages: parsed.data.maxPages,
+      forceSafeMode: parsed.data.safeMode,
+      browserOptions: browserOptionsFromBody(parsed.data),
+    });
     return attachWorkspaceCookie(
       NextResponse.json({ id: String(extractionId), status: 'running' }, { status: 201 })
     );

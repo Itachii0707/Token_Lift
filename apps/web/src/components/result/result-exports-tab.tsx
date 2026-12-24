@@ -53,7 +53,7 @@ export function ResultExportsTab({
       <Card className="p-6 space-y-4 border-accent/40 bg-accent/5">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1">
-            <p className="font-mono text-xs uppercase tracking-[0.18em] text-accent">
+            <p className="font-mono text-xs uppercase text-accent">
               Whole-Website Design System Bundle (.zip)
             </p>
             <p className="text-xs text-muted-foreground text-pretty">

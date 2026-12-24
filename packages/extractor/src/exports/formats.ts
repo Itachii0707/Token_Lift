@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
+import { lintDesignMd, type DesignMdLintResult } from '../design-md-lint.js';
 import type { ComponentBlueprint, SvgIcon, TokensPayload } from '../types.js';
-import { generateDesignSystemMarkdown, generateOfficialDesignMd, generatePageSpecMarkdown } from './markdown.js';
+import { generateDesignSystemMarkdown, generateDomStructureYaml, generateOfficialDesignMd, generatePageSpecMarkdown } from './markdown.js';
 
 export interface DeveloperExportFormats {
   tailwindConfig: string;
@@ -11,6 +12,7 @@ export interface DeveloperExportFormats {
   dtcgTokensJson: string;
   agentSkillMarkdown: string;
   officialDesignMd: string;
+  designMdLint: DesignMdLintResult;
   evidenceJson: string;
 }
 
@@ -20,6 +22,13 @@ export function generateDeveloperExports(tokens: TokensPayload): DeveloperExport
     hex: c.hex,
     oklch: c.oklch,
     hsl: c.hsl,
+    alpha: c.alpha,
+    authoredName: c.evidence?.cssProperty,
+    confidence: c.confidence,
+    evidenceKind: c.evidenceKind,
+    usageCount: c.usageCount,
+    role: c.role,
+    sourcePages: c.sourcePages,
   }));
 
   const cssVariables = [
@@ -34,7 +43,9 @@ export function generateDeveloperExports(tokens: TokensPayload): DeveloperExport
 
   const tailwindV4Theme = [
     '@theme {',
-    ...colorEntries.map((c) => `  --color-${c.key}: ${c.oklch};`),
+    ...colorEntries.map(
+      (c) => `  --color-${c.key}: ${c.oklch};${c.authoredName ? ` /* authored as ${c.authoredName} */` : ''}`
+    ),
     ...tokens.layout.radii.map((r) => `  --${r.name}: ${r.value};`),
     `  --font-display: ${tokens.fonts.families[0] ? `"${tokens.fonts.families[0]}", sans-serif` : 'system-ui, sans-serif'};`,
     '}',
@@ -61,21 +72,32 @@ ${tokens.layout.radii.map((r) => `        '${r.name.replace(/^radius-/, '')}': '
 
 export default config;`;
 
-  const byRole = (role: string, fallback: string) =>
-    tokens.colors.find((c) => c.role === role)?.oklch ?? fallback;
+  const byRole = (role: string): string | null =>
+    tokens.colors.find((c) => c.role === role)?.oklch ?? null;
 
-  const shadcnTheme = `:root {
-  --background: ${byRole('surface-primary', 'oklch(0.98 0 0)')};
-  --foreground: ${byRole('text-primary', 'oklch(0.15 0 0)')};
-  --card: ${byRole('surface-secondary', 'oklch(1 0 0)')};
-  --card-foreground: ${byRole('text-primary', 'oklch(0.15 0 0)')};
-  --primary: ${byRole('accent-primary', 'oklch(0.55 0.2 260)')};
-  --primary-foreground: ${byRole('surface-primary', 'oklch(0.99 0 0)')};
-  --muted: ${byRole('surface-secondary', 'oklch(0.94 0 0)')};
-  --muted-foreground: ${byRole('text-muted', 'oklch(0.45 0 0)')};
-  --border: ${byRole('border-subtle', 'oklch(0.88 0 0)')};
-  --radius: ${tokens.layout.radii[0]?.value ?? '0.25rem'};
-}`;
+  // Observed-only shadcn slots: no inferred shade ramps or defaults.
+  const shadcnSlots: Array<[string, string | null]> = [
+    ['--background', byRole('surface-primary')],
+    ['--foreground', byRole('text-primary')],
+    ['--card', byRole('surface-secondary')],
+    ['--card-foreground', byRole('text-primary')],
+    ['--primary', byRole('accent-primary')],
+    ['--primary-foreground', byRole('surface-primary')],
+    ['--muted', byRole('surface-secondary')],
+    ['--muted-foreground', byRole('text-muted')],
+    ['--border', byRole('border-subtle')],
+    ['--radius', tokens.layout.radii[0]?.value ?? null],
+  ];
+  const shadcnOmitted = shadcnSlots.filter(([, v]) => v === null).map(([k]) => k);
+  const shadcnTheme = [
+    '/* Observed-only shadcn/ui theme. Unobserved slots are omitted, not invented. */',
+    ...(shadcnOmitted.length > 0 ? [`/* Omitted slots (left to shadcn defaults): ${shadcnOmitted.join(', ')} */`] : []),
+    ':root {',
+    ...shadcnSlots
+      .filter(([, v]) => v !== null)
+      .map(([k, v]) => `  ${k}: ${v};`),
+    '}',
+  ].join('\n');
 
   const styleDictionary = {
     color: Object.fromEntries(
@@ -100,28 +122,64 @@ export default config;`;
     ),
   };
 
+  // W3C DTCG 2025.10 structured values: colors carry an explicit colorSpace +
+  // components, dimensions carry { value, unit }, and evidence lives in namespaced $extensions.
+  const hexToSrgbComponents = (hex: string): [number, number, number] => {
+    const clean = hex.replace('#', '');
+    const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.slice(0, 6);
+    const num = Number.parseInt(full, 16);
+    if (!Number.isFinite(num)) return [0, 0, 0];
+    return [
+      Math.round((((num >> 16) & 255) / 255) * 10000) / 10000,
+      Math.round((((num >> 8) & 255) / 255) * 10000) / 10000,
+      Math.round(((num & 255) / 255) * 10000) / 10000,
+    ];
+  };
+  const dimension = (px: number) => ({ value: Math.round(px * 100) / 100, unit: 'px' as const });
+  const radiusDimension = (value: string) => {
+    const num = parseFloat(value);
+    if (!Number.isFinite(num)) return dimension(0);
+    return value.endsWith('rem')
+      ? { value: Math.round(num * 1000) / 1000, unit: 'rem' as const }
+      : dimension(num);
+  };
+
   const dtcgTokens = {
-    $schema: 'https://tr.designtokens.org/format/',
+    $schema: 'https://designtokens.org/format/2025.10/',
     color: Object.fromEntries(
       colorEntries.map((c) => [
         c.key,
         {
           $type: 'color',
-          $value: c.hex,
+          $value: {
+            colorSpace: 'srgb',
+            components: hexToSrgbComponents(c.hex),
+            alpha: c.alpha ?? 1,
+            hex: c.hex,
+          },
           $description: c.oklch,
+          $extensions: {
+            'com.tokenlift': {
+              confidence: c.confidence ?? null,
+              evidenceKind: c.evidenceKind ?? null,
+              usageCount: c.usageCount,
+              role: c.role,
+              sourcePages: c.sourcePages ?? [],
+            },
+          },
         },
       ])
     ),
     spacing: Object.fromEntries(
       tokens.layout.spacing.map((s) => [
         s.name,
-        { $type: 'dimension', $value: `${s.px}px` },
+        { $type: 'dimension', $value: dimension(s.px) },
       ])
     ),
     radius: Object.fromEntries(
       tokens.layout.radii.map((r) => [
         r.name,
-        { $type: 'dimension', $value: r.value },
+        { $type: 'dimension', $value: radiusDimension(r.value) },
       ])
     ),
     typography: Object.fromEntries(
@@ -130,10 +188,11 @@ export default config;`;
         {
           $type: 'typography',
           $value: {
-            fontFamily: t.fontFamily,
-            fontSize: `${t.fontSizePx}px`,
+            fontFamily: t.fontFamily.split(',').map((f) => f.trim().replace(/^["']|["']$/g, '')),
+            fontSize: dimension(t.fontSizePx),
             fontWeight: t.fontWeight,
-            lineHeight: t.lineHeight,
+            lineHeight: isNaN(parseFloat(t.lineHeight)) ? t.lineHeight : parseFloat(t.lineHeight),
+            letterSpacing: t.letterSpacing,
           },
         },
       ])
@@ -182,6 +241,8 @@ ${tokens.synthesis.motionGuidelines.map((m) => `- ${m}`).join('\n')}
     darkModeColors: tokens.darkModeColors ?? [],
     motionAudit: tokens.motion.motionAudit ?? null,
     detectedLibraries: tokens.motion.detectedLibraries ?? [],
+    brand: tokens.brand ?? null,
+    visualAudit: tokens.visualAudit ?? null,
   };
 
   return {
@@ -193,6 +254,7 @@ ${tokens.synthesis.motionGuidelines.map((m) => `- ${m}`).join('\n')}
     dtcgTokensJson: JSON.stringify(dtcgTokens, null, 2),
     agentSkillMarkdown,
     officialDesignMd: generateOfficialDesignMd(tokens),
+    designMdLint: lintDesignMd(generateOfficialDesignMd(tokens), tokens),
     evidenceJson: JSON.stringify(evidencePayload, null, 2),
   };
 }
@@ -299,6 +361,8 @@ export async function buildWebsiteBundleZip(
   zip.file('tokens.dtcg.json', exportsBundle.dtcgTokensJson);
   zip.file('SKILL.md', exportsBundle.agentSkillMarkdown);
   zip.file('evidence.json', exportsBundle.evidenceJson);
+  const domYaml = generateDomStructureYaml(tokens);
+  if (domYaml) zip.file('dom-structure.yaml', domYaml);
 
   if (tokens.wcagAudit) {
     zip.file('wcag-audit.json', JSON.stringify(tokens.wcagAudit, null, 2));

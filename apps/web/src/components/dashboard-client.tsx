@@ -42,8 +42,11 @@ export function DashboardClient({
   const [batchText, setBatchText] = useState('');
   const [desktop, setDesktop] = useState(true);
   const [mobile, setMobile] = useState(false);
-  const [maxPages, setMaxPages] = useState<1 | 2 | 5>(2);
+  const [maxPages, setMaxPages] = useState<1 | 2 | 5 | 10>(5);
   const [safeMode, setSafeMode] = useState(false);
+  const [sitemap, setSitemap] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [locale, setLocale] = useState('');
   const [syncBusy, setSyncBusy] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>(initialHistory);
   const [searchQuery, setSearchQuery] = useState('');
@@ -108,7 +111,7 @@ export function DashboardClient({
         const res = await fetch('/api/extractions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ urls, viewports, maxPages, safeMode }),
+          body: JSON.stringify({ urls, viewports, maxPages, safeMode, sitemap, slow, locale: locale || undefined }),
         });
         const json = (await res.json()) as { id?: string; ids?: string[]; error?: string };
         if (!res.ok || !json.id) {
@@ -134,7 +137,7 @@ export function DashboardClient({
       const res = await fetch('/api/extractions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, viewports, maxPages, safeMode }),
+        body: JSON.stringify({ url, viewports, maxPages, safeMode, sitemap, slow, locale: locale || undefined }),
       });
       const json = (await res.json()) as { id?: string; error?: string };
       if (!res.ok || !json.id) {
@@ -312,12 +315,41 @@ export function DashboardClient({
                 <ShieldCheck className="size-3.5 text-accent" aria-hidden="true" />
                 Safe Mode
               </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer" title="Discover pages from robots.txt and sitemap.xml">
+                <input
+                  type="checkbox"
+                  checked={sitemap}
+                  onChange={(e) => setSitemap(e.target.checked)}
+                  className="accent-[var(--accent)]"
+                />
+                Sitemap
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer" title="Extend hydration budget for JavaScript-heavy sites">
+                <input
+                  type="checkbox"
+                  checked={slow}
+                  onChange={(e) => setSlow(e.target.checked)}
+                  className="accent-[var(--accent)]"
+                />
+                Slow
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span>Locale</span>
+                <input
+                  type="text"
+                  value={locale}
+                  onChange={(e) => setLocale(e.target.value)}
+                  placeholder="en-US"
+                  aria-label="Browser locale"
+                  className="w-20 rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-xs text-foreground"
+                />
+              </label>
               <div
                 className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted/40 p-0.5"
                 role="group"
                 aria-label="Crawl page depth"
               >
-                {([1, 2, 5] as const).map((depth) => (
+                {([1, 2, 5, 10] as const).map((depth) => (
                   <button
                     key={depth}
                     type="button"
@@ -403,6 +435,7 @@ export function DashboardClient({
                       <button
                         key={status}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => setStatusFilter(status)}
                         className={`relative rounded-sm px-2 py-1 uppercase transition-colors cursor-pointer ${
                           active
@@ -437,7 +470,7 @@ export function DashboardClient({
             </Button>
             <Link
               href="/compare"
-              className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground underline underline-offset-4 transition-colors"
+              className="font-mono text-xs uppercase text-muted-foreground hover:text-foreground underline underline-offset-4 transition-colors"
             >
               Compare two →
             </Link>
@@ -489,7 +522,7 @@ export function DashboardClient({
             </Button>
           </Card>
         ) : (
-          <div className="divide-y divide-border rounded-sm border border-border bg-card shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none">
+          <div className="divide-y divide-border rounded-sm border border-border bg-card shadow-sm dark:shadow-none">
             {filteredHistory.map((item, idx) => (
               <motion.div
                 key={item.id}

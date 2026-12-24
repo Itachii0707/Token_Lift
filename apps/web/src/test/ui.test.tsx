@@ -235,6 +235,9 @@ describe('Tokenlift UI components', () => {
     expect(screen.getByText('Left System (A)')).toBeTruthy();
     expect(screen.getByText('Right System (B)')).toBeTruthy();
     expect(screen.getByText('Quantitative Spec Diff')).toBeTruthy();
+    expect(screen.getByText('Token drift score')).toBeTruthy();
+    expect(screen.getByText(/ΔE \(CIEDE2000\)/)).toBeTruthy();
+    expect(screen.getByText(/0\/100/)).toBeTruthy();
 
     const leftSelect = screen.getByLabelText('Left System (A)') as HTMLSelectElement;
     expect(leftSelect.value).toBe('1');
@@ -559,5 +562,51 @@ describe('Tokenlift UI components', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Exports' }));
     expect(screen.getByRole('button', { name: 'tokens.dtcg.json' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'skill.md' })).toBeTruthy();
+  });
+
+  it('surfaces DESIGN.md grounding lint results and Figma v1.2 payload additions', () => {
+    const lintedTokens = {
+      ...SHOWCASE_TOKENS,
+      designMdLint: {
+        score: 95,
+        passed: true,
+        checkedTokens: 9,
+        issues: [
+          {
+            level: 'warning' as const,
+            rule: 'observed-type-size',
+            message: 'YAML fontSize 13px is not present in measured typography scale.',
+          },
+        ],
+      },
+    };
+    const figmaV2 = {
+      ...SHOWCASE_FIGMA,
+      schemaVersion: '1.2.0' as const,
+      variableCollections: [
+        { name: 'Fixture / Light', mode: 'light' as const, variables: SHOWCASE_FIGMA.variables },
+        { name: 'Fixture / Dark', mode: 'dark' as const, variables: [] },
+      ],
+      componentSets: [{ name: 'button · .cta', kind: 'button', states: ['default', 'hover', 'focus'] }],
+    };
+    render(
+      <ResultView
+        tokens={lintedTokens}
+        markdown={SHOWCASE_MARKDOWN}
+        figma={figmaV2}
+        icons={SHOWCASE_ICONS}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Telemetry & Audit' }));
+    expect(screen.getByText('DESIGN.md Grounding Lint')).toBeTruthy();
+    expect(screen.getByText('Grounded')).toBeTruthy();
+    expect(screen.getByText(/95\/100/)).toBeTruthy();
+    expect(screen.getByText(/not present in measured typography scale/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Figma' }));
+    expect(screen.getByText(/Payload summary \(1\.2\.0\)/)).toBeTruthy();
+    expect(screen.getByText(/2 variable collections \(light \+ dark\)/)).toBeTruthy();
+    expect(screen.getByText(/1 component state sets/)).toBeTruthy();
   });
 });

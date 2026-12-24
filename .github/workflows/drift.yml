@@ -1,0 +1,22 @@
+name: TokenLift Design Drift
+
+on:
+  deployment_status:
+
+jobs:
+  token-drift:
+    if: github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          url: ${{ github.event.deployment_status.target_url }}
+          baseline: .tokenlift/baseline.json
+          max-drift: '10'
+          html: drift-report.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tokenlift-drift-report
+          path: drift-report.html

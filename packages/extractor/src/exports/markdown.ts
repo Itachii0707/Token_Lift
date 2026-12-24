@@ -379,25 +379,53 @@ function toUnitlessLineHeight(lineHeight: string, fontSizePx: number): number {
 }
 
 /**
+ * Serializes captured per-page section structure as compact YAML for AI rebuild agents.
+ */
+export function generateDomStructureYaml(tokens: TokensPayload): string {
+  const structure = tokens.domStructure;
+  if (!structure || !Array.isArray(structure.pages)) return '';
+  const lines = ['version: "1"', 'pages:'];
+  for (const raw of structure.pages as Array<Record<string, unknown>>) {
+    lines.push(`  - url: ${yamlScalar(String(raw.url ?? ''))}`);
+    if (raw.type) lines.push(`    type: ${yamlScalar(String(raw.type))}`);
+    const sections = Array.isArray(raw.sections) ? (raw.sections as Array<Record<string, unknown>>) : [];
+    if (sections.length === 0) {
+      lines.push('    sections: []');
+      continue;
+    }
+    lines.push('    sections:');
+    for (const section of sections) {
+      lines.push(`      - name: ${yamlScalar(String(section.name ?? section.kind ?? 'section'))}`);
+      lines.push(`        kind: ${yamlScalar(String(section.kind ?? 'section'))}`);
+      lines.push(`        layout: ${yamlScalar(String(section.layout ?? 'block'))}`);
+      if (Array.isArray(section.anatomy) && section.anatomy.length > 0) {
+        lines.push(`        anatomy: [${section.anatomy.map((a) => yamlScalar(String(a))).join(', ')}]`);
+      }
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/**
  * Generates an official Google Stitch `DESIGN.md` specification:
  * code-serialized YAML front matter (zero LLM-invented tokens) + the 8 canonical sections in order.
  */
 export function generateOfficialDesignMd(tokens: TokensPayload): string {
   const byRole = (role: string) => tokens.colors.find((c) => c.role === role);
-  const surface = byRole('surface-primary')?.hex ?? tokens.colors[0]?.hex ?? '#ffffff';
+  const surface = byRole('surface-primary')?.hex ?? tokens.colors[0]?.hex;
   const surfaceAlt = byRole('surface-secondary')?.hex;
-  const onSurface = byRole('text-primary')?.hex ?? '#111111';
+  const onSurface = byRole('text-primary')?.hex;
   const muted = byRole('text-muted')?.hex;
-  const primary = byRole('accent-primary')?.hex ?? byRole('text-primary')?.hex ?? '#2563eb';
+  const primary = byRole('accent-primary')?.hex;
   const secondary = byRole('accent-secondary')?.hex;
   const border = byRole('border-subtle')?.hex;
 
   const colorEntries: Array<[string, string]> = [
-    ['primary', primary],
+    ...(primary ? ([['primary', primary]] as Array<[string, string]>) : []),
     ...(secondary ? ([['secondary', secondary]] as Array<[string, string]>) : []),
-    ['surface', surface],
+    ...(surface ? ([['surface', surface]] as Array<[string, string]>) : []),
     ...(surfaceAlt ? ([['surface-secondary', surfaceAlt]] as Array<[string, string]>) : []),
-    ['on-surface', onSurface],
+    ...(onSurface ? ([['on-surface', onSurface]] as Array<[string, string]>) : []),
     ...(muted ? ([['neutral', muted]] as Array<[string, string]>) : []),
     ...(border ? ([['outline', border]] as Array<[string, string]>) : []),
   ];
@@ -440,14 +468,10 @@ export function generateOfficialDesignMd(tokens: TokensPayload): string {
 
   const radiusKeys = ['sm', 'md', 'lg', 'xl'];
   const roundedLines = tokens.layout.radii.slice(0, 4).map((r, i) => `  ${radiusKeys[i] ?? `r${i + 1}`}: ${yamlScalar(r.value)}`);
-  if (!roundedLines.some((l) => l.includes('full'))) {
-    roundedLines.push('  full: "9999px"');
-  }
-
   const spacingLines = tokens.layout.spacing.slice(0, 6).map((s) => `  ${s.name}: ${yamlScalar(`${s.px}px`)}`);
 
-  const buttonRadius = tokens.layout.radii[0]?.value ? '"{rounded.sm}"' : '"8px"';
-  const cardRadius = tokens.layout.radii[1]?.value ? '"{rounded.md}"' : buttonRadius;
+  const buttonRadius = tokens.layout.radii[0]?.value ? `"{rounded.${radiusKeys[0]}}"` : null;
+  const cardRadius = tokens.layout.radii[1]?.value ? `"{rounded.${radiusKeys[1]}}"` : buttonRadius;
   const darkLines =
     tokens.darkModeColors && tokens.darkModeColors.length > 0
       ? [
@@ -460,24 +484,32 @@ export function generateOfficialDesignMd(tokens: TokensPayload): string {
   const yamlLines = [
     '---',
     'version: "1.0"',
+    '# Observed-only DESIGN.md. Unobserved slots are omitted rather than invented.',
     `name: ${yamlScalar(tokens.meta.title || tokens.meta.finalUrl)}`,
     `description: ${yamlScalar(tokens.synthesis.designPhilosophy)}`,
     'colors:',
     ...colorEntries.map(([k, v]) => `  ${k}: ${yamlScalar(v)}`),
     ...(typographyLines.length > 0 ? ['typography:', ...typographyLines] : []),
-    'rounded:',
-    ...roundedLines,
+    ...(roundedLines.length > 0 ? ['rounded:', ...roundedLines] : []),
     ...(spacingLines.length > 0 ? ['spacing:', ...spacingLines] : []),
-    'components:',
-    '  button-primary:',
-    '    backgroundColor: "{colors.primary}"',
-    '    textColor: "{colors.surface}"',
-    ...(usedTypeKeys.has('label-lg') ? ['    typography: "{typography.label-lg}"'] : []),
-    `    rounded: ${buttonRadius}`,
-    '  card:',
-    `    backgroundColor: ${surfaceAlt ? '"{colors.surface-secondary}"' : '"{colors.surface}"'}`,
-    '    textColor: "{colors.on-surface}"',
-    `    rounded: ${cardRadius}`,
+    ...(primary && surface
+      ? [
+          'components:',
+          '  button-primary:',
+          '    backgroundColor: "{colors.primary}"',
+          '    textColor: "{colors.surface}"',
+          ...(usedTypeKeys.has('label-lg') ? ['    typography: "{typography.label-lg}"'] : []),
+          ...(buttonRadius ? [`    rounded: ${buttonRadius}`] : []),
+          ...(surface
+            ? [
+                '  card:',
+                `    backgroundColor: ${surfaceAlt ? '"{colors.surface-secondary}"' : '"{colors.surface}"'}`,
+                ...(onSurface ? ['    textColor: "{colors.on-surface}"'] : []),
+                ...(cardRadius ? [`    rounded: ${cardRadius}`] : []),
+              ]
+            : []),
+        ]
+      : []),
     ...darkLines,
     '---',
   ];
@@ -493,9 +525,10 @@ export function generateOfficialDesignMd(tokens: TokensPayload): string {
   const elevationSummary =
     tokens.layout.shadows.length > 0
       ? tokens.layout.shadows.map((s) => `- \`${s.name}\`: \`${s.value}\``).join('\n')
-      : '- Flat / hairline-border elevation (`1px` subtle borders, no heavy drop shadows).';
+      : '- No box-shadow tokens observed.';
   const shapesSummary =
-    tokens.layout.radii.map((r) => `- \`${r.name}\`: \`${r.value}\``).join('\n') || '- `sm`: `4px`';
+    tokens.layout.radii.map((r) => `- \`${r.name}\`: \`${r.value}\``).join('\n') ||
+    '- No border-radius tokens observed.';
   const componentsSummary =
     tokens.components.length > 0
       ? tokens.components

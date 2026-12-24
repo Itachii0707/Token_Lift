@@ -41,7 +41,7 @@ export function Footer() {
             <div className="space-y-3 lg:col-span-2">
               <div className="flex items-center gap-2">
                 <span className="font-display text-xl text-foreground">Tokenlift</span>
-                <span className="font-mono text-xs uppercase tracking-[0.14em] text-accent border border-border px-1.5 py-0.5 rounded-sm">
+                <span className="font-mono text-xs uppercase text-accent border border-border px-1.5 py-0.5 rounded-sm">
                   v1.0
                 </span>
               </div>
@@ -54,7 +54,7 @@ export function Footer() {
 
             {FOOTER_LINKS.map((group) => (
               <div key={group.title} className="space-y-2">
-                <p className="font-mono text-xs uppercase tracking-[0.14em] text-foreground">
+                <p className="font-mono text-xs uppercase text-foreground">
                   {group.title}
                 </p>
                 <ul className="space-y-2 font-mono text-xs text-muted-foreground">

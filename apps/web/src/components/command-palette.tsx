@@ -252,7 +252,7 @@ export function CommandPalette() {
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-foreground/30 backdrop-blur-[2px] px-4 pt-[14vh]"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-foreground/30 px-4 pt-[14vh]"
           onClick={(e) => {
             if (e.target === e.currentTarget) closePalette();
           }}
@@ -267,7 +267,7 @@ export function CommandPalette() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.985 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full max-w-lg overflow-hidden rounded-sm border border-border bg-card shadow-[0_2.8px_2.2px_rgba(0,0,0,0.034),0_6.7px_5.3px_rgba(0,0,0,0.048),0_12.5px_10px_rgba(0,0,0,0.06),0_22.3px_17.9px_rgba(0,0,0,0.072),0_41.8px_33.4px_rgba(0,0,0,0.086),0_100px_80px_rgba(0,0,0,0.12)] dark:shadow-none"
+            className="w-full max-w-lg overflow-hidden rounded-sm border border-border bg-card shadow-lg dark:shadow-none"
           >
             <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-2.5">
               <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

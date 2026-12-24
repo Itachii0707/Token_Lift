@@ -1,7 +1,7 @@
-import { extractionEvents, getLocalExtraction } from '@/lib/extractions-store';
+import { extractionEvents, getLocalExtraction, requestExtractionCancellation } from '@/lib/extractions-store';
+import { resolveExtractionAccess } from '@/lib/extraction-repository';
 import { createRedisSubscriber } from '@/lib/queue';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { canAccessLocalExtraction, getActiveWorkspaceId } from '@/lib/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,16 +10,15 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const currentUserId = await getActiveWorkspaceId();
-
+  const access = await resolveExtractionAccess(id, 'read');
+  if (access.source === 'none' || access.source === 'preset') {
+    return new Response('Extraction not found', { status: 404 });
+  }
   const encoder = new TextEncoder();
 
-  // 1. Check local extractions store first (enforce owner or public share)
-  const local = getLocalExtraction(id);
+  // 1. Local extractions in-process stream
+  const local = access.source === 'local' ? access.local : null;
   if (local) {
-    if (!canAccessLocalExtraction(local, currentUserId, 'read')) {
-      return new Response('Extraction not found', { status: 404 });
-    }
     const stream = new ReadableStream({
       start(controller) {
         const send = (payload: unknown) => {
@@ -99,7 +98,12 @@ export async function GET(
           }
         };
 
-        req.signal.addEventListener('abort', cleanup);
+        req.signal.addEventListener('abort', () => {
+          const eventName = `progress:${id}`;
+          const hadOtherListeners = extractionEvents.listenerCount(eventName) > 1;
+          cleanup();
+          if (!hadOtherListeners) requestExtractionCancellation(id);
+        });
       },
     });
 
@@ -113,20 +117,10 @@ export async function GET(
     });
   }
 
-  // 2. Check Supabase
+  // 2. Supabase/Redis compressed progress stream (already owner/public authorized)
   const supabase = await createSupabaseServerClient();
-  if (!supabase) {
+  if (access.source !== 'supabase' || !supabase) {
     return new Response('Extraction not found', { status: 404 });
-  }
-
-  const { data: row } = await supabase
-    .from('extractions')
-    .select('id, status, step, error')
-    .eq('id', id)
-    .single();
-
-  if (!row) {
-    return new Response('Not found', { status: 404 });
   }
 
   const stream = new ReadableStream({

@@ -249,14 +249,14 @@ export function detectDesignDrift(
 }
 
 export function buildDeterministicSynthesis(capture: BrowserCaptureOutput): SynthesisResult {
-  const surface = capture.colors.find((c) => c.role === 'surface-primary')?.hex ?? '#ffffff';
-  const text = capture.colors.find((c) => c.role === 'text-primary')?.hex ?? '#111111';
-  const accent = capture.colors.find((c) => c.role === 'accent-primary')?.hex ?? '#2563eb';
+  const surface = capture.colors.find((c) => c.role === 'surface-primary')?.hex;
+  const text = capture.colors.find((c) => c.role === 'text-primary')?.hex;
+  const accent = capture.colors.find((c) => c.role === 'accent-primary')?.hex;
   const primaryFont = capture.fontFamilies[0] ?? 'system-ui';
-  const radius = capture.radii[0]?.value ?? '4px';
+  const radius = capture.radii[0]?.value;
 
   return {
-    designPhilosophy: `${capture.title} pairs a ${surface} canvas with ${text} foreground ink and ${accent} focal accents, structured on a ${capture.baseGridPx}px spacing grid with ${primaryFont} typography and ${radius} corner geometry.`,
+    designPhilosophy: `${capture.title} uses ${surface ? `a ${surface} canvas` : 'an observed surface palette'}, ${text ? `${text} foreground ink` : 'observed text colors'}${accent ? ` and ${accent} focal accents` : ''}, structured on a ${capture.baseGridPx}px spacing grid with ${primaryFont} typography${radius ? ` and ${radius} corner geometry` : ''}.`,
     keywords: [
       capture.baseGridPx === 8 ? '8px-grid' : '4px-grid',
       capture.shadows.length > 0 ? 'layered-elevation' : 'flat-hairline',
@@ -265,8 +265,12 @@ export function buildDeterministicSynthesis(capture: BrowserCaptureOutput): Synt
       primaryFont.toLowerCase().replace(/\s+/g, '-'),
     ],
     colorUsageRules: [
-      `Use ${surface} as the primary page surface and reserve ${accent} strictly for primary CTAs and active states.`,
-      `Keep body copy in ${text} to preserve legibility; use muted foreground tokens for metadata and secondary labels.`,
+      ...(surface && accent
+        ? [`Use ${surface} as the primary page surface and reserve ${accent} strictly for primary CTAs and active states.`]
+        : ['Match each observed semantic color role to the same surface/accent relationship seen on the source site.']),
+      ...(text
+        ? [`Keep body copy in ${text} to preserve legibility; use muted foreground tokens for metadata and secondary labels.`]
+        : ['Preserve the observed foreground/background pairings rather than introducing default text colors.']),
     ],
     typographyRules: [
       `Primary font stack: ${capture.fontFamilies.join(', ') || 'system-ui'}.`,
@@ -297,10 +301,10 @@ async function callGeminiJson<T>(
   schema: z.ZodSchema<T>
 ): Promise<T | null> {
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       signal: AbortSignal.timeout(25_000),
       body: JSON.stringify({
         contents: [{ role: 'user', parts }],
@@ -385,7 +389,9 @@ async function callOllamaJson<T>(prompt: string, schema: z.ZodSchema<T>): Promis
 }
 
 async function callFreePollinationsJson<T>(prompt: string, schema: z.ZodSchema<T>): Promise<T | null> {
-  if (process.env.FREE_LLM_ENABLED === 'false') return null;
+  // Opt-in only: scraped site content must never be sent to a third-party
+  // free endpoint without explicit operator consent.
+  if (process.env.FREE_LLM_ENABLED !== 'true') return null;
   const res = await fetch('https://text.pollinations.ai/openai', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -410,7 +416,7 @@ async function callFreePollinationsJson<T>(prompt: string, schema: z.ZodSchema<T
  * Runs parallel multi-tier AI token synthesis & screenshot vision analysis:
  * 1. Explicit Gemini / OpenAI key (`ai`)
  * 2. Local Ollama auto-discovery (`ai-ollama`, free)
- * 3. Free zero-key Pollinations OpenAI endpoint (`ai-free-llm`, free)
+ * 3. Opt-in free zero-key Pollinations endpoint (`ai-free-llm`, requires FREE_LLM_ENABLED=true)
  * 4. Deterministic rule-based synthesis (`deterministic-fallback`)
  */
 export async function runSynthesisAndVision(

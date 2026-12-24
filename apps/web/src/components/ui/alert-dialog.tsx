@@ -70,7 +70,7 @@ export function AlertDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/35 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/35 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onCancel();
       }}
@@ -81,7 +81,7 @@ export function AlertDialog({
         aria-modal="true"
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-desc"
-        className="w-full max-w-md rounded-sm border border-border bg-card p-6 space-y-4 shadow-[0_2.8px_2.2px_rgba(0,0,0,0.034),0_6.7px_5.3px_rgba(0,0,0,0.048),0_12.5px_10px_rgba(0,0,0,0.06),0_22.3px_17.9px_rgba(0,0,0,0.072),0_41.8px_33.4px_rgba(0,0,0,0.086),0_100px_80px_rgba(0,0,0,0.12)] dark:shadow-none"
+        className="w-full max-w-md rounded-sm border border-border bg-card p-6 space-y-4 shadow-lg dark:shadow-none"
       >
         <div className="space-y-1.5">
           <h2 id="alert-dialog-title" className="font-display text-2xl text-foreground text-balance">

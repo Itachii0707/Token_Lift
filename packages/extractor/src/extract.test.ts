@@ -730,7 +730,7 @@ describe('Component parsing, SVG sanitization & exporters', () => {
     expect(exports.evidenceJson).toContain('"wcagAudit"');
 
     const figma = generateFigmaPayload(tokens, []);
-    expect(figma.schemaVersion).toBe('1.1.0');
+    expect(figma.schemaVersion).toBe('1.2.0');
     expect(figma.variables.some((v) => v.type === 'FLOAT' && v.role === 'spacing')).toBe(true);
     expect(figma.effectStyles?.[0]?.name).toBe('shadow-1');
 

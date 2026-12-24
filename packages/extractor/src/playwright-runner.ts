@@ -1,14 +1,23 @@
 import * as cheerio from 'cheerio';
 import dns from 'node:dns/promises';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import net from 'node:net';
+import { chromium, firefox, type Browser, type BrowserContext, type Page } from 'playwright';
 import { clusterColors, normalizeColor, type RawColorSample } from './color.js';
+import { parseStaticDesignRules, sliceCssByCoverage, type CssUsedRange } from './css.js';
 import { buildComponentBlueprints, type DomSectionSnapshot } from './components.js';
-import { detectBotWall, detectJsShell, pickInnerPages } from './crawler.js';
+import {
+  detectBotWall,
+  detectJsShell,
+  discoverPagesFromSitemap,
+  parseRobotsDisallow,
+  pickInnerPages,
+} from './crawler.js';
 import { parseCssText } from './css.js';
 import type {
   BarTransitionSpec,
   ComponentBlueprint,
   ComponentLibrary,
+  ComponentStateMatrixEntry,
   ComponentMotionBinding,
   CssTelemetryStats,
   ExtractionLivePreview,
@@ -16,6 +25,8 @@ import type {
   GradientToken,
   ImageMetric,
   InteractionDelta,
+  ContrastPairSample,
+  BrowserExtractionOptions,
   KeyframeToken,
   MotionAuditSummary,
   RadiusToken,
@@ -43,16 +54,38 @@ export function isRecoverableBrowserFailure(err: unknown): boolean {
   return /crash|has been closed|target closed|protocol error|timeout|oom|memory|net::err_/i.test(msg);
 }
 
+export interface PlaywrightCaptureOptions {
+  forceSafeMode?: boolean;
+  browserOptions?: BrowserExtractionOptions;
+  signal?: AbortSignal;
+}
+
 export interface BrowserCaptureOutput {
   finalUrl: string;
   title: string;
   pagesScanned: string[];
+  pageTitles?: Record<string, string>;
+  html?: string;
   stylesheetsLoaded: number;
   colors: ReturnType<typeof clusterColors>;
+  contrastSamples?: ContrastPairSample[];
+  captureTier?: 'rich' | 'safe-mode' | 'static' | 'manual';
+  browserEngine?: 'chromium' | 'firefox';
+  locale?: string;
   gradients: GradientToken[];
   cssVariables: Record<string, string>;
+  cssVariableScopes?: Record<string, Record<string, string>>;
+  cssCoveragePct?: number | null;
+  unusedCssBytes?: number;
+  unusedCssPct?: number | null;
+  orphanedCustomProperties?: number;
+  shadowRootsScanned?: number;
+  declaredAnimationCount?: number;
   fontFamilies: string[];
   fontFiles: string[];
+  fontLoadedFamilies?: string[];
+  fontStatuses?: Array<{ family: string; weight?: string; style?: string; status: string }>;
+  renderedFonts?: Array<{ family: string; glyphCount: number; isLocal: boolean }>;
   fontDescriptors?: FontFaceDescriptor[];
   typeScale: TypographyToken[];
   modularRatio?: number;
@@ -78,6 +111,7 @@ export interface BrowserCaptureOutput {
   cssStats?: CssTelemetryStats;
   darkModeColors?: ReturnType<typeof clusterColors>;
   components: ComponentBlueprint[];
+  componentStateMatrix?: ComponentStateMatrixEntry[];
   componentLibrary?: ComponentLibrary[];
   icons: SvgIcon[];
   images: ImageMetric[];
@@ -96,6 +130,8 @@ interface DomEvaluationPayload {
   links: Array<{ href: string; text: string }>;
   inlineStyles: string[];
   colorSamples: RawColorSample[];
+  contrastSamples: ContrastPairSample[];
+  shadowRootsScanned: number;
   typography: Array<{
     role: TypographyToken['role'];
     fontFamily: string;
@@ -107,6 +143,9 @@ interface DomEvaluationPayload {
     sampleText: string;
   }>;
   spacingPx: number[];
+  paddingPx: number[];
+  marginPx: number[];
+  gapPx: number[];
   radii: Array<{ value: string; px: number }>;
   shadows: string[];
   backdropFilters: string[];
@@ -127,19 +166,41 @@ interface DomEvaluationPayload {
   }>;
 }
 
-function inferBaseGrid(spacingValues: number[]): number {
-  const counts4 = spacingValues.filter((v) => v > 0 && v % 4 === 0).length;
-  const counts8 = spacingValues.filter((v) => v > 0 && v % 8 === 0).length;
-  if (spacingValues.length > 0 && counts8 / spacingValues.length > 0.65) return 8;
-  if (spacingValues.length > 0 && counts4 / spacingValues.length > 0.5) return 4;
-  return 4;
+function classifyDeclaredColorContext(cssProperty?: string): RawColorSample['context'] {
+  const prop = (cssProperty ?? '').toLowerCase();
+  if (/border|outline|line|stroke|divider/.test(prop)) return 'border';
+  if (/text|ink|fg|foreground|muted/.test(prop)) return 'text';
+  if (/bg|background|surface|paper|canvas|card/.test(prop)) return 'background';
+  return 'accent';
+}
+
+function inferBaseGrid(spacingFreq: Map<number, { count: number; pages: Set<string> }>): number {
+  // Prefer an explicitly declared --space / --spacing-unit custom property.
+  // Otherwise score candidate bases by how much total spacing weight lands on their multiples.
+  const total = Array.from(spacingFreq.values()).reduce((s, v) => s + v.count, 0);
+  if (total === 0) return 4;
+  let bestBase = 4;
+  let bestScore = -1;
+  for (const base of [4, 8, 12, 16]) {
+    const covered = Array.from(spacingFreq.entries())
+      .filter(([px]) => px > 0 && px % base === 0)
+      .reduce((s, [, info]) => s + info.count, 0);
+    // Prefer coarser grids only when they cover nearly as much as 4px,
+    // avoiding an 8px grid that drops half the real scale.
+    const score = covered / total - (base - 4) * 0.035;
+    if (score > bestScore) {
+      bestScore = score;
+      bestBase = base;
+    }
+  }
+  return bestBase;
 }
 
 async function installSsrfRouteGuard(
   context: BrowserContext,
   options?: { blockImages?: boolean }
 ): Promise<void> {
-  const dnsCache = new Map<string, boolean>();
+  const dnsCache = new Map<string, { allowed: boolean; expiresAt: number }>();
   const blockImages = Boolean(options?.blockImages);
 
   await context.route('**/*', async (route) => {
@@ -169,21 +230,31 @@ async function installSsrfRouteGuard(
       return;
     }
 
+    // Enforce the same standard-port allowlist as initial URL validation on every
+    // redirect/subresource request (blocks https://public-host:2375 style probes).
+    if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
+      await route.abort('blockedbyclient');
+      return;
+    }
+
     if (TRACKER_OR_NOISE_RE.test(parsed.hostname) || HEAVY_MEDIA_OR_3D_RE.test(parsed.pathname)) {
       await route.abort('blockedbyclient');
       return;
     }
 
     const host = parsed.hostname.toLowerCase();
-    let allowed = dnsCache.get(host);
-    if (allowed === undefined) {
+    const cached = dnsCache.get(host);
+    let allowed: boolean;
+    if (cached && cached.expiresAt > Date.now()) {
+      allowed = cached.allowed;
+    } else {
       try {
         const records = await dns.lookup(host, { all: true });
         allowed = records.length > 0 && records.every((r) => !isBlockedIp(r.address));
       } catch {
         allowed = false;
       }
-      dnsCache.set(host, allowed);
+      dnsCache.set(host, { allowed, expiresAt: Date.now() + 30_000 });
     }
 
     if (!allowed) {
@@ -229,26 +300,31 @@ export async function progressiveScrollAndObserve(page: Page): Promise<ScrollBeh
     const initialHeaderHeight = header ? Math.round(header.getBoundingClientRect().height) : 0;
 
     const tracked = Array.from(document.querySelectorAll('section, article, main > div')).slice(0, 40);
-    const beforeStyles = tracked.map((el) => {
+    let prevStyles = tracked.map((el) => {
       const cs = getComputedStyle(el);
       return { opacity: cs.opacity, transform: cs.transform };
     });
+    const revealed = new Set<number>();
 
     for (let y = 0; y <= docHeight; y += step) {
       window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
       await new Promise((r) => setTimeout(r, 120));
-    }
-
-    for (let i = 0; i < tracked.length; i++) {
-      const cs = getComputedStyle(tracked[i]);
-      if (cs.opacity !== beforeStyles[i].opacity) {
-        observedProperties.add('opacity');
-        scrollRevealCount++;
+      const nextStyles = tracked.map((el) => {
+        const cs = getComputedStyle(el);
+        return { opacity: cs.opacity, transform: cs.transform };
+      });
+      for (let i = 0; i < tracked.length; i++) {
+        if (revealed.has(i)) continue;
+        const changedOpacity = nextStyles[i].opacity !== prevStyles[i].opacity;
+        const changedTransform = nextStyles[i].transform !== prevStyles[i].transform;
+        if (changedOpacity || changedTransform) {
+          revealed.add(i);
+          scrollRevealCount++;
+          if (changedOpacity) observedProperties.add('opacity');
+          if (changedTransform) observedProperties.add('transform');
+        }
       }
-      if (cs.transform !== beforeStyles[i].transform) {
-        observedProperties.add('transform');
-        scrollRevealCount++;
-      }
+      prevStyles = nextStyles;
     }
 
     const postHeaderPos = header ? getComputedStyle(header).position : '';
@@ -301,6 +377,15 @@ export async function observeBarTransitions(page: Page): Promise<BarTransitionSp
         itemHoverTransitions: string[];
       }> = [];
 
+      const describeSelector = (el: Element): string => {
+        const tag = el.tagName.toLowerCase();
+        const id = el.id ? `#${el.id.replace(/[^a-zA-Z0-9_-]/g, '')}` : '';
+        const cls = typeof el.className === 'string'
+          ? el.className.trim().split(/\s+/).slice(0, 2).map((c) => `.${c.replace(/[^a-zA-Z0-9_-]/g, '')}`).join('')
+          : '';
+        return `${tag}${id}${cls}`.slice(0, 80);
+      };
+
       for (const entry of [
         { region: 'top-bar' as const, el: topEl },
         { region: 'bottom-bar' as const, el: bottomEl },
@@ -318,7 +403,7 @@ export async function observeBarTransitions(page: Page): Promise<BarTransitionSp
         }
         out.push({
           region: entry.region,
-          selector: entry.el.tagName.toLowerCase(),
+          selector: describeSelector(entry.el),
           position: cs.position,
           height: Math.round(rect.height),
           transform: cs.transform,
@@ -338,35 +423,41 @@ export async function observeBarTransitions(page: Page): Promise<BarTransitionSp
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
   await page.waitForTimeout(80);
   const atZero = await readBarsSnapshot();
-
-  await page.evaluate(() => {
-    const midY = Math.min(360, Math.max(120, Math.floor(document.documentElement.scrollHeight * 0.25)));
-    window.scrollTo({ top: midY, behavior: 'instant' as ScrollBehavior });
-  });
-  await page.waitForTimeout(140);
-  const atMid = await readBarsSnapshot();
-
+  const offsets = [120, 360, 720, 1200];
+  const scrolledSnapshots: Array<Awaited<ReturnType<typeof readBarsSnapshot>>> = [];
+  for (const y of offsets) {
+    await page.evaluate((top) => {
+      const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      window.scrollTo({ top: Math.min(top, maxY), behavior: 'instant' as ScrollBehavior });
+    }, y);
+    await page.waitForTimeout(140);
+    scrolledSnapshots.push(await readBarsSnapshot());
+  }
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
   await page.waitForTimeout(80);
 
   const specs: BarTransitionSpec[] = [];
   for (const base of atZero) {
-    const mid = atMid.find((m) => m.region === base.region);
+    const changed = scrolledSnapshots
+      .map((snap) => snap.find((m) => m.region === base.region))
+      .filter((m): m is NonNullable<typeof m> => Boolean(m));
+    const mid = changed[changed.length - 1] ?? changed[0];
     const notes: string[] = [];
     let scrollBehavior: BarTransitionSpec['scrollBehavior'] =
       base.position === 'sticky' ? 'sticky' : base.position === 'fixed' ? 'fixed-overlay' : 'static';
 
-    if (mid) {
-      if (mid.transform !== base.transform || mid.opacity !== base.opacity) {
-        scrollBehavior = 'hide-on-scroll';
-        notes.push(`${base.region === 'top-bar' ? 'Top bar' : 'Bottom bar'} animates transform/opacity on scroll.`);
-      } else if (Math.abs(mid.height - base.height) >= 4) {
-        scrollBehavior = 'shrink-on-scroll';
-        notes.push(`${base.region === 'top-bar' ? 'Top bar' : 'Bottom bar'} resizes on scroll (${base.height}px -> ${mid.height}px).`);
-      } else if (mid.backdrop !== base.backdrop || mid.bg !== base.bg) {
-        scrollBehavior = 'glass-on-scroll';
-        notes.push(`${base.region === 'top-bar' ? 'Top bar' : 'Bottom bar'} shifts surface/blur on scroll (${base.bg} -> ${mid.bg}).`);
-      }
+    const transformChange = changed.find((m) => m.transform !== base.transform || m.opacity !== base.opacity);
+    const heightChange = changed.find((m) => Math.abs(m.height - base.height) >= 4);
+    const surfaceChange = changed.find((m) => m.backdrop !== base.backdrop || m.bg !== base.bg);
+    if (transformChange) {
+      scrollBehavior = 'hide-on-scroll';
+      notes.push(`${base.region === 'top-bar' ? 'Top bar' : 'Bottom bar'} animates transform/opacity on scroll.`);
+    } else if (heightChange) {
+      scrollBehavior = 'shrink-on-scroll';
+      notes.push(`${base.region === 'top-bar' ? 'Top bar' : 'Bottom bar'} resizes on scroll (${base.height}px -> ${heightChange.height}px).`);
+    } else if (surfaceChange) {
+      scrollBehavior = 'glass-on-scroll';
+      notes.push(`${base.region === 'top-bar' ? 'Top bar' : 'Bottom bar'} shifts surface/blur on scroll (${base.bg} -> ${surfaceChange.bg}).`);
     }
     if (base.backdrop) notes.push(`Backdrop filter: ${base.backdrop}.`);
 
@@ -392,7 +483,7 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
   return page.evaluate(() => {
     const title = document.title || location.hostname;
     const links = Array.from(document.querySelectorAll('a[href]'))
-      .slice(0, 120)
+      .slice(0, 300)
       .map((a) => ({
         href: (a as HTMLAnchorElement).href,
         text: (a.textContent || '').trim().slice(0, 60),
@@ -402,10 +493,79 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       .map((s) => s.textContent || '')
       .filter(Boolean);
 
-    const colorSamples: Array<{ raw: string; context: 'background' | 'text' | 'border' | 'accent' | 'svg'; weight: number }> = [];
+    const colorSamples: RawColorSample[] = [];
+    const contrastSamples: DomEvaluationPayload['contrastSamples'] = [];
     const typography: DomEvaluationPayload['typography'] = [];
     const spacingPx: number[] = [];
+    const paddingPx: number[] = [];
+    const marginPx: number[] = [];
+    const gapPx: number[] = [];
     const radii: Array<{ value: string; px: number }> = [];
+
+    // Browser-native color resolution handles modern CSS (oklch, lab, color-mix, color(srgb))
+    // that regex-based CSS parsers cannot decode.
+    const makeProbe = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      return canvas.getContext('2d', { willReadFrequently: true });
+    };
+    const probeCtx = makeProbe();
+    const stackCtx = makeProbe();
+    const toHex = (r: number, g: number, b: number) =>
+      `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+    const resolveCssColor = (value: string): { hex: string; alpha: number } | null => {
+      if (!probeCtx || !value || /^(transparent|none|inherit|currentcolor)$/i.test(value.trim())) return null;
+      let candidate = value.trim();
+      // Chromium keeps light-dark() unresolved in computed styles; canvas cannot parse it.
+      const lightDark = candidate.match(/^light-dark\(\s*([\s\S]+?)\s*,\s*([\s\S]+?)\s*\)$/i);
+      if (lightDark) {
+        candidate = window.matchMedia('(prefers-color-scheme: dark)').matches ? lightDark[2] : lightDark[1];
+      }
+      probeCtx.globalAlpha = 1;
+      probeCtx.clearRect(0, 0, 1, 1);
+      // Sentinel detection: assigning an invalid color leaves fillStyle unchanged.
+      probeCtx.fillStyle = '#010203';
+      probeCtx.fillStyle = candidate;
+      if (probeCtx.fillStyle === '#010203') return null;
+      probeCtx.clearRect(0, 0, 1, 1);
+      probeCtx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = probeCtx.getImageData(0, 0, 1, 1).data;
+      if (a === 0) return null;
+      return { hex: toHex(r, g, b), alpha: Math.round((a / 255) * 100) / 100 };
+    };
+    const effectiveBackdrop = (el: Element): { hex: string; alpha: number } => {
+      if (!stackCtx) return { hex: '#ffffff', alpha: 1 };
+      const chain: Element[] = [];
+      let cur: Element | null = el.parentElement;
+      while (cur) {
+        chain.push(cur);
+        cur = cur.parentElement;
+      }
+      chain.reverse();
+      stackCtx.globalAlpha = 1;
+      stackCtx.clearRect(0, 0, 1, 1);
+      stackCtx.fillStyle = '#ffffff';
+      stackCtx.fillRect(0, 0, 1, 1);
+      for (const ancestor of chain) {
+        const acs = getComputedStyle(ancestor);
+        const bg = resolveCssColor(acs.backgroundColor);
+        if (bg && bg.alpha > 0) {
+          stackCtx.globalAlpha = Number.isFinite(parseFloat(acs.opacity)) ? parseFloat(acs.opacity) : 1;
+          stackCtx.fillStyle = bg.hex;
+          stackCtx.fillRect(0, 0, 1, 1);
+          stackCtx.globalAlpha = 1;
+        }
+      }
+      const [r, g, b] = stackCtx.getImageData(0, 0, 1, 1).data;
+      return { hex: toHex(r, g, b), alpha: 1 };
+    };
+    const selectorHint = (el: Element): string => {
+      const tag = el.tagName.toLowerCase();
+      const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+      const label = el.getAttribute('aria-label')?.trim().slice(0, 24);
+      return `${tag}${cls ? `.${cls}` : ''}${label ? `[aria-label="${label}"]` : ''}`.slice(0, 64);
+    };
     const shadows: string[] = [];
     const backdropFilters: string[] = [];
     const zIndexes: number[] = [];
@@ -414,8 +574,26 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
     const easings: string[] = [];
     const durationsMs: number[] = [];
 
-    const visibleElements = Array.from(document.querySelectorAll('body, header, nav, main, section, article, footer, div, h1, h2, h3, h4, h5, h6, p, a, button, input, span, code, pre, svg'))
-      .slice(0, 750);
+    // Traverse open shadow roots so web components are sampled alongside light DOM.
+    let shadowRootsScanned = 0;
+    const collectElements = (root: ParentNode): Element[] => {
+      const out: Element[] = Array.from(root.querySelectorAll('*'));
+      const queue = out.filter((el) => el.shadowRoot);
+      while (queue.length > 0) {
+        const host = queue.shift()!;
+        shadowRootsScanned += 1;
+        for (const inner of Array.from(host.shadowRoot!.querySelectorAll('*'))) {
+          out.push(inner);
+          if (inner.shadowRoot) queue.push(inner);
+        }
+      }
+      return out;
+    };
+    const visibleElements = collectElements(document)
+      .filter((el) =>
+        /^(body|header|nav|main|section|article|footer|div|h[1-6]|p|a|button|input|span|code|pre|svg)$/i.test(el.tagName)
+      )
+      .slice(0, 1000);
 
     const seenTypeKeys = new Set<string>();
 
@@ -428,12 +606,15 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
 
       const areaWeight = Math.min(10, Math.max(1, Math.round((rect.width * rect.height) / 50000)));
       const tag = el.tagName.toLowerCase();
+      const hint = selectorHint(el);
 
       if (cs.backgroundColor) {
         colorSamples.push({
           raw: cs.backgroundColor,
           context: tag === 'button' || el.getAttribute('role') === 'button' ? 'accent' : 'background',
           weight: areaWeight,
+          selectorHint: hint,
+          evidenceKind: 'computed',
         });
       }
       if (cs.color) {
@@ -441,14 +622,68 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
           raw: cs.color,
           context: tag === 'a' || tag === 'button' ? 'accent' : 'text',
           weight: 1,
+          selectorHint: hint,
+          evidenceKind: 'computed',
         });
       }
       if (cs.borderTopWidth !== '0px' && cs.borderTopColor) {
-        colorSamples.push({ raw: cs.borderTopColor, context: 'border', weight: 1 });
+        colorSamples.push({ raw: cs.borderTopColor, context: 'border', weight: 1, selectorHint: hint, evidenceKind: 'computed' });
       }
       if (tag === 'svg') {
-        if (cs.fill && cs.fill !== 'none') colorSamples.push({ raw: cs.fill, context: 'svg', weight: 1 });
-        if (cs.stroke && cs.stroke !== 'none') colorSamples.push({ raw: cs.stroke, context: 'svg', weight: 1 });
+        if (cs.fill && cs.fill !== 'none') colorSamples.push({ raw: cs.fill, context: 'svg', weight: 1, selectorHint: hint, evidenceKind: 'computed' });
+        if (cs.stroke && cs.stroke !== 'none') colorSamples.push({ raw: cs.stroke, context: 'svg', weight: 1, selectorHint: hint, evidenceKind: 'computed' });
+      }
+
+      // Real rendered foreground/background contrast pair for text-bearing elements.
+      const hasDirectText = Array.from(el.childNodes).some(
+        (n) => n.nodeType === Node.TEXT_NODE && (n.textContent || '').trim().length > 0
+      );
+      if (hasDirectText && cs.fontSize && parseFloat(cs.fontSize) > 0) {
+        const fg = resolveCssColor(cs.color);
+        const ownBg = resolveCssColor(cs.backgroundColor);
+        const bg = ownBg && ownBg.alpha >= 0.99 ? ownBg : effectiveBackdrop(el);
+        if (fg && bg) {
+          const pairKey = `${fg.hex}:${fg.alpha}:${bg.hex}:${tag}`;
+          const existing = contrastSamples.find(
+            (s) => `${s.foregroundHex}:${s.foregroundAlpha}:${s.backgroundHex}:${s.context}` === pairKey &&
+              s.selectorHint === hint
+          );
+          if (existing) existing.count += 1;
+          else if (contrastSamples.length < 240) {
+            contrastSamples.push({
+              foregroundHex: fg.hex,
+              backgroundHex: bg.hex,
+              foregroundAlpha: fg.alpha,
+              backgroundAlpha: bg.alpha,
+              selectorHint: hint,
+              state: 'default',
+              context: tag === 'a' ? 'link' : tag === 'button' ? 'button' : 'text',
+              count: 1,
+            });
+          }
+        }
+
+        // Gradient contrast: test each color stop against the foreground and keep
+        // the worst-case ratio in buildWcagAudit.
+        if (/gradient\(/i.test(cs.backgroundImage)) {
+          const stopMatches = cs.backgroundImage.match(
+            /(?:#[0-9a-f]{3,8}\b|rgba?\([^)]+\)|hsla?\([^)]+\)|ok(?:lab|lch)\([^)]+\)|lab\([^)]+\)|lch\([^)]+\)|color\([^)]+\)|color-mix\([^;{}]+\))/gi
+          ) ?? [];
+          for (const rawStop of stopMatches.slice(0, 4)) {
+            const stop = resolveCssColor(rawStop);
+            if (!stop || !fg || contrastSamples.length >= 300) continue;
+            contrastSamples.push({
+              foregroundHex: fg.hex,
+              backgroundHex: stop.hex,
+              foregroundAlpha: fg.alpha,
+              backgroundAlpha: stop.alpha,
+              selectorHint: `${hint} [gradient]`,
+              state: 'default',
+              context: tag === 'a' ? 'link' : tag === 'button' ? 'button' : 'text',
+              count: 1,
+            });
+          }
+        }
       }
 
       // Typography
@@ -471,7 +706,7 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       if (role) {
         const sizePx = Math.round(parseFloat(cs.fontSize) * 10) / 10;
         const weight = parseInt(cs.fontWeight, 10) || 400;
-        const tKey = `${role}:${sizePx}:${weight}`;
+        const tKey = `${role}:${sizePx}:${weight}:${cs.fontFamily}:${cs.lineHeight}:${cs.letterSpacing}`;
         if (!seenTypeKeys.has(tKey) && sizePx > 0) {
           seenTypeKeys.add(tKey);
           typography.push({
@@ -487,10 +722,27 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
         }
       }
 
-      // Spacing, radii, shadows, layout
-      for (const propVal of [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft, cs.marginTop, cs.marginBottom, cs.gap, cs.rowGap, cs.columnGap]) {
+      // Spacing, radii, shadows, layout (separated by box-model role for scale inference)
+      for (const propVal of [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft]) {
         const px = Math.round(parseFloat(propVal));
-        if (!Number.isNaN(px) && px > 0 && px <= 240) spacingPx.push(px);
+        if (!Number.isNaN(px) && px > 0 && px <= 240) {
+          spacingPx.push(px);
+          paddingPx.push(px);
+        }
+      }
+      for (const propVal of [cs.marginTop, cs.marginBottom, cs.marginLeft, cs.marginRight]) {
+        const px = Math.round(parseFloat(propVal));
+        if (!Number.isNaN(px) && px > 0 && px <= 240) {
+          spacingPx.push(px);
+          marginPx.push(px);
+        }
+      }
+      for (const propVal of [cs.gap, cs.rowGap, cs.columnGap]) {
+        const px = Math.round(parseFloat(propVal));
+        if (!Number.isNaN(px) && px > 0 && px <= 240) {
+          spacingPx.push(px);
+          gapPx.push(px);
+        }
       }
 
       if (cs.borderRadius && cs.borderRadius !== '0px') {
@@ -604,6 +856,9 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
             transform: cs.transform,
             opacity: cs.opacity,
             textDecorationLine: cs.textDecorationLine,
+            outline: cs.outline,
+            outlineOffset: cs.outlineOffset,
+            borderRadius: cs.borderRadius,
           },
         });
       }
@@ -670,7 +925,13 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
     // WAAPI + running CSS animations mapped to semantic component regions
     const componentAnimations: ComponentMotionBinding[] = [];
     const seenCompAnim = new Set<string>();
-    const layoutProps = new Set(['width', 'height', 'top', 'left', 'right', 'bottom', 'margin', 'padding', 'font-size']);
+    const layoutProps = new Set([
+      'width', 'height', 'top', 'left', 'right', 'bottom', 'inset',
+      'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+      'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+      'font-size', 'grid-template-columns', 'flex-basis', 'border-width',
+      'box-shadow', 'background-color', 'background-position', 'filter', 'border-radius',
+    ]);
     try {
       const running = typeof document.getAnimations === 'function' ? document.getAnimations() : [];
       for (const anim of running.slice(0, 40)) {
@@ -763,6 +1024,11 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       easings,
       durationsMs,
       sections,
+      contrastSamples,
+      shadowRootsScanned,
+      paddingPx,
+      marginPx,
+      gapPx,
       textMotion,
       componentAnimations,
       detectedLibraries,
@@ -806,21 +1072,34 @@ export async function captureInteractionDeltas(
     'transform',
     'opacity',
     'textDecorationLine',
+    'outline',
+    'outlineOffset',
+    'borderRadius',
   ];
+  const transitionWaitMs = (transition: string): number => {
+    const durations = transition.match(/(\d+(?:\.\d+)?)(ms|s)\b/g) ?? [];
+    const max = durations.reduce((acc, d) => {
+      const ms = d.endsWith('ms') ? parseFloat(d) : parseFloat(d) * 1000;
+      return Number.isFinite(ms) ? Math.max(acc, ms) : acc;
+    }, 0);
+    return Math.min(800, Math.max(60, Math.ceil(max) + 50));
+  };
 
   for (const target of targets.slice(0, 8)) {
     if (page.isClosed()) break;
     const locator = page.locator(target.selector).first();
     try {
       await locator.scrollIntoViewIfNeeded({ timeout: 2000 });
-      await locator.hover({ timeout: 2000 });
-      await page.waitForTimeout(260);
+      const waitMs = transitionWaitMs(target.transition);
 
-      const hoverChanges = diffElementProps(
-        target.before,
-        await readElementProps(locator, propsToCompare),
-        propsToCompare
-      );
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(40);
+      const rest = await readElementProps(locator, propsToCompare);
+      await locator.hover({ timeout: 2000 });
+      await page.waitForTimeout(waitMs);
+      const hoverProps = await readElementProps(locator, propsToCompare);
+
+      const hoverChanges = diffElementProps(rest, hoverProps, propsToCompare);
       if (hoverChanges.length > 0) {
         deltas.push({
           elementType: target.elementType,
@@ -830,17 +1109,15 @@ export async function captureInteractionDeltas(
           transition: target.transition,
         });
       }
+      let prior = hoverProps;
 
       const box = await locator.boundingBox();
       if (box) {
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.down();
-        await page.waitForTimeout(100);
-        const activeChanges = diffElementProps(
-          target.before,
-          await readElementProps(locator, propsToCompare),
-          propsToCompare
-        );
+        await page.waitForTimeout(Math.min(250, waitMs));
+        const activeProps = await readElementProps(locator, propsToCompare);
+        const activeChanges = diffElementProps(prior, activeProps, propsToCompare);
         // Move pointer off the target before mouseup so links/buttons do not fire navigation clicks
         await page.mouse.move(0, 0);
         await page.mouse.up();
@@ -853,15 +1130,13 @@ export async function captureInteractionDeltas(
             transition: target.transition,
           });
         }
+        prior = activeProps;
       }
 
       await locator.focus({ timeout: 1500 });
-      await page.waitForTimeout(120);
-      const focusChanges = diffElementProps(
-        target.before,
-        await readElementProps(locator, propsToCompare),
-        propsToCompare
-      );
+      await page.waitForTimeout(Math.min(200, waitMs));
+      const focusProps = await readElementProps(locator, propsToCompare);
+      const focusChanges = diffElementProps(prior, focusProps, propsToCompare);
       if (focusChanges.length > 0) {
         deltas.push({
           elementType: target.elementType,
@@ -879,7 +1154,110 @@ export async function captureInteractionDeltas(
   return deltas;
 }
 
-async function launchChromium(safeMode = false): Promise<Browser> {
+const STATE_PROPS = [
+  'backgroundColor', 'color', 'borderColor', 'boxShadow', 'transform',
+  'opacity', 'textDecorationLine', 'outline', 'outlineOffset', 'borderRadius',
+];
+
+/**
+ * Captures a full default/hover/active/focus style matrix per interactive element,
+ * plus contrast samples for each probed state.
+ */
+export async function captureComponentStateMatrix(
+  page: Page,
+  targets: DomEvaluationPayload['interactiveTargets']
+): Promise<{ matrix: ComponentStateMatrixEntry[]; contrastSamples: ContrastPairSample[] }> {
+  const matrix: ComponentStateMatrixEntry[] = [];
+  const contrastSamples: ContrastPairSample[] = [];
+  const resolvePair = async (locator: ReturnType<Page['locator']>, state: 'default' | 'hover' | 'active' | 'focus') => {
+    const pair = await locator.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext('2d');
+      const toHex = (value: string): string | null => {
+        if (!ctx || /^(transparent|rgba\(0,\s*0,\s*0,\s*0\)|none|inherit|currentcolor)$/i.test(value)) return null;
+        ctx.fillStyle = '#010203';
+        ctx.fillStyle = value;
+        if (ctx.fillStyle === '#010203') return null;
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+      };
+      return { fg: toHex(cs.color), bg: toHex(cs.backgroundColor) };
+    });
+    if (pair.fg && pair.bg) {
+      contrastSamples.push({
+        foregroundHex: pair.fg,
+        backgroundHex: pair.bg,
+        foregroundAlpha: 1,
+        backgroundAlpha: 1,
+        selectorHint: `${state}`,
+        state,
+        context: 'button',
+        count: 1,
+      });
+    }
+  };
+
+  for (const target of targets.slice(0, 6)) {
+    if (page.isClosed()) break;
+    const locator = page.locator(target.selector).first();
+    try {
+      await locator.scrollIntoViewIfNeeded({ timeout: 1500 });
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(40);
+      const defaultProps = await readElementProps(locator, STATE_PROPS);
+      await resolvePair(locator, 'default');
+
+      await locator.hover({ timeout: 1500 });
+      await page.waitForTimeout(220);
+      const hoverProps = await readElementProps(locator, STATE_PROPS);
+      await resolvePair(locator, 'hover');
+
+      const box = await locator.boundingBox();
+      let activeProps = hoverProps;
+      if (box) {
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.waitForTimeout(140);
+        activeProps = await readElementProps(locator, STATE_PROPS);
+        await resolvePair(locator, 'active');
+        await page.mouse.move(0, 0);
+        await page.mouse.up();
+      }
+
+      await locator.focus({ timeout: 1200 });
+      await page.waitForTimeout(140);
+      const focusProps = await readElementProps(locator, STATE_PROPS);
+      await resolvePair(locator, 'focus');
+
+      matrix.push({
+        elementType: target.elementType,
+        selectorHint: target.elementType,
+        states: { default: defaultProps, hover: hoverProps, active: activeProps, focus: focusProps },
+      });
+    } catch {
+      // Skip elements that moved or were covered
+    }
+  }
+  return { matrix, contrastSamples };
+}
+
+async function launchBrowser(
+  engine: 'chromium' | 'firefox',
+  safeMode = false,
+  cdpEndpoint?: string,
+  hostResolverRules?: string
+): Promise<{ browser: Browser; engine: 'chromium' | 'firefox' }> {
+  const cdp = cdpEndpoint || process.env.BROWSER_CDP_ENDPOINT;
+  if (engine === 'chromium' && cdp) {
+    return { browser: await chromium.connectOverCDP(cdp), engine: 'chromium' };
+  }
+  if (engine === 'firefox') {
+    return { browser: await firefox.launch({ headless: true }), engine: 'firefox' };
+  }
   const args = [
     '--no-sandbox',
     '--disable-setuid-sandbox',
@@ -895,21 +1273,52 @@ async function launchChromium(safeMode = false): Promise<Browser> {
   if (safeMode) {
     args.push('--disable-webgl', '--disable-webgl2', '--disable-3d-apis', '--blink-settings=imagesEnabled=false');
   }
+  if (hostResolverRules) {
+    // Pin the validated host to the DNS-resolved public IP, closing the
+    // check-then-connect DNS rebinding window.
+    args.push(`--host-resolver-rules=${hostResolverRules}`);
+  }
   try {
-    return await chromium.launch({ headless: true, args });
+    return { browser: await chromium.launch({ headless: true, args }), engine: 'chromium' };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (/executable doesn't exist|executable/i.test(msg)) {
-      return chromium.launch({ headless: true, channel: 'chrome', args });
+      return { browser: await chromium.launch({ headless: true, channel: 'chrome', args }), engine: 'chromium' };
     }
     throw err;
   }
 }
 
+/**
+ * Adaptive hydration: waits for meaningful visible content and loaded fonts instead of
+ * relying on a fixed timeout. Returns after content stabilizes or the budget expires.
+ */
+async function waitForHydration(page: Page, slow = false, safeMode = false): Promise<boolean> {
+  const budgetMs = safeMode ? 2500 : slow ? 24000 : 8000;
+  const start = Date.now();
+  await page.evaluate(() => document.fonts?.ready).catch(() => {});
+  while (Date.now() - start < budgetMs) {
+    const visibleChars = await page
+      .evaluate(() => {
+        const body = document.body;
+        if (!body) return 0;
+        return (body.innerText || body.textContent || '').replace(/\s+/g, ' ').trim().length;
+      })
+      .catch(() => 0);
+    if (visibleChars >= 500) {
+      await page.waitForTimeout(safeMode ? 150 : 350);
+      return true;
+    }
+    await page.waitForTimeout(250);
+  }
+  return false;
+}
+
 async function safeFetchPublicText(
   rawUrl: string,
   timeoutMs = 15_000,
-  headers?: Record<string, string>
+  headers?: Record<string, string>,
+  maxBytes = 5_000_000
 ): Promise<{ status: number; finalUrl: string; text: string }> {
   let currentUrl = rawUrl;
   for (let hop = 0; hop < 4; hop++) {
@@ -927,10 +1336,33 @@ async function safeFetchPublicText(
       currentUrl = new URL(loc, currentUrl).toString();
       continue;
     }
+    const declaredLength = Number(res.headers.get('content-length') ?? '');
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      throw new Error(`Response from ${currentUrl} exceeds the ${maxBytes}-byte safety cap.`);
+    }
+    // Stream with a hard byte cap so a hostile multi-GB/slow-drip body cannot OOM the process.
+    if (!res.body) {
+      return { status: res.status, finalUrl: res.url || currentUrl, text: '' };
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let received = 0;
+    let text = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      if (received > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error(`Response from ${currentUrl} exceeds the ${maxBytes}-byte safety cap.`);
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
     return {
       status: res.status,
       finalUrl: res.url || currentUrl,
-      text: await res.text(),
+      text,
     };
   }
   throw new Error('Too many redirects while fetching target URL.');
@@ -970,7 +1402,7 @@ async function buildStaticCaptureFromHtml(
 
     for (const href of Array.from(new Set(stylesheetHrefs)).slice(0, 12)) {
       try {
-        const cssRes = await safeFetchPublicText(href, 5000);
+        const cssRes = await safeFetchPublicText(href, 5000, undefined, 1_000_000);
         if (cssRes.status >= 200 && cssRes.status < 400 && cssRes.text.length < 750_000) {
           cssTexts.push({ url: href, css: cssRes.text });
         }
@@ -981,6 +1413,7 @@ async function buildStaticCaptureFromHtml(
   }
 
   const cssVariables: Record<string, string> = {};
+  const cssVariableScopes: Record<string, Record<string, string>> = {};
   const breakpointSet = new Set<string>();
   const keyframes: KeyframeToken[] = [];
   const seenKeyframes = new Set<string>();
@@ -1002,6 +1435,9 @@ async function buildStaticCaptureFromHtml(
     importantCount += parsed.importantCount;
     selectorCount += parsed.selectorCount;
     Object.assign(cssVariables, parsed.cssVariables);
+    for (const [scope, vars] of Object.entries(parsed.cssVariableScopes)) {
+      Object.assign((cssVariableScopes[scope] ??= {}), vars);
+    }
     parsed.breakpoints.forEach((b) => breakpointSet.add(b));
     parsed.fontFiles.forEach((f) => fontFiles.add(f));
     for (const fd of parsed.fontDescriptors) {
@@ -1016,43 +1452,34 @@ async function buildStaticCaptureFromHtml(
     parsed.easings.forEach((c, k) => easingCounts.set(k, (easingCounts.get(k) ?? 0) + c));
     parsed.durationsMs.forEach((c, k) => durationCounts.set(k, (durationCounts.get(k) ?? 0) + c));
     parsed.gradients.forEach((g, k) => gradientMap.set(k, g));
-    for (const raw of parsed.rawColors.slice(0, 80)) {
-      rawColorSamples.push({ raw, context: 'accent', weight: 1, sourcePage: finalUrl });
+    for (const entry of parsed.rawColorEntries.slice(0, 200)) {
+      rawColorSamples.push({
+        raw: entry.raw,
+        context: classifyDeclaredColorContext(entry.cssProperty),
+        weight: 1,
+        sourcePage: finalUrl,
+        cssProperty: entry.cssProperty ?? base,
+        evidenceKind: 'css-declared',
+      });
     }
   };
 
-  for (const item of cssTexts) ingest(item.css, item.url);
-  for (const css of inlineStyles) ingest(css, finalUrl);
+  const allStaticCss: Array<{ css: string; base: string }> = [
+    ...cssTexts.map((t) => ({ css: t.css, base: t.url })),
+    ...inlineStyles.map((css) => ({ css, base: finalUrl })),
+  ];
+  for (const item of allStaticCss) ingest(item.css, item.base);
 
   const fontFamilies = Array.from(new Set(fontDescriptors.map((d) => d.family).filter(Boolean))).slice(0, 10);
   if (fontFamilies.length === 0) fontFamilies.push('system-ui');
 
-  const typeScale: TypographyToken[] = [
-    {
-      role: 'h1',
-      fontFamily: fontFamilies[0],
-      fontSize: '40px',
-      fontSizePx: 40,
-      fontWeight: 600,
-      lineHeight: '1.1',
-      letterSpacing: '-0.02em',
-      sampleText: $('h1').first().text().trim().slice(0, 80) || title,
-      sourcePage: finalUrl,
-      sourcePages: [finalUrl],
-    },
-    {
-      role: 'body',
-      fontFamily: fontFamilies[0],
-      fontSize: '16px',
-      fontSizePx: 16,
-      fontWeight: 400,
-      lineHeight: '1.5',
-      letterSpacing: '0',
-      sampleText: $('p').first().text().trim().slice(0, 80) || title,
-      sourcePage: finalUrl,
-      sourcePages: [finalUrl],
-    },
-  ];
+  const derived = parseStaticDesignRules(allStaticCss, fontFamilies[0], finalUrl);
+  const typeScale: TypographyToken[] = derived.typeScale.map((t) => ({
+    ...t,
+    sampleText:
+      (t.role === 'h1' ? $('h1').first().text() : $('p').first().text()).trim().slice(0, 80) ||
+      undefined,
+  }));
 
   const { blueprints, componentLibrary, icons, images } = buildComponentBlueprints([], html);
   const clusteredColors = clusterColors(rawColorSamples);
@@ -1063,23 +1490,23 @@ async function buildStaticCaptureFromHtml(
     pagesScanned: [finalUrl],
     stylesheetsLoaded: cssTexts.length,
     colors: clusteredColors,
+    contrastSamples: [],
+    captureTier: 'static',
+    html,
     gradients: Array.from(gradientMap.values()).slice(0, 8),
     cssVariables,
+    cssVariableScopes,
     fontFamilies,
     fontFiles: Array.from(fontFiles).slice(0, 20),
     fontDescriptors,
     typeScale,
     baseGridPx: 4,
-    spacing: [
-      { name: 'space-1', px: 8, rem: '0.5rem', usageCount: 1, sourcePage: finalUrl, sourcePages: [finalUrl] },
-      { name: 'space-2', px: 16, rem: '1rem', usageCount: 1, sourcePage: finalUrl, sourcePages: [finalUrl] },
-      { name: 'space-3', px: 24, rem: '1.5rem', usageCount: 1, sourcePage: finalUrl, sourcePages: [finalUrl] },
-    ],
-    containerMaxWidths: ['1280px'],
+    spacing: derived.spacing,
+    containerMaxWidths: derived.containerMaxWidths,
     gridTemplates: [],
     breakpoints: Array.from(breakpointSet),
-    radii: [],
-    shadows: [],
+    radii: derived.radii,
+    shadows: derived.shadows,
     backdropFilters: [],
     zIndexLayers: [],
     easings: Array.from(easingCounts.entries())
@@ -1113,6 +1540,10 @@ async function buildStaticCaptureFromHtml(
       uniqueColorCount: clusteredColors.length,
       uniqueFontSizeCount: typeScale.length,
       maxZIndex: 0,
+      orphanedCustomProperties: (() => {
+        const css = allStaticCss.map((x) => x.css).join('\n');
+        return Object.keys(cssVariables).filter((v) => !css.includes(`var(${v}`)).length;
+      })(),
     },
     components: blueprints,
     componentLibrary,
@@ -1156,7 +1587,7 @@ export async function runManualHtmlCapture(
   } catch {
     normalizedUrl = 'https://manual-import.local/';
   }
-  return buildStaticCaptureFromHtml(normalizedUrl, html, extraCss, false);
+  return { ...(await buildStaticCaptureFromHtml(normalizedUrl, html, extraCss, false)), captureTier: 'manual' };
 }
 
 /**
@@ -1169,14 +1600,22 @@ export async function captureSiteWithPlaywright(
   viewports: ViewportKind[],
   onProgress?: ProgressCallback,
   maxPages = 5,
-  options?: { forceSafeMode?: boolean }
+  options?: PlaywrightCaptureOptions
 ): Promise<BrowserCaptureOutput> {
+  if (options?.signal?.aborted) {
+    throw new Error('Extraction cancelled.');
+  }
   await onProgress?.('Validating public address', 8);
-  const { url: targetUrl } = await assertSafePublicDestination(rawUrl);
+  const { url: targetUrl, addresses } = await assertSafePublicDestination(rawUrl);
+  const host = targetUrl.hostname.replace(/^\[|\]$/g, '');
+  const pinnedIp = net.isIP(host) === 0 ? addresses.find((ip) => !isBlockedIp(ip)) : undefined;
+  const hostResolverRules = pinnedIp
+    ? `MAP ${host} ${pinnedIp},EXCLUDE localhost`
+    : 'MAP * ~NOTFOUND,EXCLUDE localhost';
 
   if (options?.forceSafeMode) {
     try {
-      return await runPlaywrightCaptureAttempt(targetUrl, viewports, onProgress, Math.min(maxPages, 2), true);
+      return await runPlaywrightCaptureAttempt(targetUrl, viewports, onProgress, Math.min(maxPages, 2), true, options?.browserOptions, hostResolverRules, options?.signal);
     } catch (safeErr) {
       if (!isRecoverableBrowserFailure(safeErr)) throw safeErr;
       return await fetchStaticFallback(targetUrl, onProgress);
@@ -1184,7 +1623,7 @@ export async function captureSiteWithPlaywright(
   }
 
   try {
-    return await runPlaywrightCaptureAttempt(targetUrl, viewports, onProgress, maxPages, false);
+    return await runPlaywrightCaptureAttempt(targetUrl, viewports, onProgress, maxPages, false, options?.browserOptions, hostResolverRules, options?.signal);
   } catch (richErr) {
     if (!isRecoverableBrowserFailure(richErr)) {
       throw richErr;
@@ -1192,7 +1631,7 @@ export async function captureSiteWithPlaywright(
     console.warn(`[Extractor] Rich browser pass crashed/timed out for ${targetUrl.toString()}, retrying in Safe Mode:`, richErr);
     await onProgress?.('Retrying in low-memory safe mode (WebGL/media disabled)', 22);
     try {
-      return await runPlaywrightCaptureAttempt(targetUrl, viewports, onProgress, Math.min(maxPages, 2), true);
+      return await runPlaywrightCaptureAttempt(targetUrl, viewports, onProgress, Math.min(maxPages, 2), true, options?.browserOptions, hostResolverRules, options?.signal);
     } catch (safeErr) {
       if (!isRecoverableBrowserFailure(safeErr)) {
         throw safeErr;
@@ -1208,19 +1647,44 @@ async function runPlaywrightCaptureAttempt(
   viewports: ViewportKind[],
   onProgress: ProgressCallback | undefined,
   maxPages: number,
-  safeMode: boolean
+  safeMode: boolean,
+  browserOptions?: BrowserExtractionOptions,
+  hostResolverRules?: string,
+  signal?: AbortSignal
 ): Promise<BrowserCaptureOutput> {
   let browser: Browser | null = null;
+  let engine: 'chromium' | 'firefox' = 'chromium';
+  let removeAbortListener: (() => void) | null = null;
   try {
     await onProgress?.(safeMode ? 'Launching low-memory safe browser' : 'Launching sandboxed browser', 15);
-    browser = await launchChromium(safeMode);
+    const launched = await launchBrowser(
+      browserOptions?.browser ?? 'chromium',
+      safeMode,
+      browserOptions?.cdpEndpoint,
+      hostResolverRules
+    );
+    browser = launched.browser;
+    engine = launched.engine;
+    const onAbort = () => {
+      void browser?.close().catch(() => {});
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    removeAbortListener = () => signal?.removeEventListener('abort', onAbort);
 
+    const headers: Record<string, string> = {
+      ...(browserOptions?.extraHeaders ?? {}),
+      ...(browserOptions?.acceptLanguage ? { 'Accept-Language': browserOptions.acceptLanguage } : {}),
+      ...(browserOptions?.cookie ? { Cookie: browserOptions.cookie } : {}),
+    };
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       userAgent:
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
       deviceScaleFactor: 1,
       reducedMotion: safeMode ? 'reduce' : 'no-preference',
+      ...(browserOptions?.locale ? { locale: browserOptions.locale } : {}),
+      ...(browserOptions?.timezone ? { timezoneId: browserOptions.timezone } : {}),
+      ...(Object.keys(headers).length > 0 ? { extraHTTPHeaders: headers } : {}),
     });
 
     if (safeMode) {
@@ -1242,19 +1706,35 @@ async function runPlaywrightCaptureAttempt(
     await installSsrfRouteGuard(context, { blockImages: safeMode });
     let page = await context.newPage();
 
-    const interceptedCssTexts: Array<{ url: string; css: string }> = [];
+    const interceptedCssTexts: Array<{ url: string; css: string; pageUrl: string }> = [];
     const interceptedFonts = new Set<string>();
+    const stylesheetPageMap = new Map<string, Set<string>>();
+    const cssCoverageByUrl = new Map<string, CssUsedRange[]>();
+    let currentPageUrl = targetUrl.toString();
+    let coverageActive = false;
 
     const attachPageListeners = (targetPage: Page) => {
       targetPage.on('response', async (res) => {
         try {
           const resUrl = res.url();
           const ct = (res.headers()['content-type'] || '').toLowerCase();
-          if ((ct.includes('text/css') || /\.css(\?|$)/i.test(resUrl)) && interceptedCssTexts.length < 28) {
-            const text = await res.text();
-            if (text && text.length < 750_000) {
-              interceptedCssTexts.push({ url: resUrl, css: text });
+          if ((ct.includes('text/css') || /\.css(\?|$)/i.test(resUrl)) && interceptedCssTexts.length < 60) {
+            if (!interceptedCssTexts.some((c) => c.url === resUrl)) {
+              const declaredCssBytes = Number(res.headers()['content-length'] ?? '');
+              if (Number.isFinite(declaredCssBytes) && declaredCssBytes > 750_000) {
+                const pages = stylesheetPageMap.get(resUrl) ?? new Set<string>();
+                pages.add(currentPageUrl);
+                stylesheetPageMap.set(resUrl, pages);
+                return;
+              }
+              const text = await res.text();
+              if (text && text.length < 750_000) {
+                interceptedCssTexts.push({ url: resUrl, css: text, pageUrl: currentPageUrl });
+              }
             }
+            const pages = stylesheetPageMap.get(resUrl) ?? new Set<string>();
+            pages.add(currentPageUrl);
+            stylesheetPageMap.set(resUrl, pages);
           }
           if (ct.includes('font') || /\.(woff2?|ttf|otf)(\?|$)/i.test(resUrl)) {
             interceptedFonts.add(resUrl);
@@ -1265,6 +1745,13 @@ async function runPlaywrightCaptureAttempt(
       });
     };
     attachPageListeners(page);
+
+    try {
+      await page.coverage.startCSSCoverage();
+      coverageActive = true;
+    } catch {
+      // CSS coverage is Chromium-only and best-effort
+    }
 
     await onProgress?.('Loading page and hydrating DOM', 26);
     let response: import('playwright').Response | null = null;
@@ -1301,7 +1788,8 @@ async function runPlaywrightCaptureAttempt(
     } catch {
       // Sites with long-polling connections never hit networkidle; proceed after DOM settles
     }
-    await page.waitForTimeout(safeMode ? 350 : 750);
+    const hydrated = await waitForHydration(page, browserOptions?.slow, safeMode);
+    currentPageUrl = page.url();
 
     const initialHtml = await page.content();
     const initialTitle = await page.title();
@@ -1311,14 +1799,9 @@ async function runPlaywrightCaptureAttempt(
     }
 
     // Detect empty client-rendered SPA shells and wait for hydration
-    if (detectJsShell(initialHtml)) {
+    if (detectJsShell(initialHtml) || !hydrated) {
       await onProgress?.('Waiting for SPA hydration', 30);
-      try {
-        await page.waitForLoadState('networkidle', { timeout: safeMode ? 6_000 : 12_000 });
-      } catch {
-        // SPA may never reach networkidle; proceed after additional settle time
-      }
-      await page.waitForTimeout(safeMode ? 600 : 1200);
+      await waitForHydration(page, browserOptions?.slow, safeMode);
     }
 
     await stripNoiseElements(page).catch(() => {});
@@ -1366,12 +1849,69 @@ async function runPlaywrightCaptureAttempt(
     const interactions = safeMode
       ? []
       : await captureInteractionDeltas(page, desktopEval.interactiveTargets).catch(() => []);
+    const stateMatrixResult = safeMode
+      ? { matrix: [], contrastSamples: [] }
+      : await captureComponentStateMatrix(page, desktopEval.interactiveTargets).catch(() => ({
+          matrix: [] as ComponentStateMatrixEntry[],
+          contrastSamples: [] as ContrastPairSample[],
+        }));
 
-    // Emulate prefers-color-scheme: dark briefly to detect dual-theme surface/text overrides
+    if (coverageActive) {
+      try {
+        for (const entry of await page.coverage.stopCSSCoverage()) {
+          cssCoverageByUrl.set(entry.url, entry.ranges.map((r) => ({ start: r.start, end: r.end })));
+        }
+      } catch {
+        // Best-effort coverage
+      }
+      coverageActive = false;
+    }
+
+    const loadedFonts = await page
+      .evaluate(() =>
+        Array.from(document.fonts).map((f) => ({
+          family: f.family.replace(/^["']|["']$/g, ''),
+          weight: f.weight,
+          style: f.style,
+          status: f.status,
+        }))
+      )
+      .catch(() => []);
+
+    // CDP reports the actual painted platform font (unlike computed font-family).
+    let renderedFonts: Array<{ family: string; glyphCount: number; isLocal: boolean }> = [];
+    if (engine === 'chromium' && !safeMode) {
+      try {
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('DOM.enable');
+        await cdp.send('CSS.enable');
+        const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
+        const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
+          nodeId: root.nodeId,
+          selector: 'h1, h2, p, button, a, span',
+        });
+        for (const nodeId of nodeIds.slice(0, 12)) {
+          const res = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+          for (const font of res.fonts) {
+            renderedFonts.push({
+              family: font.familyName,
+              glyphCount: font.glyphCount,
+              isLocal: font.isCustomFont === false,
+            });
+          }
+        }
+        await cdp.detach();
+      } catch {
+        // CDP font inspection is best-effort
+      }
+    }
+
+    // Emulate the opposite color scheme briefly to detect dual-theme surface/text overrides.
     let darkModeColors: ReturnType<typeof clusterColors> | undefined;
     try {
-      await page.emulateMedia({ colorScheme: 'dark' });
-      await page.waitForTimeout(220);
+      const initialDark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
+      await page.emulateMedia({ colorScheme: initialDark ? 'light' : 'dark' });
+      await page.waitForTimeout(260);
       const darkSamples = await page.evaluate(() => {
         const samples: Array<{ raw: string; context: 'background' | 'text' | 'border' | 'accent'; weight: number }> = [];
         const bodyBg = getComputedStyle(document.body).backgroundColor;
@@ -1380,7 +1920,7 @@ async function runPlaywrightCaptureAttempt(
         if (bodyBg && bodyBg !== 'rgba(0, 0, 0, 0)') samples.push({ raw: bodyBg, context: 'background', weight: 12 });
         else if (rootBg && rootBg !== 'rgba(0, 0, 0, 0)') samples.push({ raw: rootBg, context: 'background', weight: 12 });
         if (bodyColor) samples.push({ raw: bodyColor, context: 'text', weight: 10 });
-        const els = Array.from(document.querySelectorAll('a, button, header, main, [class*="card" i]')).slice(0, 24);
+        const els = Array.from(document.querySelectorAll('a, button, header, main, [class*="card" i], p, h1, h2, section')).slice(0, 60);
         for (const el of els) {
           const cs = getComputedStyle(el);
           if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') {
@@ -1390,7 +1930,7 @@ async function runPlaywrightCaptureAttempt(
         }
         return samples;
       });
-      await page.emulateMedia({ colorScheme: 'light' });
+      await page.emulateMedia({ colorScheme: initialDark ? 'dark' : 'light' });
       const lightSurface = clusterColors(desktopEval.colorSamples).find((c) => c.role === 'surface-primary')?.hex;
       const clusteredDark = clusterColors(darkSamples.map((s) => ({ ...s, sourcePage: primaryUrl })));
       const darkSurface = clusteredDark.find((c) => c.role === 'surface-primary')?.hex;
@@ -1403,6 +1943,7 @@ async function runPlaywrightCaptureAttempt(
 
     // Inner-page crawl on desktop context before freeing desktop memory for mobile pass
     const pagesScanned = [primaryUrl];
+    const pageTitles: Record<string, string> = { [primaryUrl]: desktopEval.title };
     const pageEvaluations: Array<{ url: string; eval: DomEvaluationPayload }> = [
       { url: primaryUrl, eval: desktopEval },
     ];
@@ -1410,6 +1951,10 @@ async function runPlaywrightCaptureAttempt(
       ...s,
       sourcePage: primaryUrl,
     }));
+    const allContrastSamples: ContrastPairSample[] = [
+      ...desktopEval.contrastSamples.map((s) => ({ ...s, sourcePage: primaryUrl })),
+      ...stateMatrixResult.contrastSamples.map((s) => ({ ...s, sourcePage: primaryUrl })),
+    ];
     const allSections: DomSectionSnapshot[] = desktopEval.sections.map((s) => ({
       ...s,
       sourcePage: primaryUrl,
@@ -1420,7 +1965,21 @@ async function runPlaywrightCaptureAttempt(
       base: primaryUrl,
     }));
 
-    const innerUrls = pickInnerPages(new URL(primaryUrl), desktopEval.links, Math.max(0, maxPages - 1));
+    const desiredInnerCount = Math.max(0, maxPages - 1);
+    let disallowRules: string[] = [];
+    try {
+      const robotsRes = await safeFetchPublicText(`${new URL(primaryUrl).origin}/robots.txt`, 3000);
+      if (robotsRes.status >= 200 && robotsRes.status < 400) {
+        disallowRules = parseRobotsDisallow(robotsRes.text);
+      }
+    } catch {
+      // robots.txt is optional
+    }
+    let innerUrls = pickInnerPages(new URL(primaryUrl), desktopEval.links, desiredInnerCount, disallowRules);
+    if (browserOptions?.sitemap && desiredInnerCount > 0) {
+      const sitemapUrls = await discoverPagesFromSitemap(new URL(primaryUrl), desiredInnerCount * 2);
+      innerUrls = Array.from(new Set([...sitemapUrls, ...innerUrls])).slice(0, desiredInnerCount);
+    }
     if (innerUrls.length > 0) {
       await onProgress?.(`Scanning ${innerUrls.length} inner pages`, 66);
       for (const innerUrl of innerUrls) {
@@ -1431,12 +1990,28 @@ async function runPlaywrightCaptureAttempt(
             if (page.isClosed()) {
               page = await context.newPage();
               attachPageListeners(page);
+              if (coverageActive) await page.coverage.startCSSCoverage().catch(() => {});
             }
             await page.goto(innerUrl, { waitUntil: 'domcontentloaded', timeout: 18_000 });
+            currentPageUrl = page.url();
+            await page.evaluate(() => document.fonts?.ready).catch(() => {});
             await page.waitForTimeout(450);
             await stripNoiseElements(page).catch(() => {});
             innerEval = await evaluateDomTokens(page);
             scannedUrl = page.url() || innerUrl;
+            currentPageUrl = scannedUrl;
+            if (coverageActive) {
+              try {
+                for (const entry of await page.coverage.stopCSSCoverage()) {
+                  const prev = cssCoverageByUrl.get(entry.url) ?? [];
+                  const merged = [...prev, ...entry.ranges.map((r) => ({ start: r.start, end: r.end }))];
+                  cssCoverageByUrl.set(entry.url, merged);
+                }
+                await page.coverage.startCSSCoverage();
+              } catch {
+                // Best-effort per-page coverage
+              }
+            }
             break;
           } catch {
             await new Promise((r) => setTimeout(r, 500));
@@ -1446,9 +2021,13 @@ async function runPlaywrightCaptureAttempt(
           continue;
         }
         pagesScanned.push(scannedUrl);
+        pageTitles[scannedUrl] = innerEval.title;
         pageEvaluations.push({ url: scannedUrl, eval: innerEval });
         allColorSamples.push(
           ...innerEval.colorSamples.map((s) => ({ ...s, sourcePage: scannedUrl }))
+        );
+        allContrastSamples.push(
+          ...innerEval.contrastSamples.map((s) => ({ ...s, sourcePage: scannedUrl }))
         );
         allSections.push(
           ...innerEval.sections.map((s) => ({ ...s, sourcePage: scannedUrl }))
@@ -1458,6 +2037,11 @@ async function runPlaywrightCaptureAttempt(
         );
         allHtmlChunks.push(await page.content().catch(() => ''));
       }
+    }
+
+    if (coverageActive) {
+      await page.coverage.stopCSSCoverage().catch(() => {});
+      coverageActive = false;
     }
 
     // Free desktop context BEFORE opening mobile context so both viewports never share container RAM
@@ -1489,9 +2073,13 @@ async function runPlaywrightCaptureAttempt(
         if (!safeMode) {
           mobileScreenshot = await mobilePage.screenshot({ type: 'png', fullPage: false, timeout: 10_000 }).catch(() => undefined);
         }
+        await mobilePage.evaluate(() => document.fonts?.ready).catch(() => {});
         const mobileEval = await evaluateDomTokens(mobilePage);
         for (const t of mobileEval.typography) {
-          mobileFontMap.set(t.role, t.fontSizePx);
+          // Match desktop tokens by role + family + weight, not role alone.
+          const key = `${t.role}:${t.fontFamily}:${t.fontWeight}`;
+          if (!mobileFontMap.has(key)) mobileFontMap.set(key, t.fontSizePx);
+          mobileFontMap.set(`role:${t.role}`, t.fontSizePx);
         }
         await mobileContext.close().catch(() => {});
       } catch {
@@ -1501,6 +2089,9 @@ async function runPlaywrightCaptureAttempt(
 
     // Parse all intercepted + inline CSS and 1 level of @import
     const cssVariables: Record<string, string> = {};
+    const cssVariableScopes: Record<string, Record<string, string>> = {};
+    let totalCssBytes = 0;
+    let usedCssBytes = 0;
     const breakpointSet = new Set<string>();
     const keyframes: KeyframeToken[] = [];
     const seenKeyframes = new Set<string>();
@@ -1524,6 +2115,9 @@ async function runPlaywrightCaptureAttempt(
       importantCount += parsed.importantCount;
       selectorCount += parsed.selectorCount;
       Object.assign(cssVariables, parsed.cssVariables);
+      for (const [scope, vars] of Object.entries(parsed.cssVariableScopes)) {
+        Object.assign((cssVariableScopes[scope] ??= {}), vars);
+      }
       parsed.breakpoints.forEach((b) => breakpointSet.add(b));
       parsed.fontFiles.forEach((f) => interceptedFonts.add(f));
       parsed.importUrls.forEach((u) => importQueue.push(u));
@@ -1550,23 +2144,41 @@ async function runPlaywrightCaptureAttempt(
         if (prev) prev.usageCount += g.usageCount;
         else gradientMap.set(k, g);
       });
-      const sourcePage = base && pagesScanned.includes(base) ? base : pagesScanned[0];
-      for (const raw of parsed.rawColors) {
-        allColorSamples.push({ raw, context: 'accent', weight: 1, sourcePage });
+      const attributionPages: string[] = base ? Array.from(stylesheetPageMap.get(base) ?? []) : [];
+      const pages = new Set<string>(attributionPages.filter((p) => pagesScanned.includes(p)));
+      if (pages.size === 0) pages.add(pagesScanned[0]);
+      for (const sourcePage of pages) {
+        for (const entry of parsed.rawColorEntries) {
+          allColorSamples.push({
+            raw: entry.raw,
+            context: classifyDeclaredColorContext(entry.cssProperty),
+            weight: 1,
+            sourcePage,
+            cssProperty: entry.cssProperty ?? base,
+            evidenceKind: 'css-declared',
+          });
+        }
       }
     };
 
-    for (const item of interceptedCssTexts) ingestParsedCss(item.css, item.url);
+    // Filter declared CSS through Playwright coverage so unused framework rules cannot
+    // inflate the token histogram. Coverage ranges are merged across all scanned pages.
+    for (const item of interceptedCssTexts) {
+      totalCssBytes += item.css.length;
+      const ranges = cssCoverageByUrl.get(item.url);
+      const css = ranges?.length ? sliceCssByCoverage(item.css, ranges) : item.css;
+      usedCssBytes += css.length;
+      ingestParsedCss(css, item.url);
+    }
     for (const item of allInlineStyles) ingestParsedCss(item.css, item.base);
 
-    // Fetch up to 6 unique @import stylesheets (1 level deep) with SSRF check
+    // Fetch up to 6 unique @import stylesheets (1 level deep) via the redirect-revalidating,
+    // size-capped fetcher so a 302 to an internal/metadata host is re-validated per hop.
     for (const importUrl of Array.from(new Set(importQueue)).slice(0, 6)) {
       try {
-        await assertSafePublicDestination(importUrl);
-        const res = await fetch(importUrl, { signal: AbortSignal.timeout(4000) });
-        if (res.ok) {
-          const css = await res.text();
-          ingestParsedCss(css, importUrl);
+        const fetched = await safeFetchPublicText(importUrl, 4000, undefined, 1_000_000);
+        if (fetched.status >= 200 && fetched.status < 400 && fetched.text.length < 750_000) {
+          ingestParsedCss(fetched.text, importUrl);
         }
       } catch {
         // Ignore blocked or unreachable @import
@@ -1577,7 +2189,7 @@ async function runPlaywrightCaptureAttempt(
     const typeScaleMap = new Map<string, TypographyToken & { _pages: Set<string> }>();
     for (const { url: pageUrl, eval: ev } of pageEvaluations) {
       for (const t of ev.typography) {
-        const key = `${t.role}:${t.fontSizePx}:${t.fontWeight}`;
+        const key = `${t.role}:${t.fontSizePx}:${t.fontWeight}:${t.fontFamily}:${t.lineHeight}:${t.letterSpacing}`;
         const existing = typeScaleMap.get(key);
         if (existing) {
           existing._pages.add(pageUrl);
@@ -1587,7 +2199,9 @@ async function runPlaywrightCaptureAttempt(
             fontFamily: t.fontFamily,
             fontSize: `${t.fontSizePx}px`,
             fontSizePx: t.fontSizePx,
-            mobileFontSizePx: mobileFontMap.get(t.role),
+            mobileFontSizePx:
+              mobileFontMap.get(`${t.role}:${t.fontFamily}:${t.fontWeight}`) ??
+              mobileFontMap.get(`role:${t.role}`),
             fontWeight: t.fontWeight,
             lineHeight: t.lineHeight,
             letterSpacing: t.letterSpacing,
@@ -1626,24 +2240,35 @@ async function runPlaywrightCaptureAttempt(
       )
     ).slice(0, 10);
 
-    // Aggregate spacing, radii, shadows across all scanned pages
-    const allSpacingPx = pageEvaluations.flatMap((p) => p.eval.spacingPx);
-    const baseGridPx = inferBaseGrid(allSpacingPx);
+    // Aggregate spacing by frequency with box-model weighting (padding/gap outrank margins).
     const spacingFreq = new Map<number, { count: number; pages: Set<string> }>();
-    for (const { url: pageUrl, eval: ev } of pageEvaluations) {
-      for (const px of ev.spacingPx) {
-        const prev = spacingFreq.get(px);
-        if (prev) {
-          prev.count += 1;
-          prev.pages.add(pageUrl);
-        } else {
-          spacingFreq.set(px, { count: 1, pages: new Set([pageUrl]) });
-        }
+    const addSpacing = (px: number, weight: number, pageUrl: string) => {
+      const prev = spacingFreq.get(px);
+      if (prev) {
+        prev.count += weight;
+        prev.pages.add(pageUrl);
+      } else {
+        spacingFreq.set(px, { count: weight, pages: new Set([pageUrl]) });
       }
+    };
+    for (const { url: pageUrl, eval: ev } of pageEvaluations) {
+      for (const px of ev.paddingPx) addSpacing(px, 2, pageUrl);
+      for (const px of ev.gapPx) addSpacing(px, 2, pageUrl);
+      for (const px of ev.marginPx) addSpacing(px, 1, pageUrl);
     }
+    const declaredSpaceScale = Object.keys(cssVariables)
+      .filter((k) => /^--(space|spacing)(-|\d)/i.test(k))
+      .map((k) => parseFloat(cssVariables[k]))
+      .filter((px) => Number.isFinite(px) && px > 0 && px <= 240);
+    for (const px of declaredSpaceScale) {
+      const rounded = Math.round(px);
+      if (spacingFreq.has(rounded)) spacingFreq.get(rounded)!.count += 3;
+      else spacingFreq.set(rounded, { count: 3, pages: new Set([pagesScanned[0]]) });
+    }
+    const baseGridPx = inferBaseGrid(spacingFreq);
     const spacing: SpacingToken[] = Array.from(spacingFreq.entries())
       .sort((a, b) => b[1].count - a[1].count)
-      .slice(0, 12)
+      .slice(0, 16)
       .sort((a, b) => a[0] - b[0])
       .map(([px, info], i) => {
         const pages = Array.from(info.pages);
@@ -1766,10 +2391,14 @@ async function runPlaywrightCaptureAttempt(
       motionAuditNotes.push('Stylesheets honor @media (prefers-reduced-motion) accessibility fallback.');
     }
 
+    if (keyframes.length > 0) {
+      motionAuditNotes.push(`${keyframes.length} @keyframes block(s) declared across stylesheets.`);
+    }
     const motionAudit: MotionAuditSummary = {
       compositorOnlyCount,
       layoutTriggeringCount,
       prefersReducedMotionSupported: supportsReducedMotion,
+      declaredAnimationCount: keyframes.length,
       notes: motionAuditNotes,
     };
 
@@ -1785,19 +2414,40 @@ async function runPlaywrightCaptureAttempt(
       uniqueColorCount: clusteredColors.length,
       uniqueFontSizeCount: new Set(typeScale.map((t) => t.fontSizePx)).size,
       maxZIndex: zIndexLayers.length > 0 ? zIndexLayers[zIndexLayers.length - 1] : 0,
+      cssCoveragePct: totalCssBytes > 0 ? Math.round((usedCssBytes / totalCssBytes) * 1000) / 10 : null,
+      unusedCssBytes: Math.max(0, totalCssBytes - usedCssBytes),
+      unusedCssPct: totalCssBytes > 0 ? Math.round((1 - usedCssBytes / totalCssBytes) * 1000) / 10 : null,
+      orphanedCustomProperties: (() => {
+        const combinedCss = interceptedCssTexts.map((c) => c.css).join('\n');
+        return Object.keys(cssVariables).filter((v) => !combinedCss.includes(`var(${v}`)).length;
+      })(),
+      shadowRootsScanned: pageEvaluations.reduce((sum, p) => sum + p.eval.shadowRootsScanned, 0),
+      declaredAnimationCount: keyframes.length,
     };
 
     return {
       finalUrl: pagesScanned[0],
       title: desktopEval.title,
       pagesScanned,
+      pageTitles,
+      html: finalHtml.slice(0, 500_000),
       stylesheetsLoaded: interceptedCssTexts.length,
       colors: clusteredColors,
+      contrastSamples: allContrastSamples,
+      captureTier: safeMode ? 'safe-mode' : 'rich',
+      browserEngine: engine,
+      ...(browserOptions?.locale ? { locale: browserOptions.locale } : {}),
       darkModeColors,
       gradients: Array.from(gradientMap.values()).sort((a, b) => b.usageCount - a.usageCount).slice(0, 8),
       cssVariables,
+      cssVariableScopes,
       fontFamilies,
       fontFiles: Array.from(interceptedFonts).slice(0, 20),
+      fontLoadedFamilies: Array.from(
+        new Set(loadedFonts.filter((f) => f.status === 'loaded').map((f) => f.family))
+      ),
+      fontStatuses: loadedFonts,
+      renderedFonts,
       fontDescriptors,
       typeScale,
       modularRatio,
@@ -1822,6 +2472,7 @@ async function runPlaywrightCaptureAttempt(
       motionAudit,
       cssStats,
       components: blueprints,
+      componentStateMatrix: stateMatrixResult.matrix,
       componentLibrary,
       icons,
       images,
@@ -1829,6 +2480,7 @@ async function runPlaywrightCaptureAttempt(
       mobileScreenshot,
     };
   } finally {
+    removeAbortListener?.();
     if (browser) {
       await browser.close().catch(() => {});
     }

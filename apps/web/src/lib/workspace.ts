@@ -24,8 +24,9 @@ export function canAccessLocalExtraction(
   mode: 'read' | 'write' = 'read'
 ): boolean {
   if (!record) return false;
-  if (!record.user_id) return true;
-  if (record.user_id === activeWorkspaceId) return true;
+  // Fail closed: ownerless records are read-only and visible only when explicitly public.
+  if (!record.user_id) return mode === 'read' && Boolean(record.is_public);
+  if (activeWorkspaceId && record.user_id === activeWorkspaceId) return true;
   return mode === 'read' && Boolean(record.is_public);
 }
 

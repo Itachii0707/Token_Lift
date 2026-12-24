@@ -8,7 +8,8 @@ services:
     environment:
       NODE_ENV: production
       AI_PROVIDER: free-auto
-      FREE_LLM_ENABLED: "true"
+      # Opt in explicitly with "true" to use the third-party Pollinations LLM
+      FREE_LLM_ENABLED: "false"
       NEXT_PUBLIC_APP_URL: http://localhost:3000
     volumes:
       - tokenlift_data:/app/apps/web/.data
@@ -20,7 +21,7 @@ services:
     profiles: ["worker-queue"]
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data

@@ -37,6 +37,9 @@ CREATE INDEX IF NOT EXISTS idx_extractions_public_done
   ON public.extractions (id)
   WHERE is_public = TRUE AND status = 'done';
 
+CREATE INDEX IF NOT EXISTS idx_extractions_status_updated
+  ON public.extractions (status, updated_at DESC);
+
 -- Design system versioning history
 CREATE TABLE IF NOT EXISTS public.extraction_versions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -98,7 +101,12 @@ CREATE OR REPLACE FUNCTION public.start_extraction(
 RETURNS UUID AS $$
 DECLARE
   v_extraction_id UUID;
+  v_role TEXT := current_setting('role', true);
 BEGIN
+  IF v_role IS DISTINCT FROM 'service_role' AND auth.uid() IS DISTINCT FROM p_user_id THEN
+    RAISE EXCEPTION 'start_extraction: caller does not match p_user_id';
+  END IF;
+
   INSERT INTO public.extractions (user_id, url, viewports, status, step)
   VALUES (p_user_id, p_url, p_viewports, 'queued', 'Queued')
   RETURNING id INTO v_extraction_id;
@@ -107,9 +115,14 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+REVOKE ALL ON FUNCTION public.start_extraction(UUID, TEXT, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.start_extraction(UUID, TEXT, JSONB) FROM anon;
+GRANT EXECUTE ON FUNCTION public.start_extraction(UUID, TEXT, JSONB) TO authenticated, service_role;
+
 -- Row Level Security
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.extractions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.extraction_versions ENABLE ROW LEVEL SECURITY;
 
 -- Profiles: users read/update their own profile
 CREATE POLICY "profiles_select_own" ON public.profiles
@@ -128,6 +141,34 @@ CREATE POLICY "extractions_select_public" ON public.extractions
 
 CREATE POLICY "extractions_delete_owner" ON public.extractions
   FOR DELETE USING (auth.uid() = user_id);
+
+-- Version snapshots: owner (or public-done parent) only. Full RLS set also in 0002_security_hardening.sql.
+CREATE POLICY "extraction_versions_select_owner" ON public.extraction_versions
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM public.extractions e
+      WHERE e.id = extraction_versions.extraction_id
+        AND (auth.uid() = e.user_id OR (e.is_public = TRUE AND e.status = 'done'))
+    )
+  );
+
+CREATE POLICY "extraction_versions_insert_owner" ON public.extraction_versions
+  FOR INSERT WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.extractions e
+      WHERE e.id = extraction_versions.extraction_id
+        AND auth.uid() = e.user_id
+    )
+  );
+
+CREATE POLICY "extraction_versions_delete_owner" ON public.extraction_versions
+  FOR DELETE USING (
+    EXISTS (
+      SELECT 1 FROM public.extractions e
+      WHERE e.id = extraction_versions.extraction_id
+        AND auth.uid() = e.user_id
+    )
+  );
 
 -- Private screenshots bucket
 INSERT INTO storage.buckets (id, name, public)

@@ -90,6 +90,7 @@ figma.ui.onmessage = async (msg) => {
       effectStyles: true,
       frames: true,
       icons: true,
+      componentSets: true,
     };
 
     await figma.loadFontAsync({ family: 'Inter', style: 'Regular' });
@@ -99,86 +100,106 @@ figma.ui.onmessage = async (msg) => {
     let textStylesCreated = 0;
     let effectsCreated = 0;
     let iconsCreated = 0;
+    let componentSetsCreated = 0;
     const createdNodes = [];
     let cursorY = 0;
 
-    // 1. Create Variables using strictly 1 mode (Starter Free-Tier compatible)
-    if (opts.variables && Array.isArray(payload.variables) && payload.variables.length > 0) {
-      const collection = figma.variables.createVariableCollection(
-        `${payload.title || 'Tokenlift'} Tokens`
-      );
-      const modeId = collection.modes[0].modeId;
-      const seenNames = new Set();
+    // 1. Create Variables using strictly 1 mode per collection (Free-tier compatible).
+    // Schema v1.2 payloads supply `variableCollections` (Light + optional Dark); older
+    // payloads only have `variables` and continue to work unchanged.
+    if (opts.variables) {
+      const collections =
+        Array.isArray(payload.variableCollections) && payload.variableCollections.length > 0
+          ? payload.variableCollections
+          : Array.isArray(payload.variables) && payload.variables.length > 0
+            ? [{ name: `${payload.title || 'Tokenlift'} Tokens`, variables: payload.variables }]
+            : [];
 
-      for (let i = 0; i < payload.variables.length; i++) {
-        const v = payload.variables[i];
-        let safeName = String(v.name || `token-${i + 1}`).replace(/[{}.$]/g, '-');
-        if (seenNames.has(safeName)) safeName = `${safeName}-${i + 1}`;
-        seenNames.add(safeName);
+      for (const collectionSpec of collections) {
+        const sourceVars = Array.isArray(collectionSpec.variables) ? collectionSpec.variables : [];
+        if (sourceVars.length === 0) continue;
+        const collection = figma.variables.createVariableCollection(
+          collectionSpec.name || `${payload.title || 'Tokenlift'} Tokens`
+        );
+        const modeId = collection.modes[0].modeId;
+        const seenNames = new Set();
+        const isDark = collectionSpec.mode === 'dark';
 
-        if (v.type === 'FLOAT') {
-          const variable = figma.variables.createVariable(`spacing/${safeName}`, collection, 'FLOAT');
-          variable.setValueForMode(modeId, Number(v.valuePx) || 0);
-          varsCreated += 1;
-        } else if (v.hex) {
-          const variable = figma.variables.createVariable(`color/${safeName}`, collection, 'COLOR');
-          variable.setValueForMode(modeId, hexToRgb(v.hex));
-          varsCreated += 1;
-        }
-      }
+        for (let i = 0; i < sourceVars.length; i++) {
+          const v = sourceVars[i];
+          let safeName = String(v.name || `token-${i + 1}`).replace(/[{}.$]/g, '-');
+          if (seenNames.has(safeName)) safeName = `${safeName}-${i + 1}`;
+          seenNames.add(safeName);
 
-      // Render a Color Palette Swatch Sheet directly on canvas for immediate visual inspection
-      const colorVars = payload.variables.filter((v) => v.type !== 'FLOAT' && v.hex);
-      if (colorVars.length > 0) {
-        const sheet = figma.createFrame();
-        sheet.name = 'Tokenlift / Color Swatches';
-        sheet.layoutMode = 'HORIZONTAL';
-        sheet.layoutWrap = 'WRAP';
-        sheet.primaryAxisSizingMode = 'FIXED';
-        sheet.counterAxisSizingMode = 'AUTO';
-        sheet.resize(960, 120);
-        sheet.itemSpacing = 16;
-        sheet.counterAxisSpacing = 16;
-        sheet.paddingTop = 24;
-        sheet.paddingRight = 24;
-        sheet.paddingBottom = 24;
-        sheet.paddingLeft = 24;
-        sheet.cornerRadius = 8;
-        sheet.fills = [{ type: 'SOLID', color: { r: 0.98, g: 0.975, b: 0.96 } }];
-        sheet.y = cursorY;
-
-        for (const cv of colorVars.slice(0, 18)) {
-          const card = figma.createFrame();
-          card.name = cv.name;
-          card.layoutMode = 'VERTICAL';
-          card.primaryAxisSizingMode = 'AUTO';
-          card.counterAxisSizingMode = 'AUTO';
-          card.itemSpacing = 6;
-          card.paddingTop = 8;
-          card.paddingRight = 8;
-          card.paddingBottom = 8;
-          card.paddingLeft = 8;
-          card.cornerRadius = 6;
-          card.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 } }];
-
-          const chip = figma.createRectangle();
-          chip.resize(132, 56);
-          chip.cornerRadius = 4;
-          chip.fills = [{ type: 'SOLID', color: hexToRgb(cv.hex) }];
-          card.appendChild(chip);
-
-          const label = figma.createText();
-          label.fontName = { family: 'Inter', style: 'Bold' };
-          label.fontSize = 11;
-          label.characters = `${cv.role || cv.name}\n${cv.hex}`;
-          card.appendChild(label);
-
-          sheet.appendChild(card);
+          if (v.type === 'FLOAT') {
+            const variable = figma.variables.createVariable(`spacing/${safeName}`, collection, 'FLOAT');
+            variable.setValueForMode(modeId, Number(v.valuePx) || 0);
+            varsCreated += 1;
+          } else if (v.hex) {
+            const variable = figma.variables.createVariable(`color/${safeName}`, collection, 'COLOR');
+            variable.setValueForMode(modeId, hexToRgb(v.hex));
+            varsCreated += 1;
+          }
         }
 
-        figma.currentPage.appendChild(sheet);
-        createdNodes.push(sheet);
-        cursorY += sheet.height + 40;
+        // Render a Color Palette Swatch Sheet directly on canvas for immediate visual inspection
+        const colorVars = sourceVars.filter((v) => v.type !== 'FLOAT' && v.hex);
+        if (colorVars.length > 0) {
+          const sheet = figma.createFrame();
+          sheet.name = isDark ? 'Tokenlift / Dark Swatches' : 'Tokenlift / Color Swatches';
+          sheet.layoutMode = 'HORIZONTAL';
+          sheet.layoutWrap = 'WRAP';
+          sheet.primaryAxisSizingMode = 'FIXED';
+          sheet.counterAxisSizingMode = 'AUTO';
+          sheet.resize(960, 120);
+          sheet.itemSpacing = 16;
+          sheet.counterAxisSpacing = 16;
+          sheet.paddingTop = 24;
+          sheet.paddingRight = 24;
+          sheet.paddingBottom = 24;
+          sheet.paddingLeft = 24;
+          sheet.cornerRadius = 8;
+          sheet.fills = [
+            {
+              type: 'SOLID',
+              color: isDark ? { r: 0.16, g: 0.15, b: 0.14 } : { r: 0.98, g: 0.975, b: 0.96 },
+            },
+          ];
+          sheet.y = cursorY;
+
+          for (const cv of colorVars.slice(0, 18)) {
+            const card = figma.createFrame();
+            card.name = cv.name;
+            card.layoutMode = 'VERTICAL';
+            card.primaryAxisSizingMode = 'AUTO';
+            card.counterAxisSizingMode = 'AUTO';
+            card.itemSpacing = 6;
+            card.paddingTop = 8;
+            card.paddingRight = 8;
+            card.paddingBottom = 8;
+            card.paddingLeft = 8;
+            card.cornerRadius = 6;
+            card.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 } }];
+
+            const chip = figma.createRectangle();
+            chip.resize(132, 56);
+            chip.cornerRadius = 4;
+            chip.fills = [{ type: 'SOLID', color: hexToRgb(cv.hex) }];
+            card.appendChild(chip);
+
+            const label = figma.createText();
+            label.fontName = { family: 'Inter', style: 'Bold' };
+            label.fontSize = 11;
+            label.characters = `${cv.role || cv.name}\n${cv.hex}`;
+            card.appendChild(label);
+
+            sheet.appendChild(card);
+          }
+
+          figma.currentPage.appendChild(sheet);
+          createdNodes.push(sheet);
+          cursorY += sheet.height + 40;
+        }
       }
     }
 
@@ -261,7 +282,68 @@ figma.ui.onmessage = async (msg) => {
       }
     }
 
-    // 5. Import Extracted SVG Vector Icons
+    // 5. Component State Matrix (schema v1.2+)
+    if (opts.componentSets && Array.isArray(payload.componentSets) && payload.componentSets.length > 0) {
+      const stateBoard = figma.createFrame();
+      stateBoard.name = 'Tokenlift / Component States';
+      stateBoard.layoutMode = 'VERTICAL';
+      stateBoard.primaryAxisSizingMode = 'AUTO';
+      stateBoard.counterAxisSizingMode = 'AUTO';
+      stateBoard.itemSpacing = 12;
+      stateBoard.paddingTop = 24;
+      stateBoard.paddingRight = 24;
+      stateBoard.paddingBottom = 24;
+      stateBoard.paddingLeft = 24;
+      stateBoard.cornerRadius = 8;
+      stateBoard.fills = [{ type: 'SOLID', color: { r: 0.98, g: 0.975, b: 0.96 } }];
+      stateBoard.y = cursorY;
+
+      for (const set of payload.componentSets.slice(0, 16)) {
+        const title = figma.createText();
+        title.fontName = { family: 'Inter', style: 'Bold' };
+        title.fontSize = 14;
+        title.characters = `${set.name}`;
+        stateBoard.appendChild(title);
+
+        const statesRow = figma.createFrame();
+        statesRow.name = `${set.name} States`;
+        statesRow.layoutMode = 'HORIZONTAL';
+        statesRow.primaryAxisSizingMode = 'AUTO';
+        statesRow.counterAxisSizingMode = 'AUTO';
+        statesRow.itemSpacing = 8;
+        statesRow.fills = [];
+
+        for (const state of set.states || []) {
+          const chip = figma.createFrame();
+          chip.name = state;
+          chip.layoutMode = 'HORIZONTAL';
+          chip.primaryAxisSizingMode = 'AUTO';
+          chip.counterAxisSizingMode = 'AUTO';
+          chip.paddingTop = 6;
+          chip.paddingRight = 10;
+          chip.paddingBottom = 6;
+          chip.paddingLeft = 10;
+          chip.cornerRadius = 4;
+          chip.fills = [{ type: 'SOLID', color: { r: 0.93, g: 0.92, b: 0.9 } }];
+
+          const stateLabel = figma.createText();
+          stateLabel.fontName = { family: 'Inter', style: 'Regular' };
+          stateLabel.fontSize = 11;
+          stateLabel.characters = String(state);
+          chip.appendChild(stateLabel);
+          statesRow.appendChild(chip);
+        }
+
+        stateBoard.appendChild(statesRow);
+        componentSetsCreated += 1;
+      }
+
+      figma.currentPage.appendChild(stateBoard);
+      createdNodes.push(stateBoard);
+      cursorY += stateBoard.height + 40;
+    }
+
+    // 6. Import Extracted SVG Vector Icons
     if (opts.icons && Array.isArray(payload.icons) && payload.icons.length > 0) {
       const iconBoard = figma.createFrame();
       iconBoard.name = 'Tokenlift / Vector Icons';
@@ -305,7 +387,7 @@ figma.ui.onmessage = async (msg) => {
 
     figma.ui.postMessage({
       type: 'done',
-      message: `Imported ${varsCreated} variables (1-mode Free-tier ready), ${textStylesCreated} text styles, ${effectsCreated} effect styles, ${(payload.frames || []).length} frames, and ${iconsCreated} SVGs.`,
+      message: `Imported ${varsCreated} variables (1-mode Free-tier ready), ${textStylesCreated} text styles, ${effectsCreated} effect styles, ${(payload.frames || []).length} frames, ${componentSetsCreated} component state sets, and ${iconsCreated} SVGs.`,
     });
   } catch (err) {
     figma.ui.postMessage({ type: 'error', message: err.message || String(err) });

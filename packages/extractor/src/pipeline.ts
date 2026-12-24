@@ -1,7 +1,10 @@
 import { buildDesignFindings, buildWcagAudit } from './audit.js';
+import { extractBrandIdentity } from './brand.js';
+import { buildVisualAudit } from './visual-audit.js';
 import { classifyPageType } from './crawler.js';
 import { generateFigmaPayload } from './exports/figma.js';
 import { generateDesignSystemMarkdown } from './exports/markdown.js';
+import { generateDeveloperExports } from './exports/formats.js';
 import {
   captureSiteWithPlaywright,
   runManualHtmlCapture,
@@ -9,7 +12,7 @@ import {
   type ProgressCallback,
 } from './playwright-runner.js';
 import { runSynthesisAndVision } from './synthesize.js';
-import type { FigmaPayload, SvgIcon, TokensPayload, ViewportKind } from './types.js';
+import type { BrowserExtractionOptions, FigmaPayload, SvgIcon, TokensPayload, ViewportKind } from './types.js';
 
 export interface ExtractionPipelineResult {
   tokens: TokensPayload;
@@ -28,7 +31,7 @@ async function assemblePipelineResult(
 ): Promise<ExtractionPipelineResult> {
   await onProgress?.('Synthesizing design rules & screenshot analysis', 78);
   const { synthesis, vision } = await runSynthesisAndVision(capture);
-  const wcagAudit = buildWcagAudit(capture.colors);
+  const wcagAudit = buildWcagAudit(capture.colors, capture.contrastSamples);
   const findings = buildDesignFindings({
     colors: capture.colors,
     spacing: capture.spacing,
@@ -49,16 +52,45 @@ async function assemblePipelineResult(
       viewports,
       pagesScanned: capture.pagesScanned,
       stylesheetsLoaded: capture.stylesheetsLoaded,
+      captureTier: capture.captureTier ?? 'rich',
+      browserEngine: capture.browserEngine,
+      locale: capture.locale,
+      authoredVariables: Object.fromEntries(
+        Object.entries(capture.cssVariables).filter(([, v]) =>
+          /^(#|rgba?\(|hsla?\(|ok(?:lab|lch)\(|lab\(|lch\(|color\()/i.test(v.trim())
+        )
+      ),
+      shadowRootsScanned: capture.cssStats?.shadowRootsScanned ?? 0,
+      warnings: [
+        ...((capture.cssStats?.shadowRootsScanned ?? 0) > 0
+          ? [`Scanned ${capture.cssStats?.shadowRootsScanned} open shadow root(s).`]
+          : []),
+        ...(capture.captureTier === 'static' || capture.captureTier === 'manual'
+          ? ['Static/manual capture: values are derived from declared CSS, not live computed styles; WCAG pairs are estimated.']
+          : []),
+        ...(capture.captureTier === 'safe-mode'
+          ? ['Safe Mode capture: WebGL/media and interactive probes were disabled.']
+          : []),
+        ...(capture.cssCoveragePct != null && capture.cssCoveragePct < 15
+          ? ['Low CSS coverage was observed; declared CSS may include unused rules.']
+          : []),
+      ],
+      evidenceVersion: 2,
     },
     colors: capture.colors,
     gradients: capture.gradients,
     cssVariables: capture.cssVariables,
+    cssVariableScopes: capture.cssVariableScopes,
     fonts: {
       families: capture.fontFamilies,
       fontFiles: capture.fontFiles,
       fontDescriptors: capture.fontDescriptors,
       scale: capture.typeScale,
       modularRatio: capture.modularRatio,
+      h1ToBodyRatio: capture.modularRatio,
+      loadedFamilies: capture.fontLoadedFamilies,
+      fontStatuses: capture.fontStatuses,
+      renderedFamilies: capture.renderedFonts,
     },
     layout: {
       baseGridPx: capture.baseGridPx,
@@ -84,6 +116,7 @@ async function assemblePipelineResult(
       motionAudit: capture.motionAudit,
     },
     components: capture.components,
+    componentStateMatrix: capture.componentStateMatrix,
     componentLibrary: capture.componentLibrary,
     wcagAudit,
     cssStats: capture.cssStats,
@@ -112,13 +145,17 @@ async function assemblePipelineResult(
           )
           .map((c) => `color:${c.name}`),
         ...pageTypeScale
-          .filter((t) => t.sourcePages?.length === 1 && t.sourcePages[0] === pageUrl)
+          .filter(
+            (t) =>
+              (t.sourcePages?.length === 1 && t.sourcePages[0] === pageUrl) ||
+              (t.sourcePage === pageUrl && !t.sourcePages)
+          )
           .map((t) => `typography:${t.role}`),
       ];
 
       return {
         url: pageUrl,
-        type: classifyPageType(pageUrl, capture.title),
+        type: classifyPageType(pageUrl, capture.pageTitles?.[pageUrl] ?? capture.title),
         tokensCount: {
           colors: pageColors.length,
           typography: pageTypeScale.length,
@@ -145,6 +182,49 @@ async function assemblePipelineResult(
     synthesis,
   };
 
+  tokens.visualAudit = buildVisualAudit(tokens, Boolean(capture.desktopScreenshot || capture.mobileScreenshot));
+  tokens.designMdLint = generateDeveloperExports(tokens).designMdLint;
+  tokens.brand = extractBrandIdentity(capture.html ?? '', capture.finalUrl, tokens.colors);
+
+  // Theme × viewport structured deltas from dark emulation and mobile typography.
+  const darkByKey = new Map((capture.darkModeColors ?? []).map((c) => [`${c.role}:${c.name}`, c.hex]));
+  const overrideByRole = new Map(
+    (tokens.responsiveMap?.overrides ?? []).map((o) => [o.role, { desktop: o.desktop, mobile: o.mobile }])
+  );
+  const deltaKeys = new Set<string>([...darkByKey.keys(), ...overrideByRole.keys()]);
+  const deltas = Array.from(deltaKeys).map((key) => {
+    const light = tokens.colors.find((c) => `${c.role}:${c.name}` === key)?.hex;
+    const responsive = overrideByRole.get(key.split(':')[0]);
+    return {
+      token: key,
+      ...(light ? { light } : {}),
+      ...(darkByKey.has(key) ? { dark: darkByKey.get(key) } : {}),
+      ...(responsive ? { desktop: responsive.desktop, mobile: responsive.mobile } : {}),
+    };
+  });
+  tokens.themeMatrix = {
+    themes: capture.darkModeColors?.length ? ['light', 'dark'] : ['light'],
+    viewports,
+    deltas,
+  };
+
+  // Compact per-page DOM structure for AI layout rebuilds.
+  tokens.domStructure = {
+    version: 1,
+    pages: (tokens.pageSpecs ?? []).map((spec) => ({
+      url: spec.url,
+      type: spec.type,
+      sections: capture.components
+        .filter((b) => !b.sourcePage || b.sourcePage === spec.url || b.sourcePages?.includes(spec.url))
+        .map((b) => ({
+          name: b.name,
+          kind: b.kind,
+          layout: b.layout,
+          anatomy: b.anatomy,
+        })),
+    })),
+  };
+
   await onProgress?.('Generating Markdown & Figma artifacts', 92);
   const markdown = generateDesignSystemMarkdown(tokens);
   const figma = generateFigmaPayload(tokens, capture.icons);
@@ -168,7 +248,7 @@ export async function runExtractionPipeline(
   viewports: ViewportKind[] = ['desktop'],
   onProgress?: ProgressCallback,
   maxPages = 5,
-  options?: { forceSafeMode?: boolean }
+  options?: { forceSafeMode?: boolean; browserOptions?: BrowserExtractionOptions; signal?: AbortSignal }
 ): Promise<ExtractionPipelineResult> {
   const capture = await captureSiteWithPlaywright(url, viewports, onProgress, maxPages, options);
   return assemblePipelineResult(url, viewports, capture, onProgress);

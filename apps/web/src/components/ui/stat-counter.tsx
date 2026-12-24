@@ -78,7 +78,7 @@ export function StatCounter({
         </motion.span>
         {suffix && <span className="font-mono text-sm text-accent">{suffix}</span>}
       </div>
-      <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+      <p className="mt-1 font-mono text-[11px] uppercase text-muted-foreground">
         {label}
       </p>
     </div>

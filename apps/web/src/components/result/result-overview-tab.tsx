@@ -161,7 +161,7 @@ export function ResultOverviewTab({
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-6 sm:p-7 lg:col-span-2 space-y-5">
           <div className="flex items-center justify-between">
-            <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+            <SectionHeading className="font-mono text-xs uppercase text-accent">
               Design Philosophy
             </SectionHeading>
             <Badge variant="muted">{tokens.synthesis.source}</Badge>
@@ -200,7 +200,7 @@ export function ResultOverviewTab({
         </Card>
 
         <Card className="p-6 space-y-4">
-          <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+          <SectionHeading className="font-mono text-xs uppercase text-accent">
             Pages Scanned
           </SectionHeading>
           <ul className="space-y-2 font-mono text-xs text-muted-foreground">
@@ -221,7 +221,7 @@ export function ResultOverviewTab({
           {screenshotUrl && (
             <Card className="p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+                <SectionHeading className="font-mono text-xs uppercase text-accent">
                   Captured Viewport
                 </SectionHeading>
                 {mobileScreenshotUrl && (
@@ -266,6 +266,10 @@ export function ResultOverviewTab({
                     : screenshotUrl
                 }
                 alt={`${viewportShot === 'mobile' ? 'Mobile' : 'Desktop'} screenshot of ${tokens.meta.title}`}
+                width={viewportShot === 'mobile' && mobileScreenshotUrl ? 320 : 1280}
+                height={viewportShot === 'mobile' && mobileScreenshotUrl ? 560 : 540}
+                loading="lazy"
+                decoding="async"
                 className={
                   viewportShot === 'mobile' && mobileScreenshotUrl
                     ? 'mx-auto w-full max-w-[320px] max-h-[560px] rounded-sm border border-border object-cover object-top'
@@ -276,7 +280,7 @@ export function ResultOverviewTab({
           )}
           {tokens.vision && (
             <Card className="p-6 space-y-4">
-              <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+              <SectionHeading className="font-mono text-xs uppercase text-accent">
                 What the AI sees in the screenshot
               </SectionHeading>
               <div className="space-y-3 text-sm text-pretty">
@@ -311,7 +315,7 @@ export function ResultOverviewTab({
 
       {hasPageAttribution && tokens.meta.pagesScanned.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 rounded-sm border border-border bg-card px-4 py-3">
-          <span className="font-mono text-xs uppercase tracking-[0.16em] text-accent mr-1">
+          <span className="font-mono text-xs uppercase text-accent mr-1">
             Filter by page
           </span>
           <button
@@ -348,7 +352,7 @@ export function ResultOverviewTab({
       {/* Color Palette */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+          <SectionHeading className="font-mono text-xs uppercase text-accent">
             Color Palette (click swatch to copy HEX)
           </SectionHeading>
           {selectedPage !== 'all' && (
@@ -393,6 +397,24 @@ export function ResultOverviewTab({
                     </span>
                   )}
                 </div>
+                {c.confidence != null && (
+                  <div
+                    className="pt-1 border-t border-border/50 flex items-center justify-between gap-2 text-[11px] font-mono text-muted-foreground"
+                    title={c.evidence?.reason}
+                  >
+                    <span className="truncate">
+                      {c.evidenceKind ?? 'computed'} · {c.evidence?.selector ?? c.evidence?.cssProperty ?? 'DOM'}
+                    </span>
+                    <span className="tabular-nums shrink-0 text-foreground">
+                      {Math.round(c.confidence * 100)}%
+                    </span>
+                  </div>
+                )}
+                {c.runnerUp && (
+                  <p className="text-[11px] font-mono text-muted-foreground truncate">
+                    Runner-up: {c.runnerUp.hex}
+                  </p>
+                )}
                 {c.provenance && (
                   <div className="pt-1 border-t border-border/50 text-[11px] font-mono text-muted-foreground truncate">
                     <span>Intro: {formatPageLabel(c.provenance.introducedOn)}</span>
@@ -412,7 +434,7 @@ export function ResultOverviewTab({
       {/* Typography & Spacing */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-6 space-y-4">
-          <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+          <SectionHeading className="font-mono text-xs uppercase text-accent">
             Typography Scale
           </SectionHeading>
           <div className="space-y-1.5">
@@ -432,7 +454,7 @@ export function ResultOverviewTab({
         </Card>
 
         <Card className="p-6 space-y-4">
-          <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+          <SectionHeading className="font-mono text-xs uppercase text-accent">
             Spacing, Radii &amp; Motion
           </SectionHeading>
           <div className="space-y-3 text-xs font-mono">
@@ -524,7 +546,7 @@ export function ResultOverviewTab({
         <div className="grid gap-6 lg:grid-cols-2">
           {tokens.motion.bars && tokens.motion.bars.length > 0 && (
             <Card className="p-6 space-y-4 min-w-0">
-              <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+              <SectionHeading className="font-mono text-xs uppercase text-accent">
                 Top Bar &amp; Bottom Bar Transitions
               </SectionHeading>
               <div className="space-y-3">
@@ -569,7 +591,7 @@ export function ResultOverviewTab({
           {((tokens.motion.textMotion && tokens.motion.textMotion.length > 0) ||
             (tokens.fonts.fontDescriptors && tokens.fonts.fontDescriptors.length > 0)) && (
             <Card className="p-6 space-y-4 min-w-0">
-              <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+              <SectionHeading className="font-mono text-xs uppercase text-accent">
                 Font, Word &amp; Heading Motion
               </SectionHeading>
               {tokens.fonts.fontDescriptors && tokens.fonts.fontDescriptors.length > 0 && (
@@ -609,7 +631,7 @@ export function ResultOverviewTab({
             (tokens.motion.detectedLibraries && tokens.motion.detectedLibraries.length > 0)) && (
             <Card className="p-6 space-y-4 min-w-0 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+                <SectionHeading className="font-mono text-xs uppercase text-accent">
                   Active Component Animations &amp; Engine Audit
                 </SectionHeading>
                 <div className="flex flex-wrap gap-1.5">
@@ -672,7 +694,7 @@ export function ResultOverviewTab({
         <Card className="p-6 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
-              <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+              <SectionHeading className="font-mono text-xs uppercase text-accent">
                 Extracted SVG Icons ({icons.length})
               </SectionHeading>
               <span className="font-mono text-xs text-muted-foreground">
@@ -789,7 +811,7 @@ export function ResultOverviewTab({
       {/* Responsive Breakpoint Mapping */}
       <Card className="p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+          <SectionHeading className="font-mono text-xs uppercase text-accent">
             Responsive Breakpoint Mapping
           </SectionHeading>
           <span className="font-mono text-xs text-muted-foreground">
@@ -838,7 +860,7 @@ export function ResultOverviewTab({
       {tokens.pageSpecs && tokens.pageSpecs.length > 0 && (
         <Card className="p-6 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <SectionHeading className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+            <SectionHeading className="font-mono text-xs uppercase text-accent">
               Page Hierarchy &amp; Template Specs
             </SectionHeading>
             <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -877,7 +899,7 @@ export function ResultOverviewTab({
       {/* Component Library & Blueprints */}
       <section className="space-y-3" aria-label="Component library and blueprints">
         <div className="flex items-center justify-between gap-2">
-          <SectionHeading className="font-mono text-xs uppercase tracking-[0.18em] text-accent text-balance">
+          <SectionHeading className="font-mono text-xs uppercase text-accent text-balance">
             {filteredLibrary.length > 0 ? 'Consolidated Component Library' : 'Component Blueprints'}
           </SectionHeading>
           {filteredLibrary.length > 0 && (
@@ -970,7 +992,7 @@ export function ResultOverviewTab({
       {(tokens.synthesis.drift !== undefined || tokens.meta.pagesScanned.length > 1) && (
         <section className="space-y-3" aria-label="Cross-page design system drift">
           <div className="flex items-center justify-between">
-            <SectionHeading className="font-mono text-xs uppercase tracking-[0.18em] text-accent">
+            <SectionHeading className="font-mono text-xs uppercase text-accent">
               Cross-Page Design Drift
             </SectionHeading>
             <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -1039,7 +1061,7 @@ export function ResultOverviewTab({
       <section className="space-y-3" aria-label="Design system version history">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <SectionHeading className="font-mono text-xs uppercase tracking-[0.18em] text-accent text-balance">
+            <SectionHeading className="font-mono text-xs uppercase text-accent text-balance">
               Design System Version Snapshots
             </SectionHeading>
             <p className="text-xs text-muted-foreground text-pretty">

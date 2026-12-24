@@ -101,7 +101,7 @@ export function StyleGuide({ tokens }: { tokens: TokensPayload }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <p className="font-mono text-xs uppercase tracking-[0.18em] text-accent">Live Specimen</p>
+            <p className="font-mono text-xs uppercase text-accent">Live Specimen</p>
             <Badge variant={Number(liveContrast) >= 4.5 ? 'success' : 'warning'}>
               {liveContrast}:1 {Number(liveContrast) >= 4.5 ? 'AA' : 'Below AA'}
             </Badge>

@@ -1,0 +1,50 @@
+name: 'TokenLift Design Drift Gate'
+description: 'Extract a live URL, compare rendered design tokens to a pinned baseline, and fail on drift.'
+branding:
+  icon: 'layers'
+  color: 'orange'
+inputs:
+  url:
+    description: 'Production or preview URL to extract'
+    required: true
+  baseline:
+    description: 'Path to pinned baseline tokens JSON'
+    required: false
+    default: '.tokenlift/baseline.json'
+  max-drift:
+    description: 'Maximum allowed drift score (0-100)'
+    required: false
+    default: '0'
+  tokens:
+    description: 'Optional W3C DTCG tokens JSON to check rendered values against'
+    required: false
+  max-off-token:
+    description: 'Maximum allowed rendered values that match no official token'
+    required: false
+    default: '0'
+  approve:
+    description: 'Accept the current extraction as the new baseline'
+    required: false
+    default: 'false'
+  html:
+    description: 'Optional HTML drift report output path'
+    required: false
+    default: 'drift-report.html'
+runs:
+  using: 'composite'
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Install and build extractor
+      shell: bash
+      run: |
+        npm ci
+        npm run build --workspace=@tokenlift/extractor
+    - name: Run TokenLift drift gate
+      shell: bash
+      run: |
+        ARGS="--url '${{ inputs.url }}' --baseline '${{ inputs.baseline }}' --max-drift '${{ inputs.max-drift }}' --max-off-token '${{ inputs.max-off-token }}' --html '${{ inputs.html }}'"
+        if [ -n "${{ inputs.tokens }}" ]; then ARGS="$ARGS --tokens '${{ inputs.tokens }}'"; fi
+        if [ "${{ inputs.approve }}" = "true" ]; then ARGS="$ARGS --approve"; fi
+        eval "node scripts/ci-drift-gate.mjs $ARGS"

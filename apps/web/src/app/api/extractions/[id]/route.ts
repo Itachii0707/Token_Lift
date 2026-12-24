@@ -1,48 +1,27 @@
 import { NextResponse } from 'next/server';
-import { getLocalExtraction, deleteLocalExtraction } from '@/lib/extractions-store';
+import { deleteLocalExtraction } from '@/lib/extractions-store';
+import { resolveExtractionAccess } from '@/lib/extraction-repository';
 import { signScreenshotUrl } from '@/lib/supabase/admin';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { canAccessLocalExtraction, getActiveWorkspaceId } from '@/lib/workspace';
 
 export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const supabase = await createSupabaseServerClient();
-  const currentUserId = await getActiveWorkspaceId();
-
-  // 1. Check local extractions store first (respect ownership or public share flag)
-  const local = getLocalExtraction(id);
-  if (local) {
-    if (!canAccessLocalExtraction(local, currentUserId, 'read')) {
-      return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
-    }
-    return NextResponse.json({
-      extraction: local,
-    });
-  }
-
-  // 2. Check Supabase
-  if (!supabase) {
+  const access = await resolveExtractionAccess(id, 'read');
+  if (access.source === 'none') {
     return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
   }
-
-  const { data, error } = await supabase
-    .from('extractions')
-    .select('*')
-    .eq('id', id)
-    .single();
-
-  if (error || !data) {
+  if (access.source === 'preset') {
     return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
   }
-
-  const signedScreenshot = await signScreenshotUrl(data.screenshot_url);
+  if (access.source === 'local') {
+    return NextResponse.json({ extraction: access.local });
+  }
   return NextResponse.json({
     extraction: {
-      ...data,
-      signed_screenshot_url: signedScreenshot,
+      ...access.row,
+      signed_screenshot_url: await signScreenshotUrl(access.row.screenshot_url as string | null),
     },
   });
 }
@@ -52,41 +31,33 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  const access = await resolveExtractionAccess(id, 'write');
+  if (access.source === 'none') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: access.reason === 'unauthorized' ? 403 : 404 });
+  }
+  if (access.source === 'preset') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+  }
+  if (access.source === 'local') {
+    deleteLocalExtraction(id);
+    return NextResponse.json({ deleted: true });
+  }
+
+  const { createSupabaseServerClient } = await import('@/lib/supabase/server');
   const supabase = await createSupabaseServerClient();
-  const currentUserId = await getActiveWorkspaceId();
-
-  // Handle local extractions deletion with strict owner check
-  const local = getLocalExtraction(id);
-  if (local) {
-    if (local.user_id && local.user_id !== currentUserId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
-    }
-    deleteLocalExtraction(id);
-    return NextResponse.json({ deleted: true });
-  }
-  if (id.startsWith('ext_demo_') || id.startsWith('preset-')) {
-    deleteLocalExtraction(id);
-    return NextResponse.json({ deleted: true });
-  }
-
   if (!supabase) {
-    return NextResponse.json({ deleted: true });
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   }
-
-  const currentUser = (await supabase.auth.getUser()).data.user;
-  if (!currentUser) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   const { error } = await supabase
     .from('extractions')
     .delete()
     .eq('id', id)
-    .eq('user_id', currentUser.id);
-
+    .eq('user_id', user?.id ?? '');
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-
   return NextResponse.json({ deleted: true });
 }

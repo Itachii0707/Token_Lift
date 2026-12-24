@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { DashboardClient, type HistoryItem } from '@/components/dashboard-client';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { listLocalExtractions } from '@/lib/extractions-store';
@@ -5,6 +6,11 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getActiveWorkspaceId } from '@/lib/workspace';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Dashboard',
+  robots: { index: false, follow: false },
+};
 
 export default async function DashboardPage({
   searchParams,

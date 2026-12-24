@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getLocalExtraction, saveLocalExtraction } from '@/lib/extractions-store';
+import { resolveExtractionAccess } from '@/lib/extraction-repository';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { canAccessLocalExtraction, getActiveWorkspaceId } from '@/lib/workspace';
 
@@ -8,13 +9,24 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const currentUserId = await getActiveWorkspaceId();
-
-  const local = getLocalExtraction(id);
-  if (local) {
-    if (!canAccessLocalExtraction(local, currentUserId, 'read')) {
-      return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
-    }
+  const access = await resolveExtractionAccess(id, 'read');
+  if (access.source === 'none') {
+    return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
+  }
+  if (access.source === 'preset') {
+    return NextResponse.json({
+      versions: [
+        {
+          id: 'v-demo-1',
+          version_number: 'v1.0.0',
+          change_summary: 'Canonical multi-page baseline extraction',
+          created_at: new Date().toISOString(),
+        },
+      ],
+    });
+  }
+  if (access.source === 'local') {
+    const local = access.local;
     const versions = local.versions && local.versions.length > 0
       ? local.versions
       : [
@@ -28,33 +40,10 @@ export async function GET(
     return NextResponse.json({ versions });
   }
 
-  if (id.startsWith('ext_demo_') || id.startsWith('preset-')) {
-    return NextResponse.json({
-      versions: [
-        {
-          id: 'v-demo-1',
-          version_number: 'v1.0.0',
-          change_summary: 'Canonical multi-page baseline extraction',
-          created_at: new Date().toISOString(),
-        },
-      ],
-    });
-  }
-
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
-    return NextResponse.json({
-      versions: [
-        {
-          id: 'v-demo-1',
-          version_number: 'v1.0.0',
-          change_summary: 'Canonical multi-page baseline extraction',
-          created_at: new Date().toISOString(),
-        },
-      ],
-    });
+    return NextResponse.json({ versions: [] });
   }
-
   const { data, error } = await supabase
     .from('extraction_versions')
     .select('id, version_number, change_summary, created_at')
@@ -64,7 +53,6 @@ export async function GET(
   if (error) {
     return NextResponse.json({ versions: [] }, { status: 200 });
   }
-
   return NextResponse.json({ versions: data ?? [] });
 }
 

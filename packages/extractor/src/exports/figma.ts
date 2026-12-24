@@ -1,4 +1,12 @@
-import type { FigmaFrameNode, FigmaPayload, SvgIcon, TokensPayload } from '../types.js';
+import type {
+  FigmaComponentSet,
+  FigmaFrameNode,
+  FigmaPayload,
+  FigmaStyleVariable,
+  FigmaVariableCollection,
+  SvgIcon,
+  TokensPayload,
+} from '../types.js';
 
 /**
  * Serializes extracted design tokens, component blueprints, and icons into a
@@ -136,12 +144,51 @@ export function generateFigmaPayload(tokens: TokensPayload, icons: SvgIcon[] = [
     cssShadow: sh.value,
   }));
 
+  // v2 payload additions are purely additive: legacy v1.1 consumers keep reading `variables`.
+  const lightVariables: FigmaStyleVariable[] = variables;
+  const darkColorVariables: FigmaStyleVariable[] = (tokens.darkModeColors ?? []).map((c) => ({
+    name: `dark/${c.name}`,
+    type: 'COLOR' as const,
+    hex: c.hex,
+    role: c.role,
+  }));
+  const variableCollections: FigmaVariableCollection[] = [
+    { name: `${tokens.meta.title || 'Tokenlift'} / Light`, mode: 'light', variables: lightVariables },
+  ];
+  if (darkColorVariables.length > 0) {
+    variableCollections.push({
+      name: `${tokens.meta.title || 'Tokenlift'} / Dark`,
+      mode: 'dark',
+      variables: darkColorVariables,
+    });
+  }
+
+  const componentSets: FigmaComponentSet[] = [];
+  const seenSets = new Set<string>();
+  for (const entry of (tokens.componentStateMatrix ?? []).slice(0, 24)) {
+    const states = Object.keys(entry.states ?? {});
+    if (states.length === 0) continue;
+    const setName = `${entry.elementType} · ${entry.selectorHint}`.slice(0, 96);
+    if (seenSets.has(setName)) continue;
+    seenSets.add(setName);
+    componentSets.push({ name: setName, kind: entry.elementType, states });
+  }
+
   return {
-    schemaVersion: '1.1.0',
+    schemaVersion: '1.2.0',
     sourceUrl: tokens.meta.finalUrl,
     title: tokens.meta.title,
     generatedAt: tokens.meta.extractedAt,
+    description: tokens.synthesis?.designPhilosophy,
     variables,
+    variableCollections,
+    componentSets,
+    capabilities: {
+      darkMode: darkColorVariables.length > 0,
+      componentStates: componentSets.length > 0,
+      iconCount: Math.min(icons.length, 24),
+      frameCount: frames.length,
+    },
     textStyles: tokens.fonts.scale.map((t) => ({
       name: t.role,
       fontFamily: t.fontFamily.split(',')[0].replace(/^["']|["']$/g, '').trim() || 'Inter',

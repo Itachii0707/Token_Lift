@@ -5,11 +5,11 @@ services:
     dockerfilePath: ./apps/web/Dockerfile
     dockerContext: .
     plan: free
-    healthCheckPath: /api/health
+    healthCheckPath: /api/ready
     envVars:
       - key: AI_PROVIDER
         value: free-auto
       - key: FREE_LLM_ENABLED
-        value: "true"
+        value: "false"
       - key: AUTH_SECRET
         generateValue: true

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getLocalExtraction, saveLocalExtraction } from '@/lib/extractions-store';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { checkRouteRateLimit } from '@/lib/queue';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getActiveWorkspaceId } from '@/lib/workspace';
 
@@ -14,6 +15,11 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  const accessWorkspace = await getActiveWorkspaceId();
+  const rate = await checkRouteRateLimit('share', accessWorkspace || 'usr_anonymous', 30, 3600);
+  if (!rate.allowed) {
+    return NextResponse.json({ error: 'Share rate limit reached. Try again later.' }, { status: 429 });
+  }
 
   let body: unknown;
   try {
@@ -31,7 +37,7 @@ export async function PATCH(
   const local = getLocalExtraction(id);
   if (local) {
     const activeWorkspaceId = await getActiveWorkspaceId();
-    if (local.user_id && local.user_id !== activeWorkspaceId) {
+    if (!local.user_id || !activeWorkspaceId || local.user_id !== activeWorkspaceId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
     saveLocalExtraction({ ...local, is_public: parsed.data.isPublic });

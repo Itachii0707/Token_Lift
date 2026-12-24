@@ -19,14 +19,14 @@ export function CTA() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link
                 href="/dashboard"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-card px-6 font-mono text-xs uppercase tracking-[0.14em] text-foreground hover:bg-card/90 transition-all duration-150 active:scale-[0.985]"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-card px-6 font-mono text-xs uppercase text-foreground hover:bg-card/90 transition-all duration-150 active:scale-[0.985]"
               >
                 Extract a website
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/compare"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-sm border border-accent-foreground/50 bg-transparent px-6 font-mono text-xs uppercase tracking-[0.14em] text-accent-foreground hover:bg-accent-foreground/10 transition-all duration-150 active:scale-[0.985]"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-sm border border-accent-foreground/50 bg-transparent px-6 font-mono text-xs uppercase text-accent-foreground hover:bg-accent-foreground/10 transition-all duration-150 active:scale-[0.985]"
               >
                 Compare systems
               </Link>

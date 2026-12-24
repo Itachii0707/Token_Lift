@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Globe, Loader2 } from 'lucide-react';
+import { ArrowRight, Check, Contrast, Globe, Loader2, Play } from 'lucide-react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -115,7 +115,6 @@ export function Hero({
   const errorId = useId();
   const [url, setUrl] = useState('');
   const [launching, setLaunching] = useState(false);
-  const [launchProgress, setLaunchProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [specimenId, setSpecimenId] = useState<'linear' | 'stripe' | 'apple'>('linear');
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
@@ -134,33 +133,23 @@ export function Hero({
     }
 
     setLaunching(true);
-    setLaunchProgress(0);
     try {
-      // Simulate extraction progress for visual feedback
-      const progressInterval = setInterval(() => {
-        setLaunchProgress((p) => (p < 85 ? p + 12 : p));
-      }, 150);
-
       const res = await fetch('/api/extractions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: cleaned, viewports: ['desktop'] }),
       });
-      clearInterval(progressInterval);
-      setLaunchProgress(100);
 
       const json = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok || !json.id) {
         setError(json.error || 'Could not start extraction for this URL.');
         setLaunching(false);
-        setLaunchProgress(0);
         return;
       }
       router.push(`/extractions/${json.id}`);
     } catch {
       setError('Network error starting extraction. Check your connection and retry.');
       setLaunching(false);
-      setLaunchProgress(0);
     }
   };
 
@@ -259,12 +248,8 @@ export function Hero({
                 <Button type="submit" size="lg" disabled={launching} className="shrink-0 group relative overflow-hidden">
                   {launching ? (
                     <>
-                      <div
-                        className="absolute left-0 top-0 h-full w-full bg-accent-foreground/25 origin-left transition-transform duration-150 ease-out"
-                        style={{ transform: `scaleX(${launchProgress / 100})` }}
-                      />
-                      <Loader2 className="relative z-10 size-4 animate-spin" aria-hidden="true" />
-                      <span className="relative z-10">Extracting…</span>
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      <span>Starting extraction…</span>
                     </>
                   ) : (
                     <>
@@ -326,7 +311,7 @@ export function Hero({
             transition={{ duration: 0.5, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
             className="lg:col-span-5"
           >
-            <div className="relative overflow-hidden rounded-sm border border-border bg-card p-5 sm:p-6 space-y-5 shadow-[0px_0px_0px_1px_rgba(0,0,0,0.06),0px_1px_1px_-0.5px_rgba(0,0,0,0.06),0px_3px_3px_-1.5px_rgba(0,0,0,0.06),0px_6px_6px_-3px_rgba(0,0,0,0.06),0px_12px_12px_-6px_rgba(0,0,0,0.06),0px_24px_24px_-12px_rgba(0,0,0,0.06)] dark:shadow-none">
+            <div className="relative overflow-hidden rounded-sm border border-border bg-card p-5 sm:p-6 space-y-5 shadow-md dark:shadow-none">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -inset-6 grid-paper opacity-30 ambient-grid-motion"
@@ -349,6 +334,7 @@ export function Hero({
                         <button
                           key={item.id}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => {
                             setSpecimenId(item.id);
                             setCurveTick((t) => t + 1);
@@ -404,7 +390,7 @@ export function Hero({
                           >
                             {copied && (
                               <span className="inline-flex size-5 items-center justify-center rounded-full bg-card/90 text-foreground shadow-xs">
-                                <span className="size-3" aria-hidden="true">✓</span>
+                                <Check className="size-3 text-foreground" aria-hidden="true" />
                               </span>
                             )}
                           </div>
@@ -421,7 +407,7 @@ export function Hero({
                   <div className="bg-muted/45 p-3 space-y-2">
                     <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
                       <span className="flex items-center gap-1">
-                        <span className="size-3 text-accent" aria-hidden="true">▶</span>
+                        <Play className="size-3 text-accent" aria-hidden="true" />
                         Easing Curve
                       </span>
                       <button
@@ -430,7 +416,7 @@ export function Hero({
                         aria-label="Replay motion curve preview"
                         className="inline-flex items-center gap-1 border border-border bg-card px-1.5 py-0.5 text-[11px] text-foreground hover:border-accent/60 transition-colors cursor-pointer tabular-nums"
                       >
-                        <span className="size-2.5 text-accent" aria-hidden="true">▶</span>
+                        <Play className="size-2.5 text-accent" aria-hidden="true" />
                         {specimen.durationMs}ms
                       </button>
                     </div>
@@ -495,7 +481,7 @@ export function Hero({
                   <div className="bg-muted/45 p-3 space-y-2">
                     <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
                       <span className="flex items-center gap-1">
-                        <span className="size-3 text-accent" aria-hidden="true">◐</span>
+                        <Contrast className="size-3 text-accent" aria-hidden="true" />
                         WCAG Audit
                       </span>
                       <span className="text-success font-semibold tabular-nums">100% AA</span>

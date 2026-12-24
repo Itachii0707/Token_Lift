@@ -20,7 +20,7 @@ export async function POST(req: Request) {
       httpOnly: true,
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 365,
+      maxAge: 60 * 60 * 24 * 30,
       secure: isHttps,
     });
   }
@@ -39,7 +39,7 @@ export async function GET(req: Request) {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
-    maxAge: 60 * 60 * 24 * 365,
+    maxAge: 60 * 60 * 24 * 30,
     secure: isHttps,
   });
   return res;

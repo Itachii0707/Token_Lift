@@ -26,7 +26,7 @@ export function ResultFigmaTab({ figma, copiedKey, onCopy }: ResultFigmaTabProps
       >
         <Card className="p-6 space-y-4 h-full">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-accent">Import into Figma</p>
+          <p className="font-mono text-xs uppercase text-accent">Import into Figma</p>
           <Badge variant="success">Free Starter Plan Ready · No Login</Badge>
         </div>
         <h3 className="font-display text-3xl text-foreground">Tokenlift Figma Plugin</h3>
@@ -46,7 +46,7 @@ export function ResultFigmaTab({ figma, copiedKey, onCopy }: ResultFigmaTabProps
           <li>
             Upload or paste <code className="font-mono text-foreground">figma-payload.json</code> to
             generate single-mode Color/Spacing variables, Swatch Board, Text Styles, Shadow Effect
-            Styles, Auto-Layout frames, and SVG icons.
+            Styles, Auto-Layout frames, component state sets, and SVG icons.
           </li>
         </ol>
         <div className="flex flex-wrap gap-2 pt-2">
@@ -95,6 +95,12 @@ export function ResultFigmaTab({ figma, copiedKey, onCopy }: ResultFigmaTabProps
           {figma.variables.filter((v) => v.type === 'FLOAT').length} spacing/radius variables ·{' '}
           {figma.textStyles.length} text styles · {figma.effectStyles?.length ?? 0} effect styles ·{' '}
           {figma.frames.length} Auto-Layout frames · {figma.icons.length} vector icons
+          {figma.variableCollections && figma.variableCollections.length > 1
+            ? ` · ${figma.variableCollections.length} variable collections (${figma.variableCollections.map((c) => c.mode).join(' + ')})`
+            : ''}
+          {figma.componentSets && figma.componentSets.length > 0
+            ? ` · ${figma.componentSets.length} component state sets`
+            : ''}
         </p>
         <pre className="overflow-x-auto text-xs font-mono text-foreground max-h-[420px] rounded-sm bg-muted/35 p-3">
           {payloadJson}

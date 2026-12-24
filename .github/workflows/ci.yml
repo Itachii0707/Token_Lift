@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, test, build, accuracy
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build workspace packages and web app
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+
+      - name: Deterministic accuracy report (lint + self-drift gate)
+        run: npm run accuracy-report
+
+      - name: Production dependency audit
+        # Fails on critical advisories. High-severity cheerio/parse5 DoS advisories are
+        # tracked separately: latest cheerio (1.2) still pins parse5 ^7; mitigation in
+        # place is streaming size caps before parse. Tighten to --audit-level=high once
+        # cheerio ships a parse5 8 based release.
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: Build worker Docker image
+        run: docker build -f apps/worker/Dockerfile -t tokenlift-worker:ci .
+
+      - name: Build web Docker image
+        run: docker build -f apps/web/Dockerfile -t tokenlift-web:ci .

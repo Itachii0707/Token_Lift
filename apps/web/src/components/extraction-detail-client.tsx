@@ -200,13 +200,39 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
       void fetchLatest();
     }
 
-    const pollTimer = setInterval(fetchLatest, 2500);
+    // SSE is the primary transport. Polling runs only as a backoff fallback
+    // when the stream errors, and stops as soon as a terminal event arrives.
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryCount = 0;
+    let es: EventSource | null = null;
 
-    const es =
-      typeof EventSource !== 'undefined'
-        ? new EventSource(`/api/extractions/${record.id}/events`)
-        : null;
-    if (es) {
+    const startFallbackPolling = () => {
+      if (fallbackTimer || cancelled) return;
+      const delay = Math.min(8000, 2000 * 2 ** Math.min(retryCount, 2));
+      fallbackTimer = setTimeout(async () => {
+        fallbackTimer = null;
+        await fetchLatest();
+        if (!cancelled && !es) {
+          retryCount += 1;
+          openStream();
+        }
+      }, delay);
+    };
+
+    const openStream = () => {
+      if (cancelled || typeof EventSource === 'undefined') {
+        startFallbackPolling();
+        return;
+      }
+      es?.close();
+      es = new EventSource(`/api/extractions/${record.id}/events`);
+      es.onopen = () => {
+        retryCount = 0;
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+      };
       es.onmessage = async (event) => {
         try {
           const data = JSON.parse(event.data) as ExtractionProgressEvent;
@@ -221,8 +247,10 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
           }));
 
           if (data.status === 'done' || data.status === 'failed') {
-            es.close();
-            clearInterval(pollTimer);
+            es?.close();
+            es = null;
+            if (fallbackTimer) clearTimeout(fallbackTimer);
+            fallbackTimer = null;
             await fetchLatest();
           }
         } catch {
@@ -230,14 +258,18 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
         }
       };
       es.onerror = () => {
-        void fetchLatest();
+        es?.close();
+        es = null;
+        startFallbackPolling();
       };
-    }
+    };
+
+    openStream();
 
     return () => {
       cancelled = true;
       clearInterval(timer);
-      clearInterval(pollTimer);
+      if (fallbackTimer) clearTimeout(fallbackTimer);
       es?.close();
     };
   }, [record.id, record.status, isTerminal, router]);
@@ -252,6 +284,7 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
           </div>
         )}
         <ResultView
+          syncUrl
           extractionId={record.id}
           tokens={record.tokens}
           markdown={record.markdown}

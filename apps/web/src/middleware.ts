@@ -28,7 +28,7 @@ export async function middleware(request: NextRequest) {
         httpOnly: true,
         sameSite: 'lax',
         path: '/',
-        maxAge: 60 * 60 * 24 * 365,
+        maxAge: 60 * 60 * 24 * 30,
         secure: isHttps,
       });
     }

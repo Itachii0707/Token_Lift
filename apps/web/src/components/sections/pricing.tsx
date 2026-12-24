@@ -1,5 +1,6 @@
 'use client';
 
+import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 
@@ -76,7 +77,7 @@ export function Pricing() {
               <div
                 className={`rounded-sm border border-border bg-card p-8 sm:p-10 h-full flex flex-col ${
                   plan.popular
-                    ? 'ring-1 ring-accent shadow-[0px_12px_24px_-6px_rgba(0,0,0,0.08)]'
+                    ? 'ring-1 ring-accent shadow-lg'
                     : ''
                 }`}
               >
@@ -85,7 +86,7 @@ export function Pricing() {
                     {plan.name}
                   </h3>
                   {plan.popular && (
-                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-sm border border-accent/30 bg-accent/8 px-2.5 py-0.5 font-mono text-xs text-accent uppercase tracking-[0.12em]">
+                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-sm border border-accent/30 bg-accent/8 px-2.5 py-0.5 font-mono text-xs text-accent uppercase">
                       Default Open Mode
                     </span>
                   )}
@@ -105,7 +106,7 @@ export function Pricing() {
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex items-start gap-3 font-mono text-xs text-muted-foreground">
                       <span className="mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/5 text-accent">
-                        ✓
+                        <Check className="size-3" aria-hidden="true" />
                       </span>
                       <span className="leading-relaxed">{feature}</span>
                     </li>
@@ -113,7 +114,7 @@ export function Pricing() {
                 </ul>
                 <Link
                   href={plan.href}
-                  className={`inline-flex h-11 w-full items-center justify-center rounded-sm font-mono text-xs uppercase tracking-[0.14em] transition-all duration-150 active:scale-[0.985] ${
+                  className={`inline-flex h-11 w-full items-center justify-center rounded-sm font-mono text-xs uppercase transition-all duration-150 active:scale-[0.985] ${
                     plan.popular
                       ? 'bg-accent text-accent-foreground hover:opacity-90'
                       : 'border border-border bg-card text-foreground hover:bg-muted/70'

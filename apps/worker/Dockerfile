@@ -3,7 +3,7 @@ FROM mcr.microsoft.com/playwright:v1.52.0-noble
 WORKDIR /app
 
 # Copy workspace manifests first for layer caching
-COPY package.json tsconfig.base.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/extractor/package.json packages/extractor/tsconfig.json ./packages/extractor/
 COPY apps/worker/package.json apps/worker/tsconfig.json ./apps/worker/
 

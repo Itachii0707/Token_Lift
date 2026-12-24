@@ -1,7 +1,22 @@
 import { z } from 'zod';
+import type { BrandIdentity } from './brand.js';
+import type { VisualAuditResult } from './visual-audit.js';
+import type { DesignMdLintResult } from './design-md-lint.js';
 
 export const ViewportKindSchema = z.enum(['desktop', 'mobile']);
 export type ViewportKind = z.infer<typeof ViewportKindSchema>;
+
+export interface BrowserExtractionOptions {
+  locale?: string;
+  timezone?: string;
+  acceptLanguage?: string;
+  extraHeaders?: Record<string, string>;
+  cookie?: string;
+  cdpEndpoint?: string;
+  browser?: 'chromium' | 'firefox';
+  slow?: boolean;
+  sitemap?: boolean;
+}
 
 export const ColorRoleSchema = z.enum([
   'surface-primary',
@@ -24,6 +39,29 @@ export interface TokenProvenance {
   inheritedBy: string[];
 }
 
+export type TokenEvidenceKind = 'computed' | 'css-declared' | 'inferred' | 'default';
+
+export interface TokenEvidence {
+  kind: TokenEvidenceKind;
+  confidence: number;
+  selector?: string;
+  cssProperty?: string;
+  sourcePage?: string;
+  reason?: string;
+}
+
+export interface ContrastPairSample {
+  foregroundHex: string;
+  backgroundHex: string;
+  foregroundAlpha: number;
+  backgroundAlpha: number;
+  selectorHint: string;
+  sourcePage?: string;
+  state?: 'default' | 'hover' | 'focus' | 'active' | 'disabled';
+  context: 'text' | 'button' | 'link' | 'surface';
+  count: number;
+}
+
 export interface ColorToken {
   name: string;
   role: ColorRole;
@@ -35,6 +73,11 @@ export interface ColorToken {
   sourcePage?: string;
   sourcePages?: string[];
   provenance?: TokenProvenance;
+  alpha?: number;
+  confidence?: number;
+  evidenceKind?: TokenEvidenceKind;
+  evidence?: TokenEvidence;
+  runnerUp?: { hex: string; role?: ColorRole; reason: string };
 }
 
 export interface GradientToken {
@@ -58,6 +101,7 @@ export interface TypographyToken {
   sourcePage?: string;
   sourcePages?: string[];
   provenance?: TokenProvenance;
+  evidenceKind?: TokenEvidenceKind;
   breakpoint?: 'desktop' | 'mobile' | 'shared';
 }
 
@@ -162,7 +206,28 @@ export interface MotionAuditSummary {
   compositorOnlyCount: number;
   layoutTriggeringCount: number;
   prefersReducedMotionSupported: boolean;
+  declaredAnimationCount?: number;
   notes: string[];
+}
+
+export interface ThemeMatrixDelta {
+  token: string;
+  light?: string;
+  dark?: string;
+  desktop?: string;
+  mobile?: string;
+}
+
+export interface ThemeMatrix {
+  themes: Array<'light' | 'dark'>;
+  viewports: ViewportKind[];
+  deltas: ThemeMatrixDelta[];
+}
+
+export interface ComponentStateMatrixEntry {
+  elementType: 'button' | 'link' | 'input' | 'card' | 'nav-item';
+  selectorHint: string;
+  states: Record<'default' | 'hover' | 'active' | 'focus', Record<string, string>>;
 }
 
 export interface InteractionDelta {
@@ -257,6 +322,9 @@ export interface WcagContrastPair {
   aaaNormal: boolean;
   aaLarge: boolean;
   suggestion?: string;
+  state?: 'default' | 'hover' | 'focus' | 'active' | 'disabled';
+  estimated?: boolean;
+  selectorHint?: string;
 }
 
 export interface WcagAuditSummary {
@@ -264,6 +332,10 @@ export interface WcagAuditSummary {
   passedCount: number;
   totalChecked: number;
   pairs: WcagContrastPair[];
+  auditVersion?: 2;
+  measuredPairsCount?: number;
+  estimatedPairsCount?: number;
+  measuredScorePct?: number | null;
 }
 
 export interface DesignFinding {
@@ -292,6 +364,12 @@ export interface CssTelemetryStats {
   uniqueColorCount: number;
   uniqueFontSizeCount: number;
   maxZIndex: number;
+  cssCoveragePct?: number | null;
+  unusedCssBytes?: number;
+  unusedCssPct?: number | null;
+  orphanedCustomProperties?: number;
+  shadowRootsScanned?: number;
+  declaredAnimationCount?: number;
 }
 
 export interface UiStyleProfile {
@@ -358,16 +436,29 @@ export interface TokensPayload {
     viewports: ViewportKind[];
     pagesScanned: string[];
     stylesheetsLoaded: number;
+    captureTier?: 'rich' | 'safe-mode' | 'static' | 'manual';
+    browserEngine?: 'chromium' | 'firefox';
+    locale?: string;
+    authoredVariables?: Record<string, string>;
+    shadowRootsScanned?: number;
+    warnings?: string[];
+    evidenceVersion?: 2;
   };
   colors: ColorToken[];
   gradients: GradientToken[];
   cssVariables: Record<string, string>;
+  cssVariableScopes?: Record<string, Record<string, string>>;
   fonts: {
     families: string[];
     fontFiles: string[];
     fontDescriptors?: FontFaceDescriptor[];
     scale: TypographyToken[];
     modularRatio?: number;
+    h1ToBodyRatio?: number;
+    loadedFamilies?: string[];
+    unloadedFamilies?: string[];
+    fontStatuses?: Array<{ family: string; weight?: string; style?: string; status: string }>;
+    renderedFamilies?: Array<{ family: string; glyphCount: number; isLocal: boolean }>;
   };
   layout: {
     baseGridPx: number;
@@ -393,6 +484,7 @@ export interface TokensPayload {
     motionAudit?: MotionAuditSummary;
   };
   components: ComponentBlueprint[];
+  componentStateMatrix?: ComponentStateMatrixEntry[];
   componentLibrary?: ComponentLibrary[];
   pageSpecs?: PageSpec[];
   responsiveMap?: ResponsiveMap;
@@ -402,6 +494,11 @@ export interface TokensPayload {
   darkModeColors?: ColorToken[];
   images: ImageMetric[];
   vision?: VisionAnalysis;
+  visualAudit?: VisualAuditResult;
+  designMdLint?: DesignMdLintResult;
+  brand?: BrandIdentity;
+  themeMatrix?: ThemeMatrix;
+  domStructure?: Record<string, unknown>;
   synthesis: SynthesisResult;
 }
 
@@ -452,12 +549,33 @@ export interface FigmaFrameNode {
   }>;
 }
 
+export interface FigmaVariableCollection {
+  name: string;
+  mode: 'light' | 'dark';
+  variables: FigmaStyleVariable[];
+}
+
+export interface FigmaComponentSet {
+  name: string;
+  kind: string;
+  states: string[];
+}
+
 export interface FigmaPayload {
-  schemaVersion: '1.0.0' | '1.1.0';
+  schemaVersion: '1.0.0' | '1.1.0' | '1.2.0';
   sourceUrl: string;
   title: string;
   generatedAt: string;
+  description?: string;
   variables: FigmaStyleVariable[];
+  variableCollections?: FigmaVariableCollection[];
+  componentSets?: FigmaComponentSet[];
+  capabilities?: {
+    darkMode: boolean;
+    componentStates: boolean;
+    iconCount: number;
+    frameCount: number;
+  };
   textStyles: FigmaTextStyle[];
   effectStyles?: FigmaEffectStyle[];
   frames: FigmaFrameNode[];

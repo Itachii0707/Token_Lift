@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { runExtractionPipeline, type ExtractionProgressEvent, type ViewportKind } from '@tokenlift/extractor';
+import { runExtractionPipeline, type BrowserExtractionOptions, type ExtractionProgressEvent, type ViewportKind } from '@tokenlift/extractor';
 import { Worker, type Job } from 'bullmq';
 import IORedis from 'ioredis';
 
@@ -8,13 +8,38 @@ export interface ExtractionJobData {
   userId: string;
   url: string;
   viewports: ViewportKind[];
+  maxPages?: number;
+  safeMode?: boolean;
+  browserOptions?: BrowserExtractionOptions;
 }
 
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
+if (!/^rediss?:\/\//i.test(REDIS_URL)) {
+  throw new Error('REDIS_URL must start with redis:// or rediss://');
+}
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-const MAX_PAGES = Number(process.env.EXTRACTION_MAX_PAGES || '5');
-const JOB_TIMEOUT_MS = Number(process.env.EXTRACTION_TIMEOUT_MS || '180000');
+
+function parseIntEnv(name: string, fallback: number, min: number, max: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) {
+    console.warn(`[tokenlift-worker] Ignoring non-numeric ${name}=${raw}; using ${fallback}`);
+    return fallback;
+  }
+  const clamped = Math.min(max, Math.max(min, Math.floor(parsed)));
+  if (clamped !== parsed) {
+    console.warn(`[tokenlift-worker] Clamped ${name}=${raw} to ${clamped} (allowed ${min}-${max})`);
+  }
+  return clamped;
+}
+
+const MAX_PAGES = parseIntEnv('EXTRACTION_MAX_PAGES', 5, 1, 10);
+const JOB_TIMEOUT_MS = parseIntEnv('EXTRACTION_TIMEOUT_MS', 180_000, 5_000, 900_000);
+const WORKER_CONCURRENCY = parseIntEnv('WORKER_CONCURRENCY', 2, 1, 16);
+const HEARTBEAT_MS = parseIntEnv('WORKER_HEARTBEAT_MS', 30_000, 5_000, 300_000);
+const ORPHAN_RECOVERY_INTERVAL_MS = parseIntEnv('ORPHAN_RECOVERY_INTERVAL_MS', 300_000, 30_000, 3_600_000);
 
 const connection = new IORedis(REDIS_URL, { maxRetriesPerRequest: null });
 const publisher = new IORedis(REDIS_URL, { maxRetriesPerRequest: null });
@@ -59,7 +84,7 @@ function toPlainLanguageError(err: unknown): string {
 }
 
 async function processJob(job: Job<ExtractionJobData>): Promise<void> {
-  const { extractionId, userId, url, viewports } = job.data;
+  const { extractionId, userId, url, viewports, maxPages, safeMode, browserOptions } = job.data;
 
   await emitProgress({
     extractionId,
@@ -71,18 +96,41 @@ async function processJob(job: Job<ExtractionJobData>): Promise<void> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error('Job exceeded timeout')), JOB_TIMEOUT_MS);
 
+  let lastStep = 'Starting extraction';
+  let lastProgress = 5;
+  // Heartbeat updates updated_at (via the Supabase trigger) and keeps SSE clients
+  // informed so orphan recovery never mistakes a long extraction for a dead worker.
+  const heartbeat = setInterval(() => {
+    void emitProgress({
+      extractionId,
+      status: 'running',
+      step: lastStep,
+      progress: lastProgress,
+    });
+  }, HEARTBEAT_MS);
+
   try {
     const result = await Promise.race([
       runExtractionPipeline(
         url,
         viewports,
         async (step, progress) => {
+          lastStep = step;
+          lastProgress = progress;
+          await job.updateProgress(progress).catch(() => {});
           await emitProgress({ extractionId, status: 'running', step, progress });
         },
-        MAX_PAGES
+        Math.min(10, Math.max(1, maxPages ?? MAX_PAGES)),
+        { forceSafeMode: safeMode, browserOptions, signal: controller.signal }
       ),
       new Promise<never>((_, reject) => {
-        controller.signal.addEventListener('abort', () => reject(controller.signal.reason));
+        if (controller.signal.aborted) {
+          reject(controller.signal.reason);
+          return;
+        }
+        controller.signal.addEventListener('abort', () => reject(controller.signal.reason), {
+          once: true,
+        });
       }),
     ]);
 
@@ -98,6 +146,15 @@ async function processJob(job: Job<ExtractionJobData>): Promise<void> {
       if (!uploadError) {
         screenshotPath = storagePath;
       }
+    }
+    if (supabase && result.mobileScreenshot) {
+      await supabase.storage
+        .from('screenshots')
+        .upload(`${userId}/${extractionId}/mobile.png`, result.mobileScreenshot, {
+          contentType: 'image/png',
+          upsert: true,
+        })
+        .catch(() => {});
     }
 
     if (supabase) {
@@ -146,6 +203,7 @@ async function processJob(job: Job<ExtractionJobData>): Promise<void> {
     }
   } finally {
     clearTimeout(timer);
+    clearInterval(heartbeat);
   }
 }
 
@@ -181,24 +239,61 @@ async function recoverOrphanedExtractions(): Promise<void> {
 
 const worker = new Worker<ExtractionJobData>('extraction-jobs', processJob, {
   connection,
-  concurrency: 2,
+  concurrency: WORKER_CONCURRENCY,
 });
 
+let orphanRecoveryRunning = false;
+async function safeRecoverOrphanedExtractions(): Promise<void> {
+  if (orphanRecoveryRunning) return;
+  orphanRecoveryRunning = true;
+  try {
+    await recoverOrphanedExtractions();
+  } finally {
+    orphanRecoveryRunning = false;
+  }
+}
+
+const orphanTimer = setInterval(() => {
+  void safeRecoverOrphanedExtractions();
+}, ORPHAN_RECOVERY_INTERVAL_MS);
+orphanTimer.unref();
+
 worker.on('ready', async () => {
-  console.log('[tokenlift-worker] Ready and listening on extraction-jobs');
-  await recoverOrphanedExtractions();
+  console.log(
+    `[tokenlift-worker] Ready and listening on extraction-jobs (concurrency=${WORKER_CONCURRENCY}, timeout=${JOB_TIMEOUT_MS}ms)`
+  );
+  await safeRecoverOrphanedExtractions();
+});
+
+worker.on('error', (err) => {
+  console.error('[tokenlift-worker] Worker error:', err.message);
 });
 
 worker.on('failed', (job, err) => {
   console.error(`[tokenlift-worker] Job ${job?.id} failed:`, err.message);
 });
 
-const shutdown = async () => {
-  await worker.close();
-  await connection.quit();
-  await publisher.quit();
-  process.exit(0);
+let shuttingDown = false;
+const shutdown = async (signal: string) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[tokenlift-worker] ${signal} received; draining active jobs...`);
+  const forceExit = setTimeout(() => {
+    console.error('[tokenlift-worker] Graceful shutdown timed out; forcing exit.');
+    process.exit(1);
+  }, 15_000);
+  forceExit.unref();
+  clearInterval(orphanTimer);
+  try {
+    await worker.close();
+    await Promise.allSettled([connection.quit(), publisher.quit()]);
+  } catch (err) {
+    console.error('[tokenlift-worker] Error while shutting down:', err);
+  } finally {
+    clearTimeout(forceExit);
+    process.exit(0);
+  }
 };
 
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));

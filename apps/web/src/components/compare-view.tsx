@@ -1,6 +1,6 @@
 'use client';
 
-import { buildWcagAudit, type TokensPayload } from '@tokenlift/extractor/browser';
+import { buildWcagAudit, colorDifference, computeDriftScore, normalizeColor, type TokensPayload } from '@tokenlift/extractor/browser';
 import { ArrowLeftRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useId, useMemo, useState } from 'react';
@@ -24,6 +24,22 @@ export function CompareView({ items }: { items: CompareItem[] }) {
 
   const left = items.find((i) => i.id === leftId);
   const right = items.find((i) => i.id === rightId);
+
+  const drift = useMemo(
+    () => (left && right ? computeDriftScore(left.tokens, right.tokens) : null),
+    [left, right]
+  );
+
+  const colorMatches = useMemo(() => {
+    if (!left || !right) return [];
+    return left.tokens.colors.slice(0, 6).map((a) => {
+      const b = right.tokens.colors.find((c) => c.role === a.role);
+      const na = normalizeColor(a.hex);
+      const nb = b ? normalizeColor(b.hex) : null;
+      const deltaE = na && nb ? Math.round(colorDifference(na, nb) * 100) / 100 : null;
+      return { role: a.role, left: a.hex, right: b?.hex, deltaE };
+    });
+  }, [left, right]);
 
   const metrics = useMemo(() => {
     if (!left || !right) return [];
@@ -92,7 +108,7 @@ export function CompareView({ items }: { items: CompareItem[] }) {
         <div className="space-y-1.5">
           <label
             htmlFor={leftSelectId}
-            className="font-mono text-xs uppercase tracking-[0.16em] text-muted-foreground"
+            className="font-mono text-xs uppercase text-muted-foreground"
           >
             Left System (A)
           </label>
@@ -133,7 +149,7 @@ export function CompareView({ items }: { items: CompareItem[] }) {
         <div className="space-y-1.5">
           <label
             htmlFor={rightSelectId}
-            className="font-mono text-xs uppercase tracking-[0.16em] text-muted-foreground"
+            className="font-mono text-xs uppercase text-muted-foreground"
           >
             Right System (B)
           </label>
@@ -151,6 +167,41 @@ export function CompareView({ items }: { items: CompareItem[] }) {
           </select>
         </div>
       </div>
+
+      {drift && (
+        <Card className="p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-xs uppercase text-muted-foreground">Token drift score</span>
+            <Badge variant={drift.score <= 10 ? 'success' : 'accent'}>
+              {drift.score}/100 · {drift.changes.length} change(s)
+            </Badge>
+          </div>
+          {colorMatches.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left font-mono text-xs tabular-nums">
+                <thead>
+                  <tr className="border-b border-border text-muted-foreground">
+                    <th className="pb-2 font-normal">Role</th>
+                    <th className="pb-2 font-normal">A</th>
+                    <th className="pb-2 font-normal">B</th>
+                    <th className="pb-2 font-normal">ΔE (CIEDE2000)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {colorMatches.map((m) => (
+                    <tr key={m.role} className="font-hover-row">
+                      <td className="py-2 text-foreground">{m.role}</td>
+                      <td className="py-2">{m.left}</td>
+                      <td className="py-2">{m.right ?? '—'}</td>
+                      <td className="py-2">{m.deltaE ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
 
       {left && right && (
         <>
@@ -174,7 +225,7 @@ export function CompareView({ items }: { items: CompareItem[] }) {
                 </div>
 
                 <div className="space-y-2">
-                  <p className="font-mono text-xs uppercase tracking-[0.16em] text-muted-foreground">
+                  <p className="font-mono text-xs uppercase text-muted-foreground">
                     Palette
                   </p>
                   <div className="grid grid-cols-6 gap-1.5">
@@ -194,7 +245,7 @@ export function CompareView({ items }: { items: CompareItem[] }) {
                 </div>
 
                 <div className="space-y-2 text-xs font-mono tabular-nums">
-                  <p className="uppercase tracking-[0.16em] text-muted-foreground">
+                  <p className="uppercase text-muted-foreground">
                     Typography &amp; Grid
                   </p>
                   <p>Fonts: {entry.tokens.fonts.families.join(', ') || 'system-ui'}</p>
@@ -211,7 +262,7 @@ export function CompareView({ items }: { items: CompareItem[] }) {
                 </div>
 
                 <div className="space-y-2 text-xs font-mono">
-                  <p className="uppercase tracking-[0.16em] text-muted-foreground">
+                  <p className="uppercase text-muted-foreground">
                     Motion &amp; Components
                   </p>
                   <p>
@@ -232,7 +283,7 @@ export function CompareView({ items }: { items: CompareItem[] }) {
             transition={{ duration: 0.25, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
           >
             <Card className="p-6 space-y-4">
-              <p className="font-mono text-xs uppercase tracking-[0.18em] text-accent">
+              <p className="font-mono text-xs uppercase text-accent">
                 Quantitative Spec Diff
               </p>
               <div className="overflow-x-auto">

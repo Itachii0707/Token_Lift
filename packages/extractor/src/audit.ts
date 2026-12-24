@@ -1,5 +1,7 @@
+import { compositeOver, normalizeColor } from './color.js';
 import type {
   ColorToken,
+  ContrastPairSample,
   CssTelemetryStats,
   DesignFinding,
   MotionAuditSummary,
@@ -31,7 +33,7 @@ export function relativeLuminance(hex: string): number | null {
   if (!rgb) return null;
   const lin = rgb.map((ch) => {
     const s = ch / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
   });
   return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
 }
@@ -48,10 +50,99 @@ export function contrastRatio(hexA: string, hexB: string): number {
   return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
 }
 
+function makePair(
+  id: string,
+  label: string,
+  fg: string,
+  bg: string,
+  options?: { state?: WcagContrastPair['state']; estimated?: boolean; selectorHint?: string }
+): WcagContrastPair {
+  const ratio = contrastRatio(fg, bg);
+  const aaNormal = ratio >= 4.5;
+  const aaaNormal = ratio >= 7.0;
+  const aaLarge = ratio >= 3.0;
+  return {
+    id,
+    pairLabel: label,
+    foregroundHex: fg,
+    backgroundHex: bg,
+    ratio,
+    aaNormal,
+    aaaNormal,
+    aaLarge,
+    suggestion: aaNormal
+      ? undefined
+      : `Ratio ${ratio}:1 falls below WCAG 4.5:1 AA normal text. Darken or lighten foreground relative to ${bg}.`,
+    ...(options?.state ? { state: options.state } : {}),
+    ...(options?.estimated ? { estimated: true } : {}),
+    ...(options?.selectorHint ? { selectorHint: options.selectorHint } : {}),
+  };
+}
+
+function summarizePairs(pairs: WcagContrastPair[]): WcagAuditSummary {
+  const passedCount = pairs.filter((p) => p.aaNormal).length;
+  const totalChecked = pairs.length;
+  const scorePct = totalChecked > 0 ? Math.round((passedCount / totalChecked) * 100) : 100;
+  const measured = pairs.filter((p) => !p.estimated);
+  const measuredPassed = measured.filter((p) => p.aaNormal).length;
+  return {
+    scorePct,
+    passedCount,
+    totalChecked,
+    pairs,
+    auditVersion: 2,
+    measuredPairsCount: measured.length,
+    estimatedPairsCount: pairs.length - measured.length,
+    measuredScorePct:
+      measured.length > 0 ? Math.round((measuredPassed / measured.length) * 100) : null,
+  };
+}
+
 /**
- * Builds a Dembrandt-style WCAG AA/AAA contrast audit matrix over core semantic color pairings.
+ * Builds a WCAG 2.2 AA/AAA contrast audit. When real DOM contrast samples are supplied,
+ * every pair comes from an actually rendered foreground/background combination (with
+ * alpha flattened over its backdrop). Otherwise falls back to semantic role pairs that
+ * are explicitly marked `estimated: true`.
  */
-export function buildWcagAudit(colors: ColorToken[]): WcagAuditSummary {
+export function buildWcagAudit(
+  colors: ColorToken[],
+  samples?: ContrastPairSample[]
+): WcagAuditSummary {
+  if (samples && samples.length > 0) {
+    const grouped = new Map<string, { sample: ContrastPairSample; count: number }>();
+    for (const sample of samples) {
+      const key = `${sample.foregroundHex}:${sample.backgroundHex}:${sample.foregroundAlpha}:${sample.backgroundAlpha}:${sample.state ?? 'default'}`;
+      const prev = grouped.get(key);
+      if (prev) prev.count += sample.count;
+      else grouped.set(key, { sample, count: sample.count });
+    }
+
+    const pairs = Array.from(grouped.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 30)
+      .map(({ sample, count }, idx) => {
+        const bgNorm = normalizeColor(sample.backgroundHex);
+        const fgNorm = normalizeColor(sample.foregroundHex);
+        if (!bgNorm || !fgNorm) return null;
+        const white = normalizeColor('#ffffff')!;
+        const bg =
+          sample.backgroundAlpha < 1
+            ? compositeOver({ ...bgNorm, alpha: sample.backgroundAlpha }, white)
+            : bgNorm;
+        const fg =
+          sample.foregroundAlpha < 1 ? compositeOver({ ...fgNorm, alpha: sample.foregroundAlpha }, bg) : fgNorm;
+        const state = sample.state ?? 'default';
+        const label = `${sample.context} (${fg.hex} / ${bg.hex})${state !== 'default' ? ` [${state}]` : ''}`;
+        return makePair(`dom-${idx + 1}`, label, fg.hex, bg.hex, {
+          state,
+          selectorHint: sample.selectorHint,
+        });
+      })
+      .filter((p): p is WcagContrastPair => p !== null);
+
+    if (pairs.length > 0) return summarizePairs(pairs);
+  }
+
   const findRole = (role: ColorToken['role']) => colors.find((c) => c.role === role)?.hex;
   const surface = findRole('surface-primary') ?? '#ffffff';
   const card = findRole('surface-secondary') ?? surface;
@@ -84,36 +175,9 @@ export function buildWcagAudit(colors: ColorToken[]): WcagAuditSummary {
 
   const pairs: WcagContrastPair[] = candidatePairs
     .filter((p): p is { id: string; label: string; fg: string; bg: string } => Boolean(p.fg && p.bg))
-    .map((p) => {
-      const ratio = contrastRatio(p.fg, p.bg);
-      const aaNormal = ratio >= 4.5;
-      const aaaNormal = ratio >= 7.0;
-      const aaLarge = ratio >= 3.0;
-      return {
-        id: p.id,
-        pairLabel: p.label,
-        foregroundHex: p.fg,
-        backgroundHex: p.bg,
-        ratio,
-        aaNormal,
-        aaaNormal,
-        aaLarge,
-        suggestion: aaNormal
-          ? undefined
-          : `Ratio ${ratio}:1 falls below WCAG 4.5:1 AA normal text. Darken or lighten foreground relative to ${p.bg}.`,
-      };
-    });
+    .map((p) => makePair(p.id, p.label, p.fg, p.bg, { estimated: true }));
 
-  const passedCount = pairs.filter((p) => p.aaNormal).length;
-  const totalChecked = pairs.length;
-  const scorePct = totalChecked > 0 ? Math.round((passedCount / totalChecked) * 100) : 100;
-
-  return {
-    scorePct,
-    passedCount,
-    totalChecked,
-    pairs,
-  };
+  return summarizePairs(pairs);
 }
 
 function rgbDistance(hexA: string, hexB: string): number {
@@ -138,7 +202,7 @@ export function buildDesignFindings(input: {
 }): DesignFinding[] {
   const findings: DesignFinding[] = [];
 
-  for (const pair of input.wcagAudit.pairs) {
+  for (const pair of input.wcagAudit.pairs.filter((p) => !p.estimated)) {
     if (!pair.aaNormal) {
       findings.push({
         id: `finding-wcag-${pair.id}`,

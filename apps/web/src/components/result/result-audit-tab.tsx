@@ -70,6 +70,11 @@ export function ResultAuditTab({ tokens, wcagAudit, findings }: ResultAuditTabPr
               <Badge variant={wcagAudit.scorePct >= 80 ? 'success' : 'accent'}>
                 {wcagAudit.scorePct}% AA Passed ({wcagAudit.passedCount}/{wcagAudit.totalChecked})
               </Badge>
+              {wcagAudit.auditVersion === 2 ? (
+                <Badge variant="muted">
+                  {wcagAudit.measuredPairsCount ?? 0} measured · {wcagAudit.estimatedPairsCount ?? 0} estimated
+                </Badge>
+              ) : null}
             </div>
           </div>
 
@@ -82,6 +87,7 @@ export function ResultAuditTab({ tokens, wcagAudit, findings }: ResultAuditTabPr
                   <th className="pb-2 font-normal">Ratio</th>
                   <th className="pb-2 font-normal">WCAG AA</th>
                   <th className="pb-2 font-normal">AAA</th>
+                  <th className="pb-2 font-normal">Evidence</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -112,6 +118,11 @@ export function ResultAuditTab({ tokens, wcagAudit, findings }: ResultAuditTabPr
                     <td className="py-2.5">
                       <Badge variant={pair.aaaNormal ? 'success' : 'muted'}>
                         {pair.aaaNormal ? 'AAA Pass' : '—'}
+                      </Badge>
+                    </td>
+                    <td className="py-2.5">
+                      <Badge variant={pair.estimated ? 'muted' : 'success'}>
+                        {pair.estimated ? 'Estimated' : 'Measured'}
                       </Badge>
                     </td>
                   </tr>
@@ -173,13 +184,18 @@ export function ResultAuditTab({ tokens, wcagAudit, findings }: ResultAuditTabPr
             <Badge variant="muted">{findings.length} check(s)</Badge>
           </div>
           {findings.length > 0 && (
-            <div className="inline-flex flex-wrap gap-1 rounded-sm border border-border bg-muted/50 p-0.5 font-mono text-[11px]">
+            <div
+              role="group"
+              aria-label="Filter findings by severity"
+              className="inline-flex flex-wrap gap-1 rounded-sm border border-border bg-muted/50 p-0.5 font-mono text-[11px]"
+            >
               {(['all', 'critical', 'warning', 'info'] as const).map((sev) => {
                 const active = severityFilter === sev;
                 return (
                   <button
                     key={sev}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setSeverityFilter(sev)}
                     className={`relative rounded-sm px-2.5 py-1 uppercase transition-colors cursor-pointer ${
                       active
@@ -241,6 +257,87 @@ export function ResultAuditTab({ tokens, wcagAudit, findings }: ResultAuditTabPr
           </div>
         )}
       </Card>
+
+      {tokens.designMdLint && (
+        <Card className="p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="font-display text-3xl text-foreground">DESIGN.md Grounding Lint</h2>
+              <p className="text-xs text-muted-foreground">
+                Every YAML front-matter color and type size checked against measured tokens
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant={tokens.designMdLint.passed ? 'success' : 'destructive'}>
+                {tokens.designMdLint.passed ? 'Grounded' : 'Review needed'}
+              </Badge>
+              <Badge variant="muted" className="tabular-nums">
+                {tokens.designMdLint.score}/100 · {tokens.designMdLint.checkedTokens} checked
+              </Badge>
+            </div>
+          </div>
+          {tokens.designMdLint.issues.length === 0 ? (
+            <p className="font-mono text-xs text-muted-foreground">
+              All emitted DESIGN.md tokens match values observed on the source site.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {tokens.designMdLint.issues.map((issue, idx) => (
+                <li key={`${issue.rule}-${idx}`} className="bg-muted/40 p-3 space-y-1">
+                  <div className="flex items-center gap-2 font-mono text-[11px]">
+                    <Badge variant={issue.level === 'error' ? 'destructive' : 'accent'}>
+                      {issue.level}
+                    </Badge>
+                    <span className="text-muted-foreground">{issue.rule}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground text-pretty">{issue.message}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {(tokens.visualAudit || tokens.brand || tokens.cssStats?.cssCoveragePct != null) && (
+        <Card className="p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-2xl text-foreground">Capture Integrity &amp; Visual Cross-Check</h2>
+            {tokens.cssStats?.cssCoveragePct != null && (
+              <Badge variant="muted">{tokens.cssStats.cssCoveragePct}% CSS covered</Badge>
+            )}
+          </div>
+          {tokens.brand && (
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground border-b border-border pb-3">
+              <Badge variant="accent">Brand identity</Badge>
+              <span>Logo score {tokens.brand.logoScore} ({tokens.brand.logoReason ?? 'none'})</span>
+              {tokens.brand.logoFormat ? <span>· {tokens.brand.logoFormat}</span> : null}
+              {tokens.brand.iconUrls.length > 0 ? <span>· {tokens.brand.iconUrls.length} icon assets</span> : null}
+            </div>
+          )}
+          {tokens.visualAudit && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                <Badge variant={tokens.visualAudit.coveragePct >= 80 ? 'success' : 'accent'}>
+                  {tokens.visualAudit.coveragePct}% visual corroboration
+                </Badge>
+                <span className="text-muted-foreground">
+                  {tokens.visualAudit.gaps.length} gap(s)
+                </span>
+              </div>
+              {tokens.visualAudit.gaps.map((gap) => (
+                <div key={`${gap.category}-${gap.detail}`} className="bg-muted/40 p-3 space-y-1">
+                  <p className="font-mono text-xs font-semibold text-foreground">{gap.category}</p>
+                  <p className="text-xs text-muted-foreground text-pretty">{gap.detail}</p>
+                  <p className="font-mono text-[11px] text-foreground/85">Fix: {gap.recommendation}</p>
+                </div>
+              ))}
+              {tokens.visualAudit.notes.map((note) => (
+                <p key={note} className="font-mono text-[11px] text-muted-foreground">{note}</p>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
       {tokens.darkModeColors && tokens.darkModeColors.length > 0 && (
         <Card className="p-6 space-y-4">

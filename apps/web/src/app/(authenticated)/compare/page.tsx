@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import type { TokensPayload } from '@tokenlift/extractor/browser';
 import { CompareView, type CompareItem } from '@/components/compare-view';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
@@ -7,6 +8,11 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getActiveWorkspaceId } from '@/lib/workspace';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Compare design systems',
+  robots: { index: false, follow: false },
+};
 
 export default async function ComparePage() {
   const openAccess = !isSupabaseConfigured();

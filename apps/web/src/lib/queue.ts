@@ -1,9 +1,30 @@
-import type { ViewportKind } from '@tokenlift/extractor/browser';
+import type { BrowserExtractionOptions, ViewportKind } from '@tokenlift/extractor/browser';
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
+import { parsePositiveInt } from './runtime-config';
 
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
-const RATE_LIMIT_MAX_PER_HOUR = Number(process.env.RATE_LIMIT_MAX_PER_HOUR || '20');
+const RATE_LIMIT_MAX_PER_HOUR = parsePositiveInt(process.env.RATE_LIMIT_MAX_PER_HOUR, 20, {
+  min: 1,
+  max: 10_000,
+});
+const STRICT_RATE_LIMIT = process.env.STRICT_RATE_LIMIT === 'true';
+
+// Atomic check-and-expire: INCR and EXPIRE execute in one Redis round trip,
+// eliminating the race that could leave a bucket with no TTL.
+const RATE_LIMIT_LUA = `
+local current = redis.call('INCR', KEYS[1])
+if current == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2])) end
+local ttl = redis.call('TTL', KEYS[1])
+if ttl < 0 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2])) end
+return current
+`;
+
+const REFUND_LUA = `
+local current = tonumber(redis.call('GET', KEYS[1]) or '0')
+if current > 0 then return redis.call('DECR', KEYS[1]) end
+return 0
+`;
 
 // In-memory fallback rate limiter when Redis is offline
 const memoryBuckets = new Map<string, { count: number; expiresAt: number }>();
@@ -38,6 +59,38 @@ export function createRedisSubscriber(): IORedis {
   return createFastRedis();
 }
 
+export function isRedisConfigured(): boolean {
+  return Boolean(process.env.REDIS_URL?.trim());
+}
+
+/**
+ * Active Redis readiness probe with a bounded timeout. Never throws.
+ */
+export async function pingRedis(timeoutMs = 500): Promise<boolean> {
+  if (!isRedisConfigured()) return false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    const redis = getRedisConnection();
+    if (redis.status === 'wait' || redis.status === 'end') {
+      await redis.connect();
+    }
+    const pong = await Promise.race([
+      redis.ping(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Redis ping timeout')), timeoutMs);
+      }),
+    ]);
+    const ok = pong === 'PONG';
+    redisAvailable = ok;
+    return ok;
+  } catch {
+    redisAvailable = false;
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export function getExtractionQueue(): Queue {
   if (!sharedQueue) {
     sharedQueue = new Queue('extraction-jobs', {
@@ -58,6 +111,9 @@ export async function enqueueExtractionJob(payload: {
   userId: string;
   url: string;
   viewports: ViewportKind[];
+  maxPages?: number;
+  safeMode?: boolean;
+  browserOptions?: BrowserExtractionOptions;
 }): Promise<void> {
   // If we already know Redis is offline, fail fast to allow direct in-process fallback
   if (redisAvailable === false) {
@@ -75,71 +131,90 @@ export async function enqueueExtractionJob(payload: {
   redisAvailable = true;
 }
 
-export async function checkRateLimit(key: string): Promise<{ allowed: boolean; remaining: number }> {
-  // If Redis is confirmed offline, use high-speed in-memory rate limiting
+export async function checkRateLimit(
+  key: string,
+  scope: string = 'extract',
+  max = RATE_LIMIT_MAX_PER_HOUR,
+  windowSeconds = 3600
+): Promise<{ allowed: boolean; remaining: number }> {
+  const bucketKey = `rl:${scope}:${key}`;
   if (redisAvailable === false) {
-    return checkMemoryRateLimit(key);
+    return checkMemoryRateLimit(bucketKey, max, windowSeconds);
   }
 
   try {
     const redis = getRedisConnection();
-    const bucketKey = `rl:extract:${key}`;
-
-    const redisOp = async () => {
-      const current = await redis.incr(bucketKey);
-      if (current === 1) {
-        await redis.expire(bucketKey, 3600);
-      }
-      return current;
-    };
-
     const timeoutOp = new Promise<number>((_, reject) =>
       setTimeout(() => reject(new Error('Redis timeout')), 800)
     );
-
-    const current = await Promise.race([redisOp(), timeoutOp]);
+    const current = await Promise.race([
+      redis.eval(RATE_LIMIT_LUA, 1, bucketKey, String(max), String(windowSeconds)) as Promise<number>,
+      timeoutOp,
+    ]);
     redisAvailable = true;
     return {
-      allowed: current <= RATE_LIMIT_MAX_PER_HOUR,
-      remaining: Math.max(0, RATE_LIMIT_MAX_PER_HOUR - current),
+      allowed: current <= max,
+      remaining: Math.max(0, max - current),
     };
   } catch {
     redisAvailable = false;
-    return checkMemoryRateLimit(key);
+    return checkMemoryRateLimit(bucketKey, max, windowSeconds);
   }
 }
 
-function checkMemoryRateLimit(key: string): { allowed: boolean; remaining: number } {
+/** Per-route rate limit (e.g. rescan, share, versions) using the same atomic script. */
+export async function checkRouteRateLimit(
+  scope: string,
+  key: string,
+  max: number,
+  windowSeconds = 3600
+): Promise<{ allowed: boolean; remaining: number }> {
+  return checkRateLimit(key, scope, max, windowSeconds);
+}
+
+function checkMemoryRateLimit(
+  bucketKey: string,
+  max: number,
+  windowSeconds: number
+): { allowed: boolean; remaining: number } {
+  if (STRICT_RATE_LIMIT) {
+    // Multi-instance deployment without Redis: fail closed rather than allow unbounded traffic.
+    return { allowed: false, remaining: 0 };
+  }
   const now = Date.now();
-  const bucket = memoryBuckets.get(key);
+  // Opportunistic sweep bounds memory growth from attacker-minted bucket keys.
+  if (memoryBuckets.size > 10_000) {
+    for (const [key, entry] of memoryBuckets) {
+      if (entry.expiresAt < now) memoryBuckets.delete(key);
+    }
+  }
+  const bucket = memoryBuckets.get(bucketKey);
   if (!bucket || bucket.expiresAt < now) {
-    memoryBuckets.set(key, { count: 1, expiresAt: now + 3600 * 1000 });
-    return { allowed: true, remaining: RATE_LIMIT_MAX_PER_HOUR - 1 };
+    memoryBuckets.set(bucketKey, { count: 1, expiresAt: now + windowSeconds * 1000 });
+    return { allowed: true, remaining: Math.max(0, max - 1) };
   }
 
   bucket.count += 1;
   return {
-    allowed: bucket.count <= RATE_LIMIT_MAX_PER_HOUR,
-    remaining: Math.max(0, RATE_LIMIT_MAX_PER_HOUR - bucket.count),
+    allowed: bucket.count <= max,
+    remaining: Math.max(0, max - bucket.count),
   };
 }
 
-export async function refundRateLimit(key: string): Promise<void> {
-  const bucket = memoryBuckets.get(key);
+export async function refundRateLimit(key: string, scope: string = 'extract'): Promise<void> {
+  const bucketKey = `rl:${scope}:${key}`;
+  const bucket = memoryBuckets.get(bucketKey);
   if (bucket && bucket.count > 0) {
     bucket.count -= 1;
   }
-
-  if (redisAvailable !== false) {
-    try {
-      const redis = getRedisConnection();
-      const bucketKey = `rl:extract:${key}`;
-      await Promise.race([
-        redis.decr(bucketKey),
-        new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 500)),
-      ]);
-    } catch {
-      // Best effort
-    }
+  if (redisAvailable === false) return;
+  try {
+    const redis = getRedisConnection();
+    await Promise.race([
+      redis.eval(REFUND_LUA, 1, bucketKey) as Promise<number>,
+      new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 500)),
+    ]);
+  } catch {
+    // Best effort — never blocks the response
   }
 }

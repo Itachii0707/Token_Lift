@@ -3,6 +3,10 @@ node_modules
 dist
 .env
 .env.local
+*.tsbuildinfo
+*.db
+*.db-wal
+*.db-shm
 apps/web/.data
 apps/web/.extractions-cache
 *.log

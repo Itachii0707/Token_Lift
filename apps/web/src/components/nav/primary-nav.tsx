@@ -191,8 +191,8 @@ export function PrimaryNav({
     <header
       className={`sticky top-0 z-40 border-b transition-[background-color,border-color,backdrop-filter,box-shadow] duration-300 ease-out ${
         scrolled
-          ? 'border-border bg-background/92 backdrop-blur-xl shadow-[0_8px_32px_-10px_rgba(23,22,20,0.12)] dark:shadow-[0_8px_32px_-10px_rgba(0,0,0,0.5)]'
-          : 'border-border/60 bg-background/96 backdrop-blur-md'
+          ? 'border-border bg-background shadow-md dark:shadow-none'
+          : 'border-border/60 bg-background'
       }`}
     >
       <div className="mx-auto flex h-14 sm:h-15 max-w-6xl items-center justify-between gap-2 px-4 sm:px-5">
@@ -206,7 +206,7 @@ export function PrimaryNav({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative hidden sm:inline-flex h-9 items-center justify-center px-3 rounded-sm font-mono text-[11px] sm:text-xs uppercase tracking-[0.12em] sm:tracking-[0.14em] transition-colors duration-200 ${
+                className={`relative hidden sm:inline-flex h-9 items-center justify-center px-3 rounded-sm font-mono text-[11px] sm:text-xs uppercase transition-colors duration-200 ${
                   active
                     ? 'text-foreground font-medium bg-accent/10'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'

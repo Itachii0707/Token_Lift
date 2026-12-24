@@ -44,6 +44,7 @@ export interface ResultViewProps {
   isPublic?: boolean;
   canShare?: boolean;
   headingLevel?: 'h1' | 'h2';
+  syncUrl?: boolean;
   onRescan?: () => void;
   rescanBusy?: boolean;
 }
@@ -59,6 +60,7 @@ export function ResultView({
   isPublic: initialPublic = false,
   canShare = false,
   headingLevel = 'h1',
+  syncUrl = false,
   onRescan,
   rescanBusy = false,
 }: ResultViewProps) {
@@ -90,10 +92,24 @@ export function ResultView({
 
   useEffect(() => {
     setOrigin(window.location.origin);
+    if (syncUrl) {
+      const candidate = new URLSearchParams(window.location.search).get('tab');
+      if (candidate && TABS.some(([key]) => key === candidate)) {
+        setTab(candidate as ResultTab);
+      }
+    }
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
-  }, []);
+  }, [syncUrl]);
+
+  useEffect(() => {
+    if (!syncUrl || typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (tab === 'overview') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', tab);
+    window.history.replaceState(null, '', url.toString());
+  }, [tab, syncUrl]);
 
   useEffect(() => {
     if (!extractionId) return;
@@ -131,11 +147,18 @@ export function ResultView({
 
   const copyText = async (key: string, value: string, label?: string) => {
     try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(value);
+      if (typeof navigator === 'undefined' || !navigator.clipboard) {
+        throw new Error('Clipboard API unavailable');
       }
+      await navigator.clipboard.writeText(value);
     } catch {
-      // ignore clipboard write permission restrictions in headless/sandboxed browsers
+      // Never claim success when the write did not happen (headless/sandboxed browsers).
+      toast({
+        title: 'Copy failed',
+        description: 'Clipboard access was denied. Select the text and copy it manually.',
+        tone: 'error',
+      });
+      return;
     }
     setCopiedKey(key);
     toast({ title: label ? `Copied ${label}` : 'Copied to clipboard' });
@@ -175,10 +198,23 @@ export function ResultView({
           setTimeout(() => setSnapshotSuccess(false), 2400);
           return;
         }
+        // Server rejected/failed: surface the failure instead of fabricating a saved snapshot.
+        toast({
+          title: 'Snapshot could not be saved',
+          description: 'The server did not persist this version. Please try again.',
+          tone: 'error',
+        });
+        return;
       } catch {
-        // fallback
+        toast({
+          title: 'Snapshot could not be saved',
+          description: 'Network error while saving this version. Please try again.',
+          tone: 'error',
+        });
+        return;
       }
     }
+    // No extraction id (showcase/demo preview): local-only snapshot, labeled honestly.
     const verNum = `v1.${versions.length}.0`;
     setVersions((prev) => [
       {
@@ -190,11 +226,14 @@ export function ResultView({
       ...prev,
     ]);
     setSnapshotSuccess(true);
-    toast({ title: `Saved snapshot ${verNum}` });
+    toast({ title: `Saved snapshot ${verNum} (local preview only)`, tone: 'info' });
     setTimeout(() => setSnapshotSuccess(false), 2400);
   };
 
-  const exportsBundle = useMemo(() => generateDeveloperExports(tokens), [tokens]);
+  const exportsBundle = useMemo(
+    () => (tab === 'exports' || tab === 'markdown' || tab === 'figma' ? generateDeveloperExports(tokens) : null),
+    [tokens, tab]
+  );
 
   const wcagAudit = useMemo(
     () => tokens.wcagAudit ?? buildWcagAudit(tokens.colors),
@@ -241,16 +280,19 @@ export function ResultView({
 
   const shareUrl = origin && extractionId ? `${origin}/s/${extractionId}` : '';
 
-  const exportMap: Record<ExportFormatKey, { label: string; filename: string; code: string }> = {
-    tailwindV4: { label: 'Tailwind v4 (@theme)', filename: 'theme.css', code: exportsBundle.tailwindV4Theme },
-    tailwindV3: { label: 'tailwind.config.ts', filename: 'tailwind.config.ts', code: exportsBundle.tailwindConfig },
-    cssVars: { label: 'CSS Variables', filename: 'tokens.css', code: exportsBundle.cssVariables },
-    shadcn: { label: 'shadcn/ui Theme', filename: 'shadcn-theme.css', code: exportsBundle.shadcnTheme },
-    styleDict: { label: 'Style Dictionary JSON', filename: 'tokens.json', code: exportsBundle.styleDictionaryJson },
-    dtcg: { label: 'W3C DTCG (.json)', filename: 'tokens.dtcg.json', code: exportsBundle.dtcgTokensJson },
-    skill: { label: 'Agent SKILL.md', filename: 'SKILL.md', code: exportsBundle.agentSkillMarkdown },
-    evidence: { label: 'evidence.json', filename: 'evidence.json', code: exportsBundle.evidenceJson },
-  };
+  const exportMap: Record<ExportFormatKey, { label: string; filename: string; code: string }> | null =
+    exportsBundle
+      ? {
+          tailwindV4: { label: 'Tailwind v4 (@theme)', filename: 'theme.css', code: exportsBundle.tailwindV4Theme },
+          tailwindV3: { label: 'tailwind.config.ts', filename: 'tailwind.config.ts', code: exportsBundle.tailwindConfig },
+          cssVars: { label: 'CSS Variables', filename: 'tokens.css', code: exportsBundle.cssVariables },
+          shadcn: { label: 'shadcn/ui Theme', filename: 'shadcn-theme.css', code: exportsBundle.shadcnTheme },
+          styleDict: { label: 'Style Dictionary JSON', filename: 'tokens.json', code: exportsBundle.styleDictionaryJson },
+          dtcg: { label: 'W3C DTCG (.json)', filename: 'tokens.dtcg.json', code: exportsBundle.dtcgTokensJson },
+          skill: { label: 'Agent SKILL.md', filename: 'SKILL.md', code: exportsBundle.agentSkillMarkdown },
+          evidence: { label: 'evidence.json', filename: 'evidence.json', code: exportsBundle.evidenceJson },
+        }
+      : null;
 
   const handleTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
     let nextIdx: number | null = null;
@@ -290,7 +332,9 @@ export function ResultView({
             <span className="w-px h-3 bg-border" />
             <span>{icons.length} SVGs</span>
             <span className="w-px h-3 bg-border" />
-            <span className="text-foreground font-medium">{wcagAudit.scorePct}% AA</span>
+            <span className="text-foreground font-medium">
+              {wcagAudit.measuredScorePct != null ? `${wcagAudit.measuredScorePct}% AA measured` : `${wcagAudit.scorePct}% AA`}
+            </span>
           </div>
         </div>
 
@@ -373,6 +417,32 @@ export function ResultView({
         </div>
       </div>
 
+      {/* Evidence & capture-tier transparency */}
+      {(tokens.meta.warnings?.length || tokens.meta.captureTier === 'static' || tokens.meta.captureTier === 'manual') ? (
+        <div
+          role="status"
+          className="rounded-sm border border-border bg-muted/40 px-4 py-3 space-y-1.5"
+        >
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-foreground">
+            <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 uppercase">
+              {tokens.meta.captureTier ?? 'rich'} capture
+            </span>
+            {tokens.meta.browserEngine ? (
+              <span className="text-muted-foreground">{tokens.meta.browserEngine}</span>
+            ) : null}
+            {tokens.meta.locale ? <span className="text-muted-foreground">{tokens.meta.locale}</span> : null}
+            {tokens.meta.evidenceVersion === 2 ? (
+              <span className="text-foreground">Evidence v2</span>
+            ) : null}
+          </div>
+          {tokens.meta.warnings?.map((warning) => (
+            <p key={warning} className="text-xs text-muted-foreground text-pretty">
+              {warning}
+            </p>
+          ))}
+        </div>
+      ) : null}
+
       {/* Navigation Tabs */}
       <div
         role="tablist"
@@ -390,9 +460,10 @@ export function ResultView({
             role="tab"
             aria-selected={tab === key}
             aria-controls={`${tabGroupId}-panel-${key}`}
+            tabIndex={tab === key ? 0 : -1}
             onClick={() => setTab(key)}
             onKeyDown={(e) => handleTabKeyDown(e, idx)}
-            className={`relative shrink-0 px-3.5 sm:px-4 py-3 font-mono text-[11px] sm:text-xs uppercase tracking-[0.12em] sm:tracking-[0.15em] transition-colors duration-150 cursor-pointer ${
+            className={`relative shrink-0 px-3.5 sm:px-4 py-3 font-mono text-[11px] sm:text-xs uppercase transition-colors duration-150 cursor-pointer ${
               tab === key ? 'text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -413,9 +484,9 @@ export function ResultView({
         id={`${tabGroupId}-panel-${tab}`}
         role="tabpanel"
         aria-labelledby={`${tabGroupId}-tab-${tab}`}
-        initial={{ opacity: 0, y: 5 }}
+        initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.16, ease: 'easeOut' }}
       >
         {tab === 'overview' && (
           <ResultOverviewTab
@@ -444,7 +515,7 @@ export function ResultView({
             tokens={tokens}
             icons={icons}
             markdown={markdown}
-            exportMap={exportMap}
+            exportMap={exportMap!}
             copiedKey={copiedKey}
             onCopy={copyText}
           />

@@ -15,14 +15,22 @@ interface SqliteDbLike {
 
 let cachedDb: SqliteDbLike | null | undefined;
 
-function getDbPath(): string {
-  const dataDir = process.env.VERCEL
-    ? path.join(os.tmpdir(), 'tokenlift-data')
-    : path.resolve(process.cwd(), '.data');
+export function getDbPath(): string {
+  const configured = process.env.TOKENLIFT_DATA_DIR?.trim();
+  const dataDir =
+    configured
+      ? path.resolve(configured)
+      : process.env.VERCEL
+        ? path.join(os.tmpdir(), 'tokenlift-data')
+        : path.resolve(process.cwd(), '.data');
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
   }
   return path.join(dataDir, 'tokenlift.db');
+}
+
+export function getSqliteDb(): SqliteDbLike | null {
+  return getDb();
 }
 
 function getDb(): SqliteDbLike | null {
@@ -31,6 +39,15 @@ function getDb(): SqliteDbLike | null {
     const req = createRequire(import.meta.url);
     const mod = req('node:sqlite') as { DatabaseSync: new (p: string) => SqliteDbLike };
     const db = new mod.DatabaseSync(getDbPath());
+    // Durability + multi-process safety: WAL lets the web server and worker read while
+    // writing, and busy_timeout avoids immediate SQLITE_BUSY failures under contention.
+    try {
+      db.exec('PRAGMA journal_mode = WAL;');
+      db.exec('PRAGMA synchronous = NORMAL;');
+      db.exec('PRAGMA busy_timeout = 5000;');
+    } catch {
+      // PRAGMA support can be unavailable on exotic SQLite builds; safe to continue.
+    }
     db.exec(`
       CREATE TABLE IF NOT EXISTS extractions (
         id TEXT PRIMARY KEY,
@@ -41,7 +58,7 @@ function getDb(): SqliteDbLike | null {
         progress INTEGER NOT NULL DEFAULT 0,
         error TEXT,
         user_id TEXT,
-        is_public INTEGER NOT NULL DEFAULT 1,
+        is_public INTEGER NOT NULL DEFAULT 0,
         pages_scanned INTEGER DEFAULT 1,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -54,7 +71,43 @@ function getDb(): SqliteDbLike | null {
         password_hash TEXT NOT NULL,
         created_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS schedules (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        extraction_id TEXT NOT NULL,
+        url TEXT NOT NULL,
+        interval_minutes INTEGER NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        next_run_at TEXT NOT NULL,
+        last_run_at TEXT,
+        max_pages INTEGER,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS webhooks (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        url TEXT NOT NULL,
+        events_json TEXT NOT NULL,
+        secret TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS webhook_deliveries (
+        id TEXT PRIMARY KEY,
+        webhook_id TEXT NOT NULL,
+        event TEXT NOT NULL,
+        url TEXT NOT NULL,
+        status TEXT NOT NULL,
+        status_code INTEGER,
+        error TEXT,
+        delivered_at TEXT NOT NULL
+      );
       CREATE INDEX IF NOT EXISTS idx_extractions_created_at ON extractions(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_extractions_user_created_at ON extractions(user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_extractions_status_updated_at ON extractions(status, updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_schedules_due ON schedules(enabled, next_run_at);
+      CREATE INDEX IF NOT EXISTS idx_webhooks_user ON webhooks(user_id, active);
+      CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_delivered ON webhook_deliveries(delivered_at DESC);
     `);
     cachedDb = db;
     return db;

@@ -28,7 +28,7 @@ export function CardFeature({
       whileTap={{ scale: 0.98 }}
       transition={{ type: 'spring', stiffness: 300, damping: 30 }}
       className={cn(
-        'group relative min-w-0 rounded-sm border border-border bg-card p-6 sm:p-8 transition-[border-color,box-shadow] duration-200 ease-out hover:border-accent/60 hover:shadow-[0px_12px_24px_-6px_rgba(0,0,0,0.08)] dark:shadow-none',
+        'group relative min-w-0 rounded-sm border border-border bg-card p-6 sm:p-8 transition-[border-color,box-shadow] duration-200 ease-out hover:border-accent/60 hover:shadow-lg dark:shadow-none',
         className
       )}
     >

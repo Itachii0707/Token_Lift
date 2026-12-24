@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getLocalExtraction, readExtractionScreenshot } from '@/lib/extractions-store';
-import { canAccessLocalExtraction, getActiveWorkspaceId } from '@/lib/workspace';
+import { readExtractionScreenshot } from '@/lib/extractions-store';
+import { resolveExtractionAccess } from '@/lib/extraction-repository';
 
 export async function GET(
   req: Request,
@@ -9,12 +9,11 @@ export async function GET(
   const { id } = await context.params;
   const { searchParams } = new URL(req.url);
   const kind = searchParams.get('kind') === 'mobile' ? 'mobile' : 'desktop';
-  const currentUserId = await getActiveWorkspaceId();
-
-  const local = getLocalExtraction(id);
-  if (!local || !canAccessLocalExtraction(local, currentUserId, 'read')) {
+  const access = await resolveExtractionAccess(id, 'read');
+  if (access.source !== 'local') {
     return NextResponse.json({ error: 'Screenshot not found.' }, { status: 404 });
   }
+  const local = access.local;
 
   const buffer = readExtractionScreenshot(id, kind);
   if (buffer) {

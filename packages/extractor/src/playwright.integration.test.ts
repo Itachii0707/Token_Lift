@@ -1,13 +1,17 @@
 import fs from 'node:fs';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sliceCssByCoverage } from './css.js';
+import { captureComponentStateMatrix } from './playwright-runner.js';
 import {
   buildComponentBlueprints,
+  buildWcagAudit,
   captureInteractionDeltas,
   clusterColors,
   evaluateDomTokens,
   generateDesignSystemMarkdown,
   generateFigmaPayload,
+  observeBarTransitions,
   parseCssText,
   progressiveScrollAndObserve,
   stripNoiseElements,
@@ -170,6 +174,134 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
     const figma = generateFigmaPayload(tokens, icons);
     expect(figma.frames.length).toBeGreaterThan(0);
 
+    await page.close();
+  });
+
+  it('captures real DOM contrast samples, multi-family typography, and detailed bar selectors', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const html = `<!doctype html><html><head><title>Accuracy Fixture</title><style>
+      :root { --paper: #f9f6f1; --ink: #130e0b; --brand: #f25820; }
+      body { margin: 0; background: var(--paper); color: var(--ink); font-family: Georgia, serif; font-size: 16px; }
+      header.site-nav { position: sticky; top: 0; height: 64px; background: #ffffff; border-bottom: 1px solid rgba(19,14,11,0.14); }
+      h1.serif { font-size: 48px; font-family: Georgia, serif; }
+      h1.sans { font-size: 48px; font-family: Arial, sans-serif; }
+      .cta { background: var(--brand); color: #ffffff; padding: 12px 24px; border-radius: 4px; transition: background-color 400ms ease-out; }
+      .cta:hover { background: #c2410c; }
+      .cta:focus-visible { outline: 2px solid var(--ink); }
+      section.spacer { height: 1600px; }
+    </style></head><body>
+      <header class="site-nav"><a href="#main">Home</a></header>
+      <main id="main"><section><h1 class="serif">Serif heading</h1><h1 class="sans">Sans heading</h1>
+      <p>Paragraph on paper.</p><button class="cta">Act</button></section>
+      <section class="spacer"></section></main></body></html>`;
+    await page.setContent(html, { waitUntil: 'load' });
+
+    const dom = await evaluateDomTokens(page);
+    expect(dom.contrastSamples.length).toBeGreaterThan(0);
+    expect(dom.contrastSamples.every((s) => s.count > 0 && s.foregroundHex.startsWith('#'))).toBe(true);
+    const audit = buildWcagAudit(clusterColors(dom.colorSamples), dom.contrastSamples);
+    expect(audit.measuredPairsCount).toBeGreaterThan(0);
+    expect(audit.estimatedPairsCount).toBe(0);
+    expect(audit.pairs.every((p) => p.backgroundHex !== '#000000')).toBe(true);
+
+    // Same role + size + weight, different families => two distinct typography tokens.
+    const h1s = dom.typography.filter((t) => t.role === 'h1' && t.fontSizePx === 48);
+    expect(new Set(h1s.map((t) => t.fontFamily)).size).toBe(2);
+
+    const deltas = await captureInteractionDeltas(page, dom.interactiveTargets);
+    expect(deltas.some((d) => d.trigger === 'hover' && d.changes.some((c) => c.property === 'backgroundColor'))).toBe(true);
+
+    const bars = await observeBarTransitions(page);
+    expect(bars[0]?.selector).toContain('.site-nav');
+
+    await page.close();
+  });
+
+  it('resolves light-dark() backgrounds without inventing black contrast pairs', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.setContent(`<!doctype html><html><head><style>
+      html { color-scheme: light dark; background: light-dark(#eeeeee, #222222); }
+      body { color: #111111; font-size: 16px; }
+    </style></head><body><p>Hello contrast</p></body></html>`, { waitUntil: 'load' });
+    const dom = await evaluateDomTokens(page);
+    const audit = buildWcagAudit(clusterColors(dom.colorSamples), dom.contrastSamples);
+    expect(audit.pairs.length).toBeGreaterThan(0);
+    expect(audit.pairs[0]?.backgroundHex).toBe('#eeeeee');
+    expect(audit.pairs[0]?.ratio).toBeGreaterThan(10);
+    await page.close();
+  });
+
+  it('uses real Playwright CSS coverage to separate applied from unused rules', async () => {
+    const css = `:root { --brand: #f25820; --paper: #f9f6f1; }
+      body { background: var(--paper); color: #130e0b; font-size: 16px; }
+      .used { color: var(--brand); padding: 16px; }
+      .unused-a { color: #111111; }
+      .unused-b { color: #222222; }
+      .unused-c { color: #333333; }`;
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.route('https://fixture.coverage.test/**', async (route) => {
+      const url = route.request().url();
+      if (url.endsWith('/app.css')) {
+        await route.fulfill({ status: 200, contentType: 'text/css', body: css });
+      } else {
+        await route.fulfill({
+          status: 200,
+          contentType: 'text/html',
+          body: '<!doctype html><html><head><link rel="stylesheet" href="/app.css"></head><body><p class="used">Applied</p></body></html>',
+        });
+      }
+    });
+    await page.coverage.startCSSCoverage();
+    await page.goto('https://fixture.coverage.test/', { waitUntil: 'load' });
+    await page.evaluate(() => document.fonts.ready);
+    const coverage = await page.coverage.stopCSSCoverage();
+    const sheet = coverage.find((c) => c.url.endsWith('/app.css'));
+    expect(sheet).toBeDefined();
+    const usedCss = sliceCssByCoverage(sheet!.text, sheet!.ranges.map((r) => ({ start: r.start, end: r.end })));
+    expect(usedCss).toContain('.used');
+    expect(usedCss).not.toContain('.unused-a');
+    await page.close();
+  });
+
+  it('samples gradient stops for contrast and traverses open shadow roots', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.setContent(`<!doctype html><html><head><style>
+      body { background: #ffffff; color: #111111; }
+      .hero { background-image: linear-gradient(90deg, #ffffff, #111111); padding: 32px; }
+      .hero p { color: #777777; font-size: 16px; }
+    </style></head><body>
+      <section class="hero"><p>Gradient text</p></section>
+      <my-widget></my-widget>
+      <script>
+        const host = document.querySelector('my-widget');
+        const root = host.attachShadow({ mode: 'open' });
+        root.innerHTML = '<style>button { background: #f25820; color: #ffffff; padding: 8px 16px; }</style><button>Shadow CTA</button>';
+      </script>
+    </body></html>`, { waitUntil: 'load' });
+    const dom = await evaluateDomTokens(page);
+    expect(dom.shadowRootsScanned).toBeGreaterThan(0);
+    expect(dom.colorSamples.some((s) => s.raw.toLowerCase().includes('242, 88, 32') || s.raw.toLowerCase() === '#f25820')).toBe(true);
+    const audit = buildWcagAudit(clusterColors(dom.colorSamples), dom.contrastSamples);
+    // At least two distinct background stops from the gradient should appear as measured pairs.
+    expect(new Set(audit.pairs.map((p) => p.backgroundHex)).size).toBeGreaterThan(1);
+    await page.close();
+  });
+
+  it('captures a full default/hover/active/focus state matrix with state contrast', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.setContent(`<!doctype html><html><head><style>
+      body { background: #ffffff; }
+      button { background: #f25820; color: #ffffff; padding: 12px 24px; transition: background-color 100ms ease-out; }
+      button:hover { background: #c2410c; }
+      button:active { opacity: 0.8; }
+      button:focus-visible { outline: 2px solid #130e0b; }
+    </style></head><body><button>Act</button></body></html>`, { waitUntil: 'load' });
+    const dom = await evaluateDomTokens(page);
+    const { matrix, contrastSamples } = await captureComponentStateMatrix(page, dom.interactiveTargets);
+    expect(matrix.length).toBeGreaterThan(0);
+    expect(Object.keys(matrix[0].states)).toEqual(['default', 'hover', 'active', 'focus']);
+    expect(matrix[0].states.hover.backgroundColor).not.toBe(matrix[0].states.default.backgroundColor);
+    expect(contrastSamples.some((s) => s.state === 'hover')).toBe(true);
     await page.close();
   });
 });

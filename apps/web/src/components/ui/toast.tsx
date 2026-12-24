@@ -25,18 +25,41 @@ export function useToast() {
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = React.useState<ToastItem[]>([]);
+  const timersRef = React.useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const dismiss = React.useCallback((id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
     setItems((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const scheduleDismiss = React.useCallback(
+    (id: string, tone: ToastItem['tone'] = 'success') => {
+      const existing = timersRef.current.get(id);
+      if (existing) clearTimeout(existing);
+      // Errors stay longer than confirmations; hover/focus pauses via pauseDismiss.
+      const timer = setTimeout(() => dismiss(id), tone === 'error' ? 6000 : 2800);
+      timersRef.current.set(id, timer);
+    },
+    [dismiss]
+  );
+
+  const pauseDismiss = React.useCallback((id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
   }, []);
 
   const toast = React.useCallback(
     ({ title, description, tone = 'success' }: Omit<ToastItem, 'id'>) => {
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setItems((prev) => [...prev.slice(-3), { id, title, description, tone }]);
-      setTimeout(() => {
-        dismiss(id);
-      }, 2800);
+      scheduleDismiss(id, tone);
     },
     [dismiss]
   );
@@ -72,8 +95,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 6, scale: 0.98 }}
                 transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                role="status"
-                className="pointer-events-auto flex items-start gap-3 rounded-sm border border-border bg-card p-3.5 text-card-foreground shadow-[0px_0px_0px_1px_rgba(0,0,0,0.06),0px_1px_1px_-0.5px_rgba(0,0,0,0.06),0px_3px_3px_-1.5px_rgba(0,0,0,0.06),0px_6px_6px_-3px_rgba(0,0,0,0.06),0px_12px_12px_-6px_rgba(0,0,0,0.06),0px_24px_24px_-12px_rgba(0,0,0,0.06)] dark:shadow-none"
+                role={item.tone === 'error' ? 'alert' : 'status'}
+                onMouseEnter={() => pauseDismiss(item.id)}
+                onMouseLeave={() => scheduleDismiss(item.id, item.tone)}
+                onFocus={() => pauseDismiss(item.id)}
+                onBlur={() => scheduleDismiss(item.id, item.tone)}
+                className="pointer-events-auto flex items-start gap-3 rounded-sm border border-border bg-card p-3.5 text-card-foreground shadow-md dark:shadow-none"
               >
                 <Icon className={`mt-0.5 size-4 shrink-0 ${iconColor}`} aria-hidden="true" />
                 <div className="min-w-0 flex-1 space-y-0.5">
@@ -86,7 +113,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => dismiss(item.id)}
                   aria-label="Dismiss notification"
-                  className="rounded-sm p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                  className="pointer-events-auto flex size-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>

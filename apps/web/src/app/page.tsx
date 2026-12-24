@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic';
 import { PrimaryNav } from '@/components/nav/primary-nav';
 import { Hero } from '@/components/sections/hero';
 import { Features } from '@/components/sections/features';
@@ -5,25 +6,33 @@ import { Testimonials } from '@/components/sections/testimonials';
 import { Pricing } from '@/components/sections/pricing';
 import { CTA } from '@/components/sections/cta';
 import { Footer } from '@/components/sections/footer';
-import { ShowcaseSwitcher } from '@/components/showcase-switcher';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-export const dynamic = 'force-dynamic';
+// The showcase pulls in the full result workspace + browser extractor generators.
+// Loading it as a separate chunk keeps that weight out of the landing page's
+// initial hydration payload (it renders below the fold and is SSR'd on demand).
+const ShowcaseSwitcher = dynamic(
+  () => import('@/components/showcase-switcher').then((m) => m.ShowcaseSwitcher),
+  {
+    loading: () => (
+      <div aria-busy="true" className="space-y-6">
+        <p className="font-mono text-xs text-muted-foreground">Loading interactive examples…</p>
+        <div className="h-96 border border-border bg-muted/35" />
+      </div>
+    ),
+  }
+);
 
-export default async function LandingPage() {
+export default function LandingPage() {
   const openAccess = !isSupabaseConfigured();
-  const supabase = openAccess ? null : await createSupabaseServerClient();
-  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-  const isAuthenticated = Boolean(user);
 
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
-      <PrimaryNav isAuthenticated={isAuthenticated} openAccess={openAccess} />
+      <PrimaryNav isAuthenticated={false} openAccess={openAccess} />
 
       <main id="main-content" className="flex-1">
-        <Hero isAuthenticated={isAuthenticated} openAccess={openAccess} />
+        <Hero isAuthenticated={false} openAccess={openAccess} />
         <Features />
 
         {/* Interactive Showcase Example Output */}

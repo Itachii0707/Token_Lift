@@ -10,9 +10,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'default', size = 'md', type = 'button', ...props }, ref) => {
     const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
       default:
-        'bg-accent text-accent-foreground hover:opacity-92 border border-transparent shadow-[0px_1px_2px_rgba(0,0,0,0.14),inset_0px_1px_0px_rgba(255,255,255,0.16)]',
+        'bg-accent text-accent-foreground hover:opacity-92 border border-transparent shadow-sm',
       outline:
-        'bg-card text-foreground border border-border hover:bg-muted/70 shadow-[0px_1px_2px_rgba(0,0,0,0.04)]',
+        'bg-card text-foreground border border-border hover:bg-muted/70 shadow-sm',
       ghost: 'bg-transparent text-foreground hover:bg-muted/70 border border-transparent',
       destructive: 'bg-destructive text-destructive-foreground hover:opacity-92 border border-transparent',
     };

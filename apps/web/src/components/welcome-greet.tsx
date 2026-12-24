@@ -168,7 +168,7 @@ export function WelcomeGreet({ displayName, provider, nextPath = '/dashboard' }:
             )}
           </form>
 
-          <div className="grid gap-px bg-border border border-border sm:grid-cols-3 shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.06)] dark:shadow-none">
+          <div className="grid gap-px bg-border border border-border sm:grid-cols-3 shadow-sm dark:shadow-none">
             <Link
               href={safeNext}
               className="group bg-card p-5 space-y-1.5 hover:bg-muted/50 transition-colors duration-150"

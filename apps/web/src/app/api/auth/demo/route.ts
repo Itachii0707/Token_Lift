@@ -1,6 +1,7 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { DEFAULT_DEMO_USER, DEMO_COOKIE_NAME, type DemoUser } from '@/lib/demo-auth';
+import { checkRouteRateLimit } from '@/lib/queue';
 import { hashPassword, signSessionCookie, verifyPassword } from '@/lib/session-crypto';
 import { createLocalUser, findLocalUserByEmail } from '@/lib/sqlite-store';
 
@@ -9,7 +10,25 @@ interface AuthRequestBody extends Partial<DemoUser> {
   password?: string;
 }
 
+// Precomputed at module load (one scrypt pass) for timing-equalized unknown-user signins.
+const DUMMY_PASSWORD_HASH = hashPassword('tokenlift-timing-equalizer');
+
 export async function POST(req: Request) {
+  // Bounded attempts per IP: every signin/signup attempt costs a scrypt pass, so an
+  // unthrottled endpoint is a trivial CPU-exhaustion / credential-stuffing vector.
+  const authIp =
+    req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip')?.trim() ||
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'anonymous';
+  const authRate = await checkRouteRateLimit('auth-demo', `ip:${authIp}`, 10, 3600);
+  if (!authRate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many authentication attempts. Please wait a while and try again.' },
+      { status: 429 }
+    );
+  }
+
   let body: AuthRequestBody = {};
   try {
     body = (await req.json()) as AuthRequestBody;
@@ -24,9 +43,9 @@ export async function POST(req: Request) {
   let user: DemoUser;
 
   if (mode === 'signup') {
-    if (!normalizedEmail || password.length < 6) {
+    if (!normalizedEmail || password.length < 8) {
       return NextResponse.json(
-        { error: 'Please enter a valid email and a password of at least 6 characters.' },
+        { error: 'Please enter a valid email and a password of at least 8 characters.' },
         { status: 400 }
       );
     }
@@ -37,8 +56,7 @@ export async function POST(req: Request) {
         { status: 409 }
       );
     }
-    const digest = createHash('sha256').update(normalizedEmail).digest('hex').slice(0, 12);
-    const id = `usr_${digest}`;
+    const id = `usr_${randomBytes(8).toString('hex')}`;
     const name = body.name?.trim() || normalizedEmail.split('@')[0] || 'User';
     createLocalUser({
       email: normalizedEmail,
@@ -53,8 +71,11 @@ export async function POST(req: Request) {
     }
     const existing = findLocalUserByEmail(normalizedEmail);
     if (!existing) {
+      // Dummy scrypt pass keeps timing indistinguishable and the error generic,
+      // so responses cannot be used to enumerate registered emails.
+      verifyPassword(password, DUMMY_PASSWORD_HASH);
       return NextResponse.json(
-        { error: 'No account found for this email. Switch to "Need an account? Sign up".' },
+        { error: 'Invalid email or password.' },
         { status: 401 }
       );
     }

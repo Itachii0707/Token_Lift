@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
+import { parsePositiveInt } from './runtime-config';
 import {
   deleteFromSqlite,
   getFromSqlite,
@@ -10,6 +11,8 @@ import {
 } from './sqlite-store';
 import {
   normalizeExtractionUrl,
+  computeDriftScore,
+  type BrowserExtractionOptions,
   runExtractionPipeline,
   runManualHtmlPipeline,
   type ExtractionLivePreview,
@@ -54,6 +57,23 @@ export interface LocalExtractionRecord {
 export const extractionEvents = new EventEmitter();
 extractionEvents.setMaxListeners(100);
 
+const activeAbortControllers = new Map<string, AbortController>();
+
+export function registerExtractionAbort(id: string, controller: AbortController): void {
+  activeAbortControllers.set(id, controller);
+}
+
+export function unregisterExtractionAbort(id: string): void {
+  activeAbortControllers.delete(id);
+}
+
+export function requestExtractionCancellation(id: string): boolean {
+  const controller = activeAbortControllers.get(id);
+  if (!controller || controller.signal.aborted) return false;
+  controller.abort(new Error('Extraction cancelled by client.'));
+  return true;
+}
+
 const CACHE_DIR = process.env.VERCEL
   ? path.join(os.tmpdir(), 'tokenlift-cache')
   : path.resolve(process.cwd(), '.extractions-cache');
@@ -95,6 +115,61 @@ export function readExtractionScreenshot(id: string, kind: 'desktop' | 'mobile')
   return null;
 }
 
+export function getScreenshotTtlMs(): number {
+  const hours = parsePositiveInt(process.env.SCREENSHOT_TTL_HOURS, 168, { min: 1, max: 24 * 365 });
+  return hours * 60 * 60 * 1000;
+}
+
+/**
+ * Deletes screenshot files older than the configured TTL and clears dangling URLs on records.
+ * Called from the protected cleanup cron endpoint.
+ */
+export function cleanupExpiredScreenshots(
+  maxAgeMs: number = getScreenshotTtlMs(),
+  now: number = Date.now()
+): { deletedFiles: number; clearedRecords: number } {
+  let deletedFiles = 0;
+  const deletedIds = new Set<string>();
+  try {
+    if (!fs.existsSync(SCREENSHOTS_DIR)) return { deletedFiles: 0, clearedRecords: 0 };
+    for (const file of fs.readdirSync(SCREENSHOTS_DIR)) {
+      if (!file.endsWith('.png')) continue;
+      const fullPath = path.join(SCREENSHOTS_DIR, file);
+      try {
+        const stat = fs.statSync(fullPath);
+        if (now - stat.mtimeMs < maxAgeMs) continue;
+        fs.unlinkSync(fullPath);
+        deletedFiles += 1;
+        deletedIds.add(file.replace(/-(desktop|mobile)\.png$/, ''));
+      } catch {
+        // Skip files that vanished or cannot be stat'd
+      }
+    }
+  } catch {
+    return { deletedFiles, clearedRecords: 0 };
+  }
+
+  let clearedRecords = 0;
+  if (deletedIds.size > 0) {
+    for (const record of memoryStore.values()) {
+      const safeId = safeFileSegment(record.id);
+      if (!deletedIds.has(safeId)) continue;
+      const patch: Partial<LocalExtractionRecord> = {};
+      if (record.signed_screenshot_url?.includes(`/api/extractions/${encodeURIComponent(safeId)}/screenshot`)) {
+        patch.signed_screenshot_url = null;
+      }
+      if (record.mobile_screenshot_url?.includes(`/api/extractions/${encodeURIComponent(safeId)}/screenshot`)) {
+        patch.mobile_screenshot_url = null;
+      }
+      if (Object.keys(patch).length > 0) {
+        saveLocalExtraction({ ...record, ...patch });
+        clearedRecords += 1;
+      }
+    }
+  }
+  return { deletedFiles, clearedRecords };
+}
+
 function deleteScreenshotFiles(id: string): void {
   const safeId = safeFileSegment(id);
   if (!safeId) return;
@@ -127,7 +202,11 @@ const memoryStore: Map<string, LocalExtractionRecord> =
   globalThis.__tokenlift_store || new Map<string, LocalExtractionRecord>();
 globalThis.__tokenlift_store = memoryStore;
 
-function hydrateFromDisk() {
+let hydratedOnce = false;
+
+function hydrateFromDisk(force = false) {
+  if (hydratedOnce && !force) return;
+  hydratedOnce = true;
   try {
     ensureCacheDir();
     // 1. Load records already persisted in built-in SQLite DB
@@ -172,18 +251,9 @@ export function saveLocalExtraction(record: LocalExtractionRecord): void {
     error: record.error ?? undefined,
   });
 
+  // SQLite is the single durable store; JSON mirror files are imported once for legacy
+  // compatibility but no longer duplicated on every progress update.
   upsertToSqlite(record);
-
-  try {
-    ensureCacheDir();
-    fs.writeFileSync(
-      path.join(CACHE_DIR, `${record.id}.json`),
-      JSON.stringify(record, null, 2),
-      'utf-8'
-    );
-  } catch {
-    // Best-effort disk persistence
-  }
 }
 
 export function getLocalExtraction(id: string): LocalExtractionRecord | null {
@@ -222,7 +292,8 @@ export function listLocalExtractions(userId?: string): LocalExtractionRecord[] {
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-const DEFAULT_REUSE_WINDOW_MS = Number(process.env.REUSE_WINDOW_DAYS || '7') * 24 * 60 * 60 * 1000;
+const DEFAULT_REUSE_WINDOW_MS =
+  parsePositiveInt(process.env.REUSE_WINDOW_DAYS, 7, { min: 1, max: 365 }) * 24 * 60 * 60 * 1000;
 
 /**
  * Finds a recent completed extraction for the same normalized URL & user within the reuse window.
@@ -281,8 +352,35 @@ function pruneStaleLocalExtractions(): void {
   }
 }
 
-const MAX_CONCURRENT_BROWSERS = Math.max(1, Number(process.env.MAX_CONCURRENT_EXTRACTIONS || '1'));
-const DIRECT_JOB_TIMEOUT_MS = Number(process.env.EXTRACTION_TIMEOUT_MS || '150000');
+const MAX_CONCURRENT_BROWSERS = parsePositiveInt(process.env.MAX_CONCURRENT_EXTRACTIONS, 1, {
+  min: 1,
+  max: 16,
+});
+const DIRECT_JOB_TIMEOUT_MS = parsePositiveInt(process.env.EXTRACTION_TIMEOUT_MS, 150_000, {
+  min: 5_000,
+  max: 600_000,
+});
+
+/**
+ * Fire-and-forget webhook notification. The payload is intentionally compact so webhook
+ * receivers never download full token payloads they did not ask for.
+ */
+function fireExtractionWebhook(userId: string, event: 'extraction.completed' | 'extraction.failed', record: LocalExtractionRecord): void {
+  if (!userId) return;
+  const payload = {
+    extractionId: record.id,
+    url: record.url,
+    status: record.status,
+    title: record.title,
+    error: record.error ?? null,
+    pagesScanned: record.pages_scanned ?? null,
+    version: record.versions?.[0]?.version_number ?? null,
+    summary: record.versions?.[0]?.change_summary ?? null,
+  };
+  void import('./automation-store')
+    .then(({ dispatchWebhookEvent }) => dispatchWebhookEvent(userId, event, payload))
+    .catch(() => {});
+}
 
 let activeBrowserCount = 0;
 const waitQueue: Array<() => void> = [];
@@ -312,6 +410,7 @@ async function acquireBrowserSlot(): Promise<() => void> {
 export interface DirectExtractionOptions {
   maxPages?: number;
   forceSafeMode?: boolean;
+  browserOptions?: BrowserExtractionOptions;
   onCompleteSummary?: (resultTokens: TokensPayload) => Partial<LocalExtractionRecord>;
 }
 
@@ -363,11 +462,15 @@ export async function runDirectExtraction(
 
   const maxPages = Math.min(5, Math.max(1, options?.maxPages ?? 2));
 
+  const abortController = new AbortController();
+  registerExtractionAbort(id, abortController);
+
   // Run asynchronously without blocking response
   (async () => {
     const release = await acquireBrowserSlot();
     let timer: ReturnType<typeof setTimeout> | null = null;
     try {
+      if (abortController.signal.aborted) throw abortController.signal.reason;
       const timeoutPromise = new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new Error('Extraction timed out before the website finished rendering.')),
@@ -403,9 +506,20 @@ export async function runDirectExtraction(
             }
           },
           maxPages,
-          { forceSafeMode: options?.forceSafeMode }
+          {
+            forceSafeMode: options?.forceSafeMode,
+            browserOptions: options?.browserOptions,
+            signal: abortController.signal,
+          }
         ),
         timeoutPromise,
+        new Promise<never>((_, reject) => {
+          abortController.signal.addEventListener(
+            'abort',
+            () => reject(abortController.signal.reason),
+            { once: true }
+          );
+        }),
       ]);
 
       const desktopUrl = saveExtractionScreenshot(id, 'desktop', result.desktopScreenshot);
@@ -413,7 +527,7 @@ export async function runDirectExtraction(
 
       const current = getLocalExtraction(id) || initialRecord;
       const extraPatch = options?.onCompleteSummary ? options.onCompleteSummary(result.tokens) : {};
-      saveLocalExtraction({
+      const completed: LocalExtractionRecord = {
         ...current,
         status: 'done',
         step: 'Completed',
@@ -429,7 +543,9 @@ export async function runDirectExtraction(
         pages_scanned: result.tokens.meta.pagesScanned.length,
         error: null,
         ...extraPatch,
-      });
+      };
+      saveLocalExtraction(completed);
+      fireExtractionWebhook(userId, 'extraction.completed', completed);
       pruneStaleLocalExtractions();
     } catch (err) {
       console.error(`[DirectExtraction] Failed for ${url}:`, err);
@@ -438,14 +554,17 @@ export async function runDirectExtraction(
       const errorMsg = /page crashed|target closed|has been closed/i.test(rawMsg)
         ? 'The target website overloaded the headless browser renderer.'
         : rawMsg || 'Extraction failed: the website refused connection or timed out.';
-      saveLocalExtraction({
+      const failed: LocalExtractionRecord = {
         ...current,
         status: 'failed',
         step: 'Extraction failed',
         progress: 100,
         error: errorMsg,
-      });
+      };
+      saveLocalExtraction(failed);
+      fireExtractionWebhook(userId, 'extraction.failed', failed);
     } finally {
+      unregisterExtractionAbort(id);
       if (timer) clearTimeout(timer);
       release();
     }
@@ -494,6 +613,7 @@ export async function runManualExtraction(
     ],
   };
   saveLocalExtraction(record);
+  fireExtractionWebhook(userId, 'extraction.completed', record);
   return record;
 }
 
@@ -525,7 +645,9 @@ export function rescanLocalExtraction(
       const removed = Array.from(prevColors).filter((h) => !nextColors.has(h)).length;
       const wcagDelta = (newTokens.wcagAudit?.scorePct ?? 0) - prevScore;
       const deltaStr = wcagDelta === 0 ? 'WCAG unchanged' : `WCAG ${wcagDelta > 0 ? '+' : ''}${wcagDelta}%`;
-      const summary = `Re-scan diff: +${added}/-${removed} colors, ${deltaStr}`;
+      const driftScore = existing.tokens ? computeDriftScore(existing.tokens, newTokens).score : null;
+      const scoreStr = driftScore === null ? '' : `, drift ${driftScore}/100`;
+      const summary = `Re-scan diff: +${added}/-${removed} colors, ${deltaStr}${scoreStr}`;
       return {
         versions: [
           {

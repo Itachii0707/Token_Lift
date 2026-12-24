@@ -20,7 +20,7 @@ export default function GlobalError({
       <SiteHeader />
       <main id="main-content" className="flex-1 flex items-center justify-center px-5 py-20">
         <div className="max-w-md space-y-5 border border-border bg-card p-8 rounded-sm">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-destructive">Runtime Error</p>
+          <p className="font-mono text-xs uppercase text-destructive">Runtime Error</p>
           <h1 className="font-display text-4xl text-foreground text-balance">Something went off-grid</h1>
           <p className="text-sm text-muted-foreground text-pretty">
             {error.message || 'An unexpected error occurred while rendering this page.'}

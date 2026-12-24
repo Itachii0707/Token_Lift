@@ -42,18 +42,23 @@ function getOrCreateRuntimeSecret(): string {
 }
 
 function getSessionSecret(): string {
-  return (
-    process.env.AUTH_SECRET?.trim() ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    getOrCreateRuntimeSecret()
-  );
+  // Never derive session HMACs from the Supabase service-role key: that couples the
+  // blast radius of cookie forgery to the most privileged credential in the app.
+  // Production deployments must set AUTH_SECRET (>= 32 chars); the file-backed
+  // runtime secret below is a local-development fallback only.
+  return process.env.AUTH_SECRET?.trim() || getOrCreateRuntimeSecret();
 }
 
+export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const WORKSPACE_RESTORE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 /**
- * Signs a session payload into a compact `<base64url>.<hmac>` token.
+ * Signs a session payload into a compact `<base64url>.<hmac>` token with an embedded
+ * expiry (`exp`, seconds). Tokens without `exp` (pre-hardening) are rejected on verify.
  */
-export function signSessionCookie(user: DemoUser): string {
-  const payload = Buffer.from(JSON.stringify(user), 'utf-8').toString('base64url');
+export function signSessionCookie(user: DemoUser, ttlMs: number = SESSION_TTL_MS): string {
+  const exp = Math.floor((Date.now() + ttlMs) / 1000);
+  const payload = Buffer.from(JSON.stringify({ ...user, exp }), 'utf-8').toString('base64url');
   const sig = createHmac('sha256', getSessionSecret()).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
@@ -75,8 +80,12 @@ export function verifySessionCookie(raw?: string | null): DemoUser | null {
     if (a.length !== b.length || !timingSafeEqual(a, b)) {
       return null;
     }
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8')) as Partial<DemoUser>;
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8')) as Partial<DemoUser> & {
+      exp?: unknown;
+    };
     if (!parsed.id || !parsed.email) return null;
+    const exp = typeof parsed.exp === 'number' ? parsed.exp : NaN;
+    if (!Number.isFinite(exp) || exp * 1000 <= Date.now()) return null;
     return {
       id: parsed.id,
       email: parsed.email,
@@ -114,13 +123,18 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 }
 
 /**
- * Signs a cross-device OSS workspace sync token (`<wsId>.<hmac>`).
+ * Signs a cross-device OSS workspace sync token (`<wsId>.<expSeconds>.<hmac>`).
+ * Tokens expire after WORKSPACE_RESTORE_TTL_MS; legacy non-expiring tokens are rejected.
  */
-export function signWorkspaceRestoreToken(workspaceId: string): string {
+export function signWorkspaceRestoreToken(
+  workspaceId: string,
+  ttlMs: number = WORKSPACE_RESTORE_TTL_MS
+): string {
+  const exp = String(Math.floor((Date.now() + ttlMs) / 1000));
   const sig = createHmac('sha256', getSessionSecret())
-    .update(`restore:${workspaceId}`)
+    .update(`restore:${workspaceId}.${exp}`)
     .digest('base64url');
-  return `${workspaceId}.${sig}`;
+  return `${workspaceId}.${exp}.${sig}`;
 }
 
 /**
@@ -129,12 +143,14 @@ export function signWorkspaceRestoreToken(workspaceId: string): string {
 export function verifyWorkspaceRestoreToken(token?: string | null): string | null {
   if (!token) return null;
   const parts = token.split('.');
-  if (parts.length !== 2) return null;
-  const [wsId, providedSig] = parts;
+  if (parts.length !== 3) return null;
+  const [wsId, exp, providedSig] = parts;
   if (!/^ws_[a-f0-9]{24,64}$/.test(wsId) || !providedSig) return null;
+  const expSeconds = Number(exp);
+  if (!Number.isFinite(expSeconds) || expSeconds * 1000 <= Date.now()) return null;
   try {
     const expected = createHmac('sha256', getSessionSecret())
-      .update(`restore:${wsId}`)
+      .update(`restore:${wsId}.${exp}`)
       .digest('base64url');
     const a = Buffer.from(providedSig, 'utf-8');
     const b = Buffer.from(expected, 'utf-8');

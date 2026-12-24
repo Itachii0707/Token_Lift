@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getLocalExtraction, rescanLocalExtraction } from '@/lib/extractions-store';
-import { checkRateLimit } from '@/lib/queue';
-import { canAccessLocalExtraction, getActiveWorkspaceId } from '@/lib/workspace';
+import { rescanLocalExtraction } from '@/lib/extractions-store';
+import { resolveExtractionAccess } from '@/lib/extraction-repository';
+import { checkRouteRateLimit } from '@/lib/queue';
 
 const RescanSchema = z.object({
-  maxPages: z.number().int().min(1).max(5).optional().default(2),
+  maxPages: z.number().int().min(1).max(10).optional().default(4),
   safeMode: z.boolean().optional().default(false),
 });
 
@@ -14,17 +14,17 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const currentUserId = await getActiveWorkspaceId();
-
-  const local = getLocalExtraction(id);
-  if (!local) {
-    return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
+  const access = await resolveExtractionAccess(id, 'write');
+  if (access.source === 'none' || access.source !== 'local') {
+    return NextResponse.json(
+      { error: access.source === 'preset' ? 'Unauthorized' : 'Extraction not found.' },
+      { status: access.source === 'preset' ? 403 : 404 }
+    );
   }
-  if (!canAccessLocalExtraction(local, currentUserId, 'write')) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
-  }
+  const local = access.local;
+  const currentUserId = access.activeWorkspaceId;
 
-  const rate = await checkRateLimit(currentUserId || 'usr_anonymous');
+  const rate = await checkRouteRateLimit('rescan', currentUserId || 'usr_anonymous', 12, 3600);
   if (!rate.allowed) {
     return NextResponse.json({ error: 'Hourly extraction limit reached.' }, { status: 429 });
   }
