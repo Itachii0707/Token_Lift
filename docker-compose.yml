@@ -14,11 +14,32 @@ services:
       # Local Docker default only — override with a real secret for any shared/hosted use.
       AUTH_SECRET: ${AUTH_SECRET:-tokenlift-local-docker-secret-change-me}
       TOKENLIFT_DATA_DIR: /app/apps/web/.data
+      # Optional local Postgres (profile "postgres" below). The app runtime
+      # database is still SQLite/Supabase; DATABASE_URL marks durable storage
+      # and enables pg_dump backups in the cleanup cron.
+      DATABASE_URL: postgresql://tokenlift:${POSTGRES_PASSWORD:-local-dev-only}@postgres:5432/tokenlift
     volumes:
       - tokenlift_data:/app/apps/web/.data
       - tokenlift_cache:/app/apps/web/.extractions-cache
     shm_size: "1gb"
     restart: unless-stopped
+
+  postgres:
+    profiles: ["postgres"]
+    image: postgres:16-alpine
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: tokenlift
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only}
+      POSTGRES_DB: tokenlift
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tokenlift -d tokenlift"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   redis:
     profiles: ["worker-queue"]
@@ -62,3 +83,4 @@ volumes:
   tokenlift_data:
   tokenlift_cache:
   redis_data:
+  postgres_data:

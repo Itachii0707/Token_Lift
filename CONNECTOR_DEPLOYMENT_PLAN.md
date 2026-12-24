@@ -252,3 +252,27 @@ Set **exactly** these names (generate secrets locally, never reuse across enviro
 - Cheerio/parse5 upstream fix (CI audits `critical`; revisit monthly).
 - i18n (EN-only by documented decision).
 - Billing/teams/multi-tenancy (product decisions, not connectors).
+
+## No-Supabase / no-card path (recommended default for personal use)
+
+Supabase is **optional**. The app already runs fully on local SQLite with local
+accounts — no account or card anywhere. Choose exactly one of these:
+
+1. **Local PC (zero setup):** `npm run dev` — data in `apps/web/.data/`. ✅ works today.
+2. **Docker host (zero account/card):**
+   `docker compose up -d --build web` (+ `--profile postgres` for local Postgres,
+   `DATABASE_URL=postgresql://tokenlift:…@postgres:5432/tokenlift`, volume
+   `postgres_data`; + `--profile worker-queue` only with Supabase, since the
+   production worker requires Supabase keys).
+   ⚠️ Docker is not installed on the current dev PC — install Docker Desktop there first if wanted.
+3. **Hosted Postgres without Supabase:** [Neon](https://neon.tech) free starter tier
+   (GitHub sign-up; historically no credit card on the free tier — verify at signup,
+   and if a card is ever demanded, stop and use option 1/2). Neon supplies only
+   Postgres (`DATABASE_URL`); auth/data runtime stays SQLite-local or Supabase-client
+   based, and `DATABASE_URL` additionally enables `pg_dump` backups in the cleanup cron.
+   **Do not** expect Neon alone to make Vercel deployments durable for app data —
+   Vercel still needs Supabase (Phase 1) or a Docker host (Phase 4).
+
+Rejected alternatives: PocketBase/Appwrite (would mean rewriting the auth/data
+layer — unjustified while SQLite-local works), Turso/libSQL (driver incompatible
+with current `node:sqlite` runtime without a rewrite).
