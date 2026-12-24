@@ -61,7 +61,7 @@ Figma payload schema `1.2.0` adds optional `variableCollections` (Light + Dark w
 1. Connect the repository in Vercel Dashboard (Root Directory: `.`).
 2. Add optional environment variables (`GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). Without any AI key the app runs deterministic synthesis; set `FREE_LLM_ENABLED=true` only if you explicitly want the free third-party LLM tier.
 3. For full Playwright Chromium extraction on serverless, point `REDIS_URL` to Upstash/Redis and run `apps/worker` on a container host.
-4. To enable scheduled rescans/cleanup on Vercel, set `CRON_SECRET` and add crons pointing at `/api/cron/rescan` and `/api/cron/cleanup`.
+4. To enable scheduled rescans/cleanup on Vercel, set `CRON_SECRET`. `vercel.json` runs `/api/cron/rescan` daily (`0 2 * * *`) and `/api/cron/cleanup` daily (`0 3 * * *`) to stay within Vercel Hobby's daily cron limit (use Vercel Pro or an external scheduler if you want hourly rescans).
 
 ### Option B - Self-Host with Docker (Railway / Fly / Render / VPS)
 Includes `apps/web/Dockerfile` (`mcr.microsoft.com/playwright:v1.52.0-noble` with built-in Chromium + SQLite + rootless `pwuser`) and `docker-compose.yml`:

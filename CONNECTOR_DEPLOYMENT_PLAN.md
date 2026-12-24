@@ -113,7 +113,7 @@ Set **exactly** these names (generate secrets locally, never reuse across enviro
 - [x] Either raise `maxDuration` in `vercel.json` (300s needs Pro plan) **or** set env
       `EXTRACTION_TIMEOUT_MS=50000` for the Vercel deployment and rely on the worker
       (Phase 3) for long extractions. Record the choice in `vercel.json`/README. (Hobby plan capped at 60s; `extractions-store.ts` now defaults to `50_000`ms on Vercel and `README.md` records `EXTRACTION_TIMEOUT_MS=50000`.)
-- [x] Confirm crons exist in `vercel.json` (`/api/cron/rescan` hourly, `/api/cron/cleanup` daily 03:00) — already added; verify in Vercel Dashboard → Cron Jobs after deploy.
+- [x] Confirm crons exist in `vercel.json` (`/api/cron/rescan` daily `0 2 * * *` to fit Hobby limits, `/api/cron/cleanup` daily `0 3 * * *`) — verify in Vercel Dashboard → Cron Jobs after deploy.
 
 ### 2D. Verify deployment
 - [ ] Deploy → `/api/health` 200 with `status:"ok"`; `/api/ready` 200 `ready:true`
