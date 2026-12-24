@@ -57,7 +57,7 @@ Figma payload schema `1.2.0` adds optional `variableCollections` (Light + Dark w
 ## Production Deployment
 
 ### Option A - Deploy to Vercel
-`vercel.json` is pre-configured for the `@tokenlift/web` monorepo with `maxDuration: 60` on API routes:
+`vercel.json` is pre-configured for the `@tokenlift/web` monorepo with `maxDuration: 60` on API routes (Hobby plan cap). Accordingly, set `EXTRACTION_TIMEOUT_MS=50000` on Vercel for the in-process fallback path (and `extractions-store.ts` defaults to `50000` ms when `VERCEL` is set) while relying on the BullMQ worker (`apps/worker`, `EXTRACTION_TIMEOUT_MS=180000`) for long extractions:
 1. Connect the repository in Vercel Dashboard (Root Directory: `.`).
 2. Add optional environment variables (`GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). Without any AI key the app runs deterministic synthesis; set `FREE_LLM_ENABLED=true` only if you explicitly want the free third-party LLM tier.
 3. For full Playwright Chromium extraction on serverless, point `REDIS_URL` to Upstash/Redis and run `apps/worker` on a container host.

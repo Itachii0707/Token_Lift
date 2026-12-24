@@ -396,10 +396,15 @@ const MAX_CONCURRENT_BROWSERS = parsePositiveInt(process.env.MAX_CONCURRENT_EXTR
   min: 1,
   max: 16,
 });
-const DIRECT_JOB_TIMEOUT_MS = parsePositiveInt(process.env.EXTRACTION_TIMEOUT_MS, 150_000, {
-  min: 5_000,
-  max: 600_000,
-});
+const DEFAULT_DIRECT_TIMEOUT_MS = process.env.VERCEL ? 50_000 : 150_000;
+const DIRECT_JOB_TIMEOUT_MS = parsePositiveInt(
+  process.env.EXTRACTION_TIMEOUT_MS,
+  DEFAULT_DIRECT_TIMEOUT_MS,
+  {
+    min: 5_000,
+    max: 600_000,
+  }
+);
 
 /**
  * Fire-and-forget webhook notification. The payload is intentionally compact so webhook
