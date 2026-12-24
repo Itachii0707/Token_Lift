@@ -16,6 +16,8 @@ import { paginate, parseLimit, decodeCursor } from '@/lib/pagination';
 import { signWorkspaceCookieSync } from '@/lib/session-crypto';
 import { generateWorkspaceId, getActiveWorkspaceId } from '@/lib/workspace';
 
+export const maxDuration = 60;
+
 function browserOptionsFromBody(body: z.infer<typeof StartExtractionSchema>): BrowserExtractionOptions {
   return {
     sitemap: body.sitemap,

@@ -4,6 +4,7 @@ import { createRedisSubscriber } from '@/lib/queue';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 const MAX_CONCURRENT_SSE_PER_CLIENT = 8;
 declare global {
