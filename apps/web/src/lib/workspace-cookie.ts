@@ -78,7 +78,9 @@ export async function verifyWorkspaceCookieValue(
     return wsId;
   }
 
-  // Local dev fallback (no AUTH_SECRET configured): accept raw wsId or the prefix of a signed value
-  if (isRawWorkspaceId(raw)) return raw;
+  // No secret configured → nothing is trusted. Callers resolve a secret via
+  // getSessionSecret() (AUTH_SECRET or the local file-backed runtime secret),
+  // so unsigned workspace cookies are never accepted.
+  if (!trimmedSecret) return null;
   return null;
 }

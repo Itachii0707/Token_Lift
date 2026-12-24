@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { isSupabaseConfigured, WORKSPACE_COOKIE_NAME } from './demo-auth';
+import { getSessionSecret } from './session-crypto';
 import type { LocalExtractionRecord } from './extractions-store';
 import { createSupabaseServerClient } from './supabase/server';
 import {
@@ -44,8 +45,7 @@ export async function getActiveWorkspaceId(): Promise<string | null> {
   try {
     const cookieStore = await cookies();
     const raw = cookieStore.get(WORKSPACE_COOKIE_NAME)?.value;
-    const authSecret = process.env.AUTH_SECRET?.trim() || null;
-    return await verifyWorkspaceCookieValue(raw, authSecret);
+    return await verifyWorkspaceCookieValue(raw, getSessionSecret());
   } catch {
     // Outside request context
   }

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { useTheme } from '@/lib/theme';
 
 export function TokenliftLogoMark() {
   return (
@@ -80,7 +81,7 @@ export function PrimaryNav({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [dark, setDark] = useState(false);
+  const { dark, toggleTheme } = useTheme();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
@@ -105,79 +106,19 @@ export function PrimaryNav({
   });
 
   useEffect(() => {
-    const readThemeStorage = (): string | null => {
-      try {
-        if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
-          return window.localStorage.getItem('tokenlift-theme');
-        }
-      } catch {
-        // Storage unavailable
-      }
-      return null;
-    };
-
-    const syncTheme = () => {
-      const stored = readThemeStorage();
-      const prefersDark =
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const nextDark = stored === 'dark' || (!stored && prefersDark);
-      if (nextDark) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-      setDark(nextDark);
-    };
-    syncTheme();
-
-    const mediaQuery =
-      typeof window.matchMedia === 'function'
-        ? window.matchMedia('(prefers-color-scheme: dark)')
-        : null;
-    const onSystemThemeChange = () => {
-      if (!readThemeStorage()) syncTheme();
-    };
-    mediaQuery?.addEventListener('change', onSystemThemeChange);
-
-    const onThemeChanged = (e: Event) => {
-      const detail = (e as CustomEvent<{ dark?: boolean }>).detail;
-      if (typeof detail?.dark === 'boolean') setDark(detail.dark);
-    };
-
     const onScroll = () => {
       setScrolled(window.scrollY > 12);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('tokenlift:theme-changed', onThemeChanged);
     return () => {
-      mediaQuery?.removeEventListener('change', onSystemThemeChange);
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('tokenlift:theme-changed', onThemeChanged);
     };
   }, []);
 
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
-
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    try {
-      if (next) {
-        document.documentElement.classList.add('dark');
-        window.localStorage?.setItem('tokenlift-theme', 'dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-        window.localStorage?.setItem('tokenlift-theme', 'light');
-      }
-    } catch {
-      // Storage unavailable
-    }
-    window.dispatchEvent(new CustomEvent('tokenlift:theme-changed', { detail: { dark: next } }));
-  };
 
   const handleSignOut = async () => {
     try {

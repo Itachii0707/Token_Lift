@@ -1,12 +1,17 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { WORKSPACE_COOKIE_NAME } from '@/lib/demo-auth';
+import { getSessionSecret } from '@/lib/session-crypto';
 import {
   WORKSPACE_COOKIE_TTL_SECONDS,
   generateWorkspaceId,
   signWorkspaceCookieValue,
   verifyWorkspaceCookieValue,
 } from '@/lib/workspace-cookie';
+
+// Node runtime so middleware can resolve the same HMAC secret (AUTH_SECRET or the
+// file-backed runtime secret) that route handlers use to verify workspace cookies.
+export const runtime = 'nodejs';
 
 export async function middleware(request: NextRequest) {
   const requestId =
@@ -24,12 +29,12 @@ export async function middleware(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key || url.includes('your-project')) {
-    const authSecret = process.env.AUTH_SECRET?.trim() || null;
+    const authSecret = getSessionSecret();
     const existing = request.cookies.get(WORKSPACE_COOKIE_NAME)?.value;
     const verified = await verifyWorkspaceCookieValue(existing, authSecret);
     if (!verified) {
       const wsId = generateWorkspaceId();
-      const cookieVal = authSecret ? await signWorkspaceCookieValue(wsId, authSecret) : wsId;
+      const cookieVal = await signWorkspaceCookieValue(wsId, authSecret);
       request.cookies.set(WORKSPACE_COOKIE_NAME, cookieVal);
       response = NextResponse.next({ request: { headers: requestHeaders } });
       response.headers.set('x-request-id', requestId);

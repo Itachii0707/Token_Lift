@@ -17,6 +17,7 @@ npm run dev       # Starts web app on http://localhost:3000
 
 - **Database:** Built-in SQLite (`.data/tokenlift.db`, WAL mode) + JSON mirror cache. Override the data directory with `TOKENLIFT_DATA_DIR`.
 - **LLM Synthesis:** Deterministic by default. Optional tiers are `GEMINI_API_KEY` / `OPENAI_API_KEY` (explicit keys), local Ollama (auto-discovered on your machine), and the free Pollinations endpoint **only when `FREE_LLM_ENABLED=true`** is set explicitly. Scraped data never goes to a third-party LLM without that opt-in.
+- **UI language:** English only for now (i18n is a deliberate future decision; extraction `locale` controls the *target browser* locale, not the UI language).
 
 ---
 
@@ -108,10 +109,11 @@ npm run accuracy-report   # 7 deterministic fixtures: observed %, determinism, W
 
 ```bash
 npm run typecheck   # builds the extractor first so fresh clones work
-npm test            # extractor + cli + mcp + web (113 tests incl. axe-core a11y gate)
+npm test            # web + worker + extractor + cli + mcp (118 tests incl. axe-core a11y gate)
 npm run build
 npm run accuracy-report
 npm run lint --workspace=@tokenlift/web   # ESLint (Next core-web-vitals + typescript)
-npx playwright test --prefix apps/web 2>/dev/null || (cd apps/web && npx playwright test)  # browser smoke tests (needs production build)
+npm run test:coverage --workspace=@tokenlift/web   # coverage gate (thresholds in vitest.config.ts)
+cd apps/web && npx playwright test        # browser smoke tests (needs production build)
 npm run backup      # consistent SQLite snapshot into .backups/ (+ pg_dump when DATABASE_URL is set)
 ```

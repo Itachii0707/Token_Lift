@@ -8,6 +8,7 @@ import {
   createShutdownHandler,
   processExtractionJob,
   recoverOrphanedExtractions,
+  subscribeWorkerCancellations,
   type ExtractionJobData,
   type MinimalSupabase,
 } from './worker-core.js';
@@ -16,6 +17,15 @@ const env = validateWorkerEnv(process.env, (msg) => logger.warn(msg));
 
 const connection = new IORedis(env.redisUrl, { maxRetriesPerRequest: null });
 const publisher = new IORedis(env.redisUrl, { maxRetriesPerRequest: null });
+const cancelSubscriber = new IORedis(env.redisUrl, { maxRetriesPerRequest: null });
+
+// Cross-instance cancellation: web SSE disconnects publish here; this worker
+// aborts the matching in-flight pipeline AbortController.
+void subscribeWorkerCancellations(cancelSubscriber).catch((err) => {
+  logger.warn('Failed to subscribe to extraction cancellations', {
+    error: err instanceof Error ? err.message : String(err),
+  });
+});
 
 const supabase =
   env.supabaseUrl && env.supabaseServiceRoleKey
@@ -85,7 +95,8 @@ worker.on('failed', (job, err) => {
 
 const shutdown = createShutdownHandler({
   closeWorker: () => worker.close(),
-  quitConnections: () => Promise.allSettled([connection.quit(), publisher.quit()]),
+  quitConnections: () =>
+    Promise.allSettled([connection.quit(), publisher.quit(), cancelSubscriber.quit()]),
   clearTimers: () => clearInterval(orphanTimer),
   logger,
 });

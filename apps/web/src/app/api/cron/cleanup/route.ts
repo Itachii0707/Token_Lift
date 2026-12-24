@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { pruneWebhookDeliveries } from '@/lib/automation-store';
-import { backupSqliteNow } from '@/lib/backup';
+import { backupSqliteNow, uploadBackupToS3 } from '@/lib/backup';
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { cleanupExpiredScreenshots } from '@/lib/extractions-store';
 import { parsePositiveInt } from '@/lib/runtime-config';
@@ -17,8 +17,12 @@ async function handle(req: Request) {
   const retentionDays = parsePositiveInt(process.env.RETENTION_DAYS, 30, { min: 1, max: 365 });
   const prunedDeliveries = pruneWebhookDeliveries(retentionDays);
 
-  // Best-effort local snapshot next to the DB (same persistent volume in Docker).
+  // Best-effort local snapshot next to the DB (same persistent volume in Docker),
+  // then off-box upload when an S3-compatible bucket is configured.
   const backup = backupSqliteNow();
+  const upload = backup.path
+    ? await uploadBackupToS3(backup.path)
+    : { status: 'skipped' as const };
 
   // Conservative hosted retention: only long-failed Supabase rows are pruned,
   // and only well past the delivery-log retention window.
@@ -50,7 +54,13 @@ async function handle(req: Request) {
       prunedWebhookDeliveries: prunedDeliveries,
       prunedSupabaseExtractions,
       dataRetentionDays,
-      backup: { status: backup.status, path: backup.path ?? null, error: backup.error ?? null },
+      backup: {
+        status: backup.status,
+        path: backup.path ?? null,
+        error: backup.error ?? null,
+        uploadStatus: upload.status,
+        uploadKey: 'key' in upload ? (upload.key ?? null) : null,
+      },
       screenshotTtlHours: parsePositiveInt(process.env.SCREENSHOT_TTL_HOURS, 168, {
         min: 1,
         max: 24 * 365,

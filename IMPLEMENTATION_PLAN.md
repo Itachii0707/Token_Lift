@@ -199,7 +199,7 @@ These need account access only the repo owner has; listed so nothing is missed:
 
 ## Implementation status — 2026-12-24
 
-Implemented and verified locally (typecheck / 113 tests / build / accuracy 7/7 / lint / Playwright 3/3):
+Implemented and verified locally (typecheck / 118 tests / build / accuracy 7/7 / lint / coverage / Playwright 3/3 / live API smoke):
 
 - **A1** worker `node:test` suite (10 tests) ✅
 - **A2** worker JSON logger + Sentry-envelope `reportError`; web logger wired
@@ -208,14 +208,19 @@ Implemented and verified locally (typecheck / 113 tests / build / accuracy 7/7 /
   production; worker boot validation) ✅ — Docker/Render/E2E defaults updated
 - **B1** Postgres automation schema (`0003_automation_tables.sql`, RLS) shipped;
   runtime cutover from SQLite still pending ⚠️
-- **B2** cleanup cron now snapshots SQLite (`lib/backup.ts`), prunes deliveries,
-  screenshots, and long-failed Supabase rows (`DATA_RETENTION_DAYS`) ⚠️
-  (no object-storage upload / scheduled off-box backups yet)
-- **B3** not implemented — in-memory SSE/cancel maps remain single-instance ❌
+- **B2** cleanup cron snapshots SQLite (`lib/backup.ts`), uploads to an
+  S3-compatible bucket when `BACKUP_S3_*` is configured (SigV4, tested;
+  restore drill covered by `backup.test.ts`), prunes deliveries, screenshots,
+  and long-failed Supabase rows (`DATA_RETENTION_DAYS`) ⚠️
+  (scheduling cadence is operator cron config; no managed bucket lifecycle)
+- **B3** progress already pub/sub (worker → Redis → web SSE); cross-instance
+  cancellation added (Redis `tokenlift:cancel`, web publisher/subscriber +
+  worker registry/abort, tested) ⚠️ (replicas still need a shared DB —
+  Supabase in hosted mode; local SQLite remains single-host)
 - **C1** Undici IP-pinned fetch (`fetchPublicPinned`) wired into extractor
   fetches, crawler, and webhook delivery ✅ (live-verified)
-- **C2** signed expiring workspace cookie ✅ (dev fallback to raw ID when
-  `AUTH_SECRET` is unset)
+- **C2** signed expiring workspace cookie, always verified (Node middleware
+  runtime resolves the same secret as route handlers; no unsigned fallback) ✅
 - **C3** webhook retries wired in dispatch (3 attempts, backoff, dead-letter
   status, panel display) ✅
 - **C4** SSE per-workspace connection cap (429) ✅
@@ -227,9 +232,10 @@ Implemented and verified locally (typecheck / 113 tests / build / accuracy 7/7 /
 - **E1** Radix AlertDialog + combobox palette ✅
 - **E2** mobile menu `aria-controls`/Escape/focus-return, table `scope`,
   24px touch targets, compositor-only menu animation ✅
-- **E3** `global-error.tsx` + root `loading.tsx` ✅; single theme provider and
-  i18n decision still open ⚠️
+- **E3** `global-error.tsx` + root `loading.tsx` + single `ThemeProvider`
+  (nav + command palette consume it) ✅; i18n documented as EN-only ⚠️
 - **F1** Playwright smoke tests (3) in CI ✅
-- **F2** ESLint gate ✅; coverage thresholds not set ⚠️
-- **G** CI green on `a042698`; Supabase `0002` apply, production secrets, and
-  live smoke test remain owner-gated ⚠️
+- **F2** ESLint gate ✅ + Vitest v8 coverage thresholds (web, ratchet-up floors) ✅
+- **G** CI green on `a042698`; local live smoke passed (health/ready, manual
+  extraction end-to-end, cron 401→200 with backup) ✅; Supabase `0002`+`0003`
+  apply, Vercel secrets, and Figma Desktop import remain owner-gated ⚠️

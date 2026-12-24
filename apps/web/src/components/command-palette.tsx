@@ -15,6 +15,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTheme } from '@/lib/theme';
 
 interface CommandAction {
   id: string;
@@ -31,21 +32,11 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isDark, setIsDark] = useState(false);
+  const { dark: isDark, toggleTheme: toggleThemeContext } = useTheme();
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    setIsDark(document.documentElement.classList.contains('dark'));
-    const onThemeChanged = (e: Event) => {
-      const detail = (e as CustomEvent<{ dark?: boolean }>).detail;
-      if (typeof detail?.dark === 'boolean') setIsDark(detail.dark);
-    };
-    window.addEventListener('tokenlift:theme-changed', onThemeChanged);
-    return () => window.removeEventListener('tokenlift:theme-changed', onThemeChanged);
-  }, [open]);
 
   const closePalette = useCallback(() => {
     setOpen(false);
@@ -104,11 +95,7 @@ export function CommandPalette() {
       router.push(path);
     };
     const toggleTheme = () => {
-      const next = !document.documentElement.classList.contains('dark');
-      document.documentElement.classList.toggle('dark', next);
-      localStorage.setItem('tokenlift-theme', next ? 'dark' : 'light');
-      window.dispatchEvent(new CustomEvent('tokenlift:theme-changed', { detail: { dark: next } }));
-      setIsDark(next);
+      toggleThemeContext();
       closePalette();
     };
 
@@ -186,7 +173,7 @@ export function CommandPalette() {
         run: toggleTheme,
       },
     ];
-  }, [closePalette, isDark, router]);
+  }, [closePalette, isDark, router, toggleThemeContext]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

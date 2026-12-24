@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { WORKSPACE_COOKIE_NAME } from '@/lib/demo-auth';
-import { signWorkspaceRestoreToken, verifyWorkspaceRestoreToken } from '@/lib/session-crypto';
+import { getSessionSecret, signWorkspaceRestoreToken, verifyWorkspaceRestoreToken } from '@/lib/session-crypto';
 import { generateWorkspaceId, getActiveWorkspaceId } from '@/lib/workspace';
 import {
   WORKSPACE_COOKIE_TTL_SECONDS,
@@ -21,8 +21,7 @@ export async function POST(req: Request) {
   const restoreUrl = `${origin}/api/workspace/restore?token=${encodeURIComponent(token)}`;
   const res = NextResponse.json({ restoreUrl, workspaceId: wsId });
   if (minted) {
-    const authSecret = process.env.AUTH_SECRET?.trim() || null;
-    const cookieVal = authSecret ? await signWorkspaceCookieValue(wsId, authSecret) : wsId;
+    const cookieVal = await signWorkspaceCookieValue(wsId, getSessionSecret());
     const isHttps = req.headers.get('x-forwarded-proto') === 'https' || req.url.startsWith('https://');
     res.cookies.set(WORKSPACE_COOKIE_NAME, cookieVal, {
       httpOnly: true,
@@ -42,13 +41,13 @@ export async function GET(req: Request) {
     return NextResponse.redirect(`${origin}/dashboard?error=invalid_restore_token`);
   }
   // Anti-fixation: a restore link must never overwrite an existing valid workspace.
-  const authSecret = process.env.AUTH_SECRET?.trim() || null;
+  const authSecret = getSessionSecret();
   const existingRaw = (await cookies()).get(WORKSPACE_COOKIE_NAME)?.value;
   const existing = await verifyWorkspaceCookieValue(existingRaw, authSecret);
   if (existing && existing !== wsId) {
     return NextResponse.redirect(`${origin}/dashboard?error=workspace_already_set`);
   }
-  const cookieVal = authSecret ? await signWorkspaceCookieValue(wsId, authSecret) : wsId;
+  const cookieVal = await signWorkspaceCookieValue(wsId, authSecret);
   const isHttps = req.headers.get('x-forwarded-proto') === 'https' || req.url.startsWith('https://');
   const res = NextResponse.redirect(`${origin}/dashboard`);
   res.cookies.set(WORKSPACE_COOKIE_NAME, cookieVal, {

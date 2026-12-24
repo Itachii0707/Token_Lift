@@ -61,17 +61,57 @@ const activeAbortControllers = new Map<string, AbortController>();
 
 export function registerExtractionAbort(id: string, controller: AbortController): void {
   activeAbortControllers.set(id, controller);
+  ensureCancelSubscriber();
 }
 
 export function unregisterExtractionAbort(id: string): void {
   activeAbortControllers.delete(id);
 }
 
-export function requestExtractionCancellation(id: string): boolean {
+export const EXTRACTION_CANCEL_CHANNEL = 'tokenlift:cancel';
+
+let cancelSubscriberStarted = false;
+
+/** Lazily subscribes this instance to cross-instance cancellation broadcasts. */
+function ensureCancelSubscriber(): void {
+  if (cancelSubscriberStarted || !process.env.REDIS_URL?.trim()) return;
+  cancelSubscriberStarted = true;
+  void import('./queue')
+    .then(async ({ createRedisSubscriber }) => {
+      const sub = createRedisSubscriber();
+      sub.on('message', (_channel, raw) => {
+        try {
+          const parsed = JSON.parse(raw) as { id?: unknown };
+          if (typeof parsed?.id === 'string') abortLocalExtraction(parsed.id);
+        } catch {
+          // Ignore malformed cancel messages
+        }
+      });
+      await sub.subscribe(EXTRACTION_CANCEL_CHANNEL);
+    })
+    .catch(() => {
+      cancelSubscriberStarted = false;
+    });
+}
+
+function abortLocalExtraction(id: string): boolean {
   const controller = activeAbortControllers.get(id);
   if (!controller || controller.signal.aborted) return false;
   controller.abort(new Error('Extraction cancelled by client.'));
   return true;
+}
+
+export function requestExtractionCancellation(id: string): boolean {
+  const local = abortLocalExtraction(id);
+  // Broadcast so other web instances and the worker abort their local pipelines.
+  if (process.env.REDIS_URL?.trim()) {
+    void import('./queue')
+      .then(({ getRedisConnection }) =>
+        getRedisConnection().publish(EXTRACTION_CANCEL_CHANNEL, JSON.stringify({ id, ts: Date.now() }))
+      )
+      .catch(() => {});
+  }
+  return local;
 }
 
 const CACHE_DIR = process.env.VERCEL

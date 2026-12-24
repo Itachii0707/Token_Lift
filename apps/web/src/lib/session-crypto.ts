@@ -41,7 +41,7 @@ function getOrCreateRuntimeSecret(): string {
   }
 }
 
-function getSessionSecret(): string {
+export function getSessionSecret(): string {
   // Never derive session HMACs from the Supabase service-role key: that couples the
   // blast radius of cookie forgery to the most privileged credential in the app.
   // Production deployments must set AUTH_SECRET (>= 32 chars); the file-backed
@@ -51,6 +51,22 @@ function getSessionSecret(): string {
 
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const WORKSPACE_RESTORE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const WORKSPACE_COOKIE_TTL_SECONDS_SYNC = 60 * 60 * 24 * 30;
+
+/**
+ * Synchronous sibling of workspace-cookie's WebCrypto signer (identical format:
+ * `<wsId>.<expSeconds>.<hmac-base64url>`), for Node route handlers.
+ */
+export function signWorkspaceCookieSync(
+  workspaceId: string,
+  ttlSeconds: number = WORKSPACE_COOKIE_TTL_SECONDS_SYNC
+): string {
+  const exp = String(Math.floor(Date.now() / 1000) + ttlSeconds);
+  const sig = createHmac('sha256', getSessionSecret())
+    .update(`workspace:${workspaceId}.${exp}`)
+    .digest('base64url');
+  return `${workspaceId}.${exp}.${sig}`;
+}
 
 /**
  * Signs a session payload into a compact `<base64url>.<hmac>` token with an embedded

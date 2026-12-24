@@ -13,6 +13,7 @@ import {
   runManualExtraction,
 } from '@/lib/extractions-store';
 import { paginate, parseLimit, decodeCursor } from '@/lib/pagination';
+import { signWorkspaceCookieSync } from '@/lib/session-crypto';
 import { generateWorkspaceId, getActiveWorkspaceId } from '@/lib/workspace';
 
 function browserOptionsFromBody(body: z.infer<typeof StartExtractionSchema>): BrowserExtractionOptions {
@@ -166,7 +167,7 @@ export async function POST(req: Request) {
     if (mintedCookieId) {
       const isHttps =
         req.headers.get('x-forwarded-proto') === 'https' || req.url.startsWith('https://');
-      res.cookies.set(WORKSPACE_COOKIE_NAME, mintedCookieId, {
+      res.cookies.set(WORKSPACE_COOKIE_NAME, signWorkspaceCookieSync(mintedCookieId), {
         httpOnly: true,
         sameSite: 'lax',
         path: '/',

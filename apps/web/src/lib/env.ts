@@ -12,6 +12,11 @@ const envSchema = z.object({
   STRICT_RATE_LIMIT: z.enum(['true', 'false', '1', '0']).optional(),
   TOKENLIFT_DATA_DIR: z.string().optional(),
   SENTRY_DSN: z.string().optional(),
+  BACKUP_S3_BUCKET: z.string().optional(),
+  BACKUP_S3_REGION: z.string().optional(),
+  BACKUP_S3_ACCESS_KEY_ID: z.string().optional(),
+  BACKUP_S3_SECRET_ACCESS_KEY: z.string().optional(),
+  BACKUP_S3_ENDPOINT: z.string().optional(),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).optional(),
 });
 

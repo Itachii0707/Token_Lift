@@ -4,6 +4,7 @@ import { MotionConfig } from 'motion/react';
 import { useEffect } from 'react';
 import { BackToTop } from './back-to-top';
 import { CommandPalette } from './command-palette';
+import { ThemeProvider } from '@/lib/theme';
 import { ToastProvider } from './ui/toast';
 
 /** Pauses looping ambient animations when off-screen or when the tab is hidden. */
@@ -40,11 +41,13 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   useAmbientMotionPause();
   return (
     <MotionConfig reducedMotion="user">
-      <ToastProvider>
-        {children}
-        <CommandPalette />
-        <BackToTop />
-      </ToastProvider>
+      <ThemeProvider>
+        <ToastProvider>
+          {children}
+          <CommandPalette />
+          <BackToTop />
+        </ToastProvider>
+      </ThemeProvider>
     </MotionConfig>
   );
 }

@@ -19,6 +19,36 @@ export interface ProgressPublisher {
   publish(channel: string, message: string): Promise<unknown>;
 }
 
+export const EXTRACTION_CANCEL_CHANNEL = 'tokenlift:cancel';
+
+const activeWorkerControllers = new Map<string, AbortController>();
+
+/** Aborts a locally running extraction (cross-instance cancel via Redis pub/sub). */
+export function abortWorkerExtraction(extractionId: string): boolean {
+  const controller = activeWorkerControllers.get(extractionId);
+  if (!controller || controller.signal.aborted) return false;
+  controller.abort(new Error('Extraction cancelled by client.'));
+  return true;
+}
+
+export interface CancelSubscriber {
+  subscribe(channel: string): Promise<unknown>;
+  on(event: 'message', listener: (channel: string, message: string) => void): unknown;
+}
+
+/** Subscribes to cross-instance cancellation requests for this worker. */
+export async function subscribeWorkerCancellations(subscriber: CancelSubscriber): Promise<void> {
+  subscriber.on('message', (_channel, raw) => {
+    try {
+      const parsed = JSON.parse(raw) as { id?: unknown };
+      if (typeof parsed?.id === 'string') abortWorkerExtraction(parsed.id);
+    } catch {
+      // Ignore malformed cancel messages
+    }
+  });
+  await subscriber.subscribe(EXTRACTION_CANCEL_CHANNEL);
+}
+
 export interface MinimalSupabase {
   from(table: string): {
     update(values: Record<string, unknown>): {
@@ -136,6 +166,7 @@ export async function processExtractionJob(job: JobLike, deps: ProcessJobDeps): 
   });
 
   const controller = new AbortController();
+  activeWorkerControllers.set(extractionId, controller);
   const timer = setTimeout(() => controller.abort(new Error('Job exceeded timeout')), deps.jobTimeoutMs);
 
   let lastStep = 'Starting extraction';
@@ -259,6 +290,7 @@ export async function processExtractionJob(job: JobLike, deps: ProcessJobDeps): 
       throw err;
     }
   } finally {
+    activeWorkerControllers.delete(extractionId);
     clearTimeout(timer);
     clearInterval(heartbeat);
   }

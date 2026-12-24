@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { validateWorkerEnv } from './env.js';
 import {
+  abortWorkerExtraction,
   createShutdownHandler,
   processExtractionJob,
   recoverOrphanedExtractions,
+  subscribeWorkerCancellations,
   toPlainLanguageError,
   type MinimalSupabase,
   type WorkerLogger,
@@ -184,6 +186,90 @@ describe('processExtractionJob', () => {
     assert.equal(aborted, true, 'pipeline must receive abort signal on timeout');
     assert.equal(publisher.messages.at(-1)?.event.status, 'failed');
     assert.match(String(publisher.messages.at(-1)?.event.error), /too long to respond/i);
+  });
+
+  it('aborts a running pipeline via cross-instance cancel registry', async () => {
+    const publisher = createMockPublisher();
+    const logger = createMockLogger();
+    let aborted = false;
+
+    const jobPromise = processExtractionJob(
+      {
+        id: 'job-cancel',
+        data: {
+          extractionId: 'ext-cancel',
+          userId: 'user-1',
+          url: 'https://slow.example.com',
+          viewports: ['desktop'],
+        },
+        updateProgress: async () => {},
+      },
+      {
+        publisher,
+        supabase: null,
+        logger,
+        maxPagesDefault: 5,
+        jobTimeoutMs: 5_000,
+        heartbeatMs: 1_000,
+        runPipeline: async (_url, _vp, _onProgress, _maxPages, options) =>
+          new Promise((_resolve, reject) => {
+            options.signal.addEventListener('abort', () => {
+              aborted = true;
+              reject(options.signal.reason);
+            });
+          }),
+      }
+    );
+    // Let the job register its controller before cancelling.
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(abortWorkerExtraction('ext-cancel'), true);
+    assert.equal(abortWorkerExtraction('ext-cancel'), false, 'second abort is a no-op');
+    await assert.rejects(jobPromise, /cancelled/i);
+    assert.equal(aborted, true);
+  });
+
+  it('routes Redis cancel messages to the local registry', async () => {
+    const publisher = createMockPublisher();
+    const logger = createMockLogger();
+    let messageListener: ((channel: string, message: string) => void) | null = null;
+    const subscribed: string[] = [];
+
+    const jobPromise = processExtractionJob(
+      {
+        id: 'job-cancel-msg',
+        data: {
+          extractionId: 'ext-cancel-msg',
+          userId: 'user-1',
+          url: 'https://slow.example.com',
+          viewports: ['desktop'],
+        },
+        updateProgress: async () => {},
+      },
+      {
+        publisher,
+        supabase: null,
+        logger,
+        maxPagesDefault: 5,
+        jobTimeoutMs: 5_000,
+        heartbeatMs: 1_000,
+        runPipeline: async (_url, _vp, _onProgress, _maxPages, options) =>
+          new Promise((_resolve, reject) => {
+            options.signal.addEventListener('abort', () => reject(options.signal.reason));
+          }),
+      }
+    );
+    await subscribeWorkerCancellations({
+      subscribe: async (channel: string) => {
+        subscribed.push(channel);
+      },
+      on: (_event, listener) => {
+        messageListener = listener;
+      },
+    });
+    assert.deepEqual(subscribed, ['tokenlift:cancel']);
+    await new Promise((r) => setTimeout(r, 20));
+    messageListener!('tokenlift:cancel', JSON.stringify({ id: 'ext-cancel-msg' }));
+    await assert.rejects(jobPromise, /cancelled/i);
   });
 
   it('emits heartbeat updates while a job is running', async () => {
