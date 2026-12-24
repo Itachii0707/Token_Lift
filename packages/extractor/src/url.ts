@@ -1,5 +1,7 @@
-import dns from 'node:dns/promises';
+import dns from 'node:dns';
+import dnsPromises from 'node:dns/promises';
 import net from 'node:net';
+import { Agent, fetch as undiciFetch } from 'undici';
 
 const BLOCKED_HOSTNAMES = new Set([
   'localhost',
@@ -141,7 +143,7 @@ export type DnsLookupFn = (
   options: { all: true }
 ) => Promise<Array<{ address: string; family: number }>>;
 
-const defaultLookup: DnsLookupFn = (hostname, options) => dns.lookup(hostname, options);
+const defaultLookup: DnsLookupFn = (hostname, options) => dnsPromises.lookup(hostname, options);
 
 /**
  * Resolves DNS and guarantees that every returned IP address is public.
@@ -181,6 +183,89 @@ export async function assertSafePublicDestination(
     url,
     addresses: records.map((r) => r.address),
   };
+}
+
+export interface PinnedFetchInit {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  signal?: AbortSignal;
+  redirect?: 'follow' | 'manual' | 'error';
+}
+
+/**
+ * Fetches a public URL with the connection pinned to the exact IP addresses that
+ * `assertSafePublicDestination` just validated. This closes the DNS-rebinding
+ * TOCTOU window where a second resolution (inside fetch) could point at a
+ * private/metadata address. TLS still uses the URL hostname for SNI/verification.
+ * Callers handling redirects must call this per hop (each hop re-validates).
+ */
+export async function fetchPublicPinned(
+  rawUrl: string,
+  init: PinnedFetchInit = {}
+): Promise<Response> {
+  const { url, addresses } = await assertSafePublicDestination(rawUrl);
+  const allowed = new Set(addresses);
+  const agent = new Agent({
+    connect: {
+      lookup: (hostname, options, callback) => {
+        // IP-literal hosts skip DNS entirely and were already validated above.
+        if (net.isIP(hostname) !== 0) {
+          if (allowed.has(hostname)) {
+            const family = net.isIP(hostname);
+            if (typeof options === 'object' && options !== null && 'all' in options && (options as { all?: boolean }).all) {
+              (callback as (err: null, addresses: Array<{ address: string; family: number }>) => void)(null, [
+                { address: hostname, family },
+              ]);
+            } else {
+              (callback as (err: null, address: string, family: number) => void)(null, hostname, family);
+            }
+          } else {
+            (callback as (err: Error) => void)(new Error(`Blocked pinned fetch to unvalidated IP ${hostname}`));
+          }
+          return;
+        }
+        dns.lookup(hostname, { all: true, verbatim: true }, (err, records) => {
+          if (err) {
+            (callback as (err: Error) => void)(err);
+            return;
+          }
+          const list = (records as Array<{ address: string; family: number }>).filter((record) =>
+            allowed.has(record.address)
+          );
+          if (list.length === 0) {
+            (callback as (err: Error) => void)(
+              new Error(`Blocked fetch to "${hostname}": no validated public addresses remain.`)
+            );
+            return;
+          }
+          if (typeof options === 'object' && options !== null && 'all' in options && (options as { all?: boolean }).all) {
+            (callback as (err: null, addresses: Array<{ address: string; family: number }>) => void)(null, list);
+          } else {
+            (callback as (err: null, address: string, family: number) => void)(
+              null,
+              list[0].address,
+              list[0].family
+            );
+          }
+        });
+      },
+    },
+  });
+  try {
+    return (await undiciFetch(url, {
+      method: init.method,
+      headers: init.headers,
+      body: init.body,
+      signal: init.signal,
+      redirect: init.redirect ?? 'follow',
+      dispatcher: agent,
+    })) as unknown as Response;
+  } finally {
+    // Graceful, non-blocking: Agent.close() waits for in-flight requests (body
+    // streaming by the caller) to finish, then releases the pinned connections.
+    void agent.close().catch(() => {});
+  }
 }
 
 const TRACKING_PARAM_RE = /^(utm_[a-z0-9_]+|fbclid|gclid|msclkid|mc_cid|mc_eid)$/i;

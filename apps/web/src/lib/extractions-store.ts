@@ -194,7 +194,7 @@ function ensureCacheDir() {
 }
 
 declare global {
-  // eslint-disable-next-line no-var
+   
   var __tokenlift_store: Map<string, LocalExtractionRecord> | undefined;
 }
 

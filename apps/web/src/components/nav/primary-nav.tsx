@@ -4,7 +4,7 @@ import { LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -83,6 +83,20 @@ export function PrimaryNav({
   const [dark, setDark] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+
+  // Escape closes the mobile menu and returns focus to its toggle.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+        mobileToggleRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, {
     stiffness: 260,
@@ -265,11 +279,13 @@ export function PrimaryNav({
           )}
 
           <Button
+            ref={mobileToggleRef}
             variant="ghost"
             size="sm"
             className="sm:hidden"
             onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen}
+            aria-controls="primary-mobile-menu"
             aria-label="Toggle navigation menu"
           >
             {mobileOpen ? (
@@ -284,11 +300,12 @@ export function PrimaryNav({
       <AnimatePresence initial={false}>
         {mobileOpen && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="overflow-hidden border-t border-border bg-card sm:hidden"
+            id="primary-mobile-menu"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className="border-t border-border bg-card sm:hidden"
           >
             <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-3 font-mono text-xs">
               {NAV_LINKS.map((item) => (

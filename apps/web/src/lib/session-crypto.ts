@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { DemoUser } from './demo-auth';
 
 declare global {
-  // eslint-disable-next-line no-var
+   
   var __tokenlift_runtime_secret: string | undefined;
 }
 

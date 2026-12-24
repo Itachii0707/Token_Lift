@@ -23,6 +23,7 @@ interface WebhookItem {
   secretPreview: string;
   active: boolean;
   created_at: string;
+  recentDeliveries?: Array<{ status: string; attempts?: number; delivered_at?: string }>;
 }
 
 async function readError(res: Response, fallback: string): Promise<string> {
@@ -309,7 +310,7 @@ export function AutomationPanel() {
               <p className="break-all font-mono text-xs text-foreground">{createdSecret}</p>
               <p className="text-xs text-muted-foreground text-pretty">
                 Verify deliveries with HMAC-SHA256 over{' '}
-                <code className="font-mono">timestamp + "." + rawBody</code> and compare
+                <code className="font-mono">{`timestamp + "." + rawBody`}</code> and compare
                 against the <code className="font-mono">X-TokenLift-Signature</code> header.
               </p>
             </div>
@@ -335,6 +336,13 @@ export function AutomationPanel() {
                     <p className="text-xs text-muted-foreground">
                       {hook.events.join(', ')} · secret {hook.secretPreview}
                       {hook.active ? '' : ' · inactive'}
+                      {hook.recentDeliveries && hook.recentDeliveries.length > 0
+                        ? ` · last: ${hook.recentDeliveries[0].status}${
+                            hook.recentDeliveries[0].attempts
+                              ? ` (${hook.recentDeliveries[0].attempts} attempt${hook.recentDeliveries[0].attempts > 1 ? 's' : ''})`
+                              : ''
+                          }`
+                        : ''}
                     </p>
                   </div>
                   <Button

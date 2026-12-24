@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import { exceedsHtmlDepthLimit } from './html-guard.js';
 import type { ColorToken } from './types.js';
 
 export interface BrandIdentity {
@@ -49,6 +50,7 @@ export function extractBrandIdentity(
   colors: ColorToken[] = []
 ): BrandIdentity {
   if (!html) return { logoScore: 0, iconUrls: [] };
+  if (exceedsHtmlDepthLimit(html)) return { logoScore: 0, iconUrls: [] };
   const $ = cheerio.load(html);
   const candidates: LogoCandidate[] = [];
   const accent = colors.find((c) => c.role === 'accent-primary')?.hex?.toLowerCase();

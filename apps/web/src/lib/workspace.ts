@@ -2,17 +2,16 @@ import { cookies } from 'next/headers';
 import { isSupabaseConfigured, WORKSPACE_COOKIE_NAME } from './demo-auth';
 import type { LocalExtractionRecord } from './extractions-store';
 import { createSupabaseServerClient } from './supabase/server';
+import {
+  generateWorkspaceId,
+  isRawWorkspaceId,
+  verifyWorkspaceCookieValue,
+} from './workspace-cookie';
 
-const WORKSPACE_ID_RE = /^ws_[a-f0-9]{24,64}$/;
+export { generateWorkspaceId };
 
 export function isValidWorkspaceId(value?: string | null): value is string {
-  return Boolean(value && WORKSPACE_ID_RE.test(value));
-}
-
-export function generateWorkspaceId(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return `ws_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+  return isRawWorkspaceId(value);
 }
 
 /**
@@ -33,7 +32,7 @@ export function canAccessLocalExtraction(
 /**
  * Resolves the active user/workspace identifier cleanly.
  * - In Supabase mode: returns the authenticated Supabase user ID (or null).
- * - In Open-Source mode: returns the visitor's browser-scoped `ws_...` cookie ID (never a shared global bucket).
+ * - In Open-Source mode: verifies the signed `ws_...` cookie when AUTH_SECRET is set.
  */
 export async function getActiveWorkspaceId(): Promise<string | null> {
   if (isSupabaseConfigured()) {
@@ -45,9 +44,8 @@ export async function getActiveWorkspaceId(): Promise<string | null> {
   try {
     const cookieStore = await cookies();
     const raw = cookieStore.get(WORKSPACE_COOKIE_NAME)?.value;
-    if (isValidWorkspaceId(raw)) {
-      return raw;
-    }
+    const authSecret = process.env.AUTH_SECRET?.trim() || null;
+    return await verifyWorkspaceCookieValue(raw, authSecret);
   } catch {
     // Outside request context
   }

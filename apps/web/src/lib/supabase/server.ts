@@ -51,7 +51,7 @@ export async function createSupabaseServerClient() {
         };
       },
     },
-    from(_tableName: string) {
+    from() {
       return {
         select: () => ({
           eq: () => ({

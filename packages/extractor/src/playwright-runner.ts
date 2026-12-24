@@ -38,7 +38,8 @@ import type {
   TypographyToken,
   ViewportKind,
 } from './types.js';
-import { assertSafePublicDestination, isBlockedIp } from './url.js';
+import { assertSafePublicDestination, fetchPublicPinned, isBlockedIp } from './url.js';
+import { exceedsHtmlDepthLimit } from './html-guard.js';
 
 const TRACKER_OR_NOISE_RE =
   /doubleclick\.net|googletagmanager\.com|google-analytics\.com|facebook\.net|hotjar\.com|intercom\.io|crisp\.chat|drift\.com|hubspot\.com|zendesk\.com|tawk\.to|ads\.|adservice\./i;
@@ -1322,8 +1323,9 @@ async function safeFetchPublicText(
 ): Promise<{ status: number; finalUrl: string; text: string }> {
   let currentUrl = rawUrl;
   for (let hop = 0; hop < 4; hop++) {
-    await assertSafePublicDestination(currentUrl);
-    const res = await fetch(currentUrl, {
+    // Pinned fetch: each redirect hop re-validates DNS and connects only to the
+    // validated IPs, closing the rebinding window between check and connect.
+    const res = await fetchPublicPinned(currentUrl, {
       redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
       headers,
@@ -1374,6 +1376,9 @@ async function buildStaticCaptureFromHtml(
   extraCss?: string,
   fetchLinkedStyles = true
 ): Promise<BrowserCaptureOutput> {
+  if (exceedsHtmlDepthLimit(html)) {
+    throw new Error('Page HTML nesting exceeds the safety limit; refusing to parse.');
+  }
   const $ = cheerio.load(html);
   const title = $('title').first().text().trim() || new URL(finalUrl).hostname;
 
@@ -1561,7 +1566,7 @@ async function fetchStaticFallback(
     'User-Agent':
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
   });
-  const $ = cheerio.load(res.text);
+  const $ = exceedsHtmlDepthLimit(res.text) ? cheerio.load('') : cheerio.load(res.text);
   const title = $('title').first().text().trim() || targetUrl.hostname;
   const botReason = detectBotWall(res.text, title, res.status);
   if (botReason) {

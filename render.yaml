@@ -13,3 +13,5 @@ services:
         value: "false"
       - key: AUTH_SECRET
         generateValue: true
+      - key: TOKENLIFT_DATA_DIR
+        value: /app/apps/web/.data

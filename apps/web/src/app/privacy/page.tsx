@@ -2,20 +2,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter, SiteHeader } from '@/components/site-header';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
   description: 'How Tokenlift handles extracted website tokens, session cookies, and local storage.',
 };
 
-export default async function PrivacyPage() {
-  const supabase = await createSupabaseServerClient();
-  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-
+export default function PrivacyPage() {
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
-      <SiteHeader isAuthenticated={Boolean(user)} />
+      <SiteHeader />
       <main id="main-content" className="flex-1 mx-auto w-full max-w-3xl px-5 py-14 space-y-8">
         <ScrollReveal>
           <div className="space-y-3 border-b border-border pb-6">

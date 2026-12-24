@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ExtractionDetailClient, type ExtractionRecord } from '@/components/extraction-detail-client';
 import { getLocalExtraction } from '@/lib/extractions-store';
@@ -7,6 +8,11 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getActiveWorkspaceId } from '@/lib/workspace';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Extraction Detail — Tokenlift',
+  robots: { index: false, follow: false },
+};
 
 export default async function ExtractionDetailPage({
   params,

@@ -4,7 +4,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@tokenlift/extractor'],
   serverExternalPackages: ['playwright', 'bullmq', 'ioredis', 'node:sqlite'],
   images: {
-    unoptimized: true,
+    unoptimized: false,
+    remotePatterns: [{ protocol: 'https', hostname: '**' }],
   },
   async headers() {
     return [

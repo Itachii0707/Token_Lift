@@ -1,34 +1,46 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { WORKSPACE_COOKIE_NAME } from '@/lib/demo-auth';
-
-const WORKSPACE_ID_RE = /^ws_[a-f0-9]{24,64}$/;
-
-function generateWorkspaceId(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return `ws_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
-}
+import {
+  WORKSPACE_COOKIE_TTL_SECONDS,
+  generateWorkspaceId,
+  signWorkspaceCookieValue,
+  verifyWorkspaceCookieValue,
+} from '@/lib/workspace-cookie';
 
 export async function middleware(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const requestId =
+    request.headers.get('x-request-id')?.trim() &&
+    /^[a-zA-Z0-9_-]{8,128}$/.test(request.headers.get('x-request-id')!.trim())
+      ? request.headers.get('x-request-id')!.trim()
+      : crypto.randomUUID();
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-request-id', requestId);
+
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set('x-request-id', requestId);
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key || url.includes('your-project')) {
+    const authSecret = process.env.AUTH_SECRET?.trim() || null;
     const existing = request.cookies.get(WORKSPACE_COOKIE_NAME)?.value;
-    if (!existing || !WORKSPACE_ID_RE.test(existing)) {
+    const verified = await verifyWorkspaceCookieValue(existing, authSecret);
+    if (!verified) {
       const wsId = generateWorkspaceId();
-      request.cookies.set(WORKSPACE_COOKIE_NAME, wsId);
-      response = NextResponse.next({ request });
+      const cookieVal = authSecret ? await signWorkspaceCookieValue(wsId, authSecret) : wsId;
+      request.cookies.set(WORKSPACE_COOKIE_NAME, cookieVal);
+      response = NextResponse.next({ request: { headers: requestHeaders } });
+      response.headers.set('x-request-id', requestId);
       const isHttps =
         request.nextUrl.protocol === 'https:' ||
         request.headers.get('x-forwarded-proto') === 'https';
-      response.cookies.set(WORKSPACE_COOKIE_NAME, wsId, {
+      response.cookies.set(WORKSPACE_COOKIE_NAME, cookieVal, {
         httpOnly: true,
         sameSite: 'lax',
         path: '/',
-        maxAge: 60 * 60 * 24 * 30,
+        maxAge: WORKSPACE_COOKIE_TTL_SECONDS,
         secure: isHttps,
       });
     }
@@ -48,7 +60,8 @@ export async function middleware(request: NextRequest) {
         }>
       ) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = NextResponse.next({ request: { headers: requestHeaders } });
+        response.headers.set('x-request-id', requestId);
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options)
         );

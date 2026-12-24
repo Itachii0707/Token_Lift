@@ -9,6 +9,9 @@ dist
 *.db-shm
 apps/web/.data
 apps/web/.extractions-cache
+apps/web/.e2e-data
+test-results
+playwright-report
 .backups
 *.log
 .DS_Store

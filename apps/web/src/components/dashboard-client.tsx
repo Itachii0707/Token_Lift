@@ -51,6 +51,10 @@ export function DashboardClient({
   const [history, setHistory] = useState<HistoryItem[]>(initialHistory);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'done' | 'running' | 'failed'>('all');
+  const [visibleCount, setVisibleCount] = useState(25);
+  const [serverCursor, setServerCursor] = useState<string | null>(null);
+  const [serverDone, setServerDone] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<HistoryItem | null>(null);
@@ -175,6 +179,43 @@ export function DashboardClient({
       toast({ title: 'Could not generate workspace sync link', tone: 'error' });
     } finally {
       setSyncBusy(false);
+    }
+  };
+
+  const handleLoadMore = async () => {
+    // First consume already-loaded rows locally; then page the API by cursor.
+    if (filteredHistory.length > visibleCount) {
+      setVisibleCount((prev) => prev + 25);
+      return;
+    }
+    if (serverDone || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const qs = serverCursor
+        ? `?limit=50&cursor=${encodeURIComponent(serverCursor)}`
+        : '?limit=50';
+      const res = await fetch(`/api/extractions${qs}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        extractions?: HistoryItem[];
+        nextCursor?: string | null;
+      };
+      const incoming = data.extractions ?? [];
+      setHistory((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        const merged = [...prev];
+        for (const item of incoming) {
+          if (!seen.has(item.id)) merged.push(item);
+        }
+        return merged;
+      });
+      setServerCursor(data.nextCursor ?? null);
+      if (!data.nextCursor) setServerDone(true);
+      setVisibleCount((prev) => prev + 25);
+    } catch {
+      // Keep the already-loaded local list; the user can retry.
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -523,7 +564,7 @@ export function DashboardClient({
           </Card>
         ) : (
           <div className="divide-y divide-border rounded-sm border border-border bg-card shadow-sm dark:shadow-none">
-            {filteredHistory.map((item, idx) => (
+            {filteredHistory.slice(0, visibleCount).map((item, idx) => (
               <motion.div
                 key={item.id}
                 initial={{ opacity: 0, y: 6 }}
@@ -574,6 +615,22 @@ export function DashboardClient({
             ))}
           </div>
         )}
+        {filteredHistory.length > visibleCount || !serverDone ? (
+          <div className="flex items-center justify-between pt-3">
+            <p className="font-mono text-xs text-muted-foreground tabular-nums">
+              Showing {Math.min(visibleCount, filteredHistory.length)} of {filteredHistory.length} extractions
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loadingMore}
+              onClick={() => void handleLoadMore()}
+            >
+              {loadingMore ? 'Loading…' : 'Load more'}
+            </Button>
+          </div>
+        ) : null}
       </section>
 
       <AlertDialog

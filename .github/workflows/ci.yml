@@ -25,6 +25,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint web app
+        run: npm run lint --workspace=@tokenlift/web
+
       - name: Typecheck
         run: npm run typecheck
 
@@ -38,6 +41,12 @@ jobs:
 
       - name: Deterministic accuracy report (lint + self-drift gate)
         run: npm run accuracy-report
+
+      - name: Browser smoke tests (Playwright)
+        working-directory: apps/web
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
 
       - name: Production dependency audit
         # Fails on critical advisories. High-severity cheerio/parse5 DoS advisories are

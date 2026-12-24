@@ -20,7 +20,7 @@ export function ScrollReveal({
   once = true,
   amount = 0.2,
   delay = 0,
-  duration = 0.45,
+  duration = 0.22,
   y = 16,
   opacity = 0,
 }: ScrollRevealProps) {

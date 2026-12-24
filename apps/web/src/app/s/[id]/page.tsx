@@ -1,4 +1,5 @@
 import type { FigmaPayload, SvgIcon, TokensPayload } from '@tokenlift/extractor/browser';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ResultView } from '@/components/result-view';
 import { SiteFooter, SiteHeader } from '@/components/site-header';
@@ -7,7 +8,85 @@ import { SHOWCASE_PRESETS } from '@/lib/showcase';
 import { signScreenshotUrl } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
+
+function findPreset(id: string) {
+  if (!id.startsWith('ext_demo_') && !id.startsWith('preset-')) return null;
+  const presetKey = id.includes('stripe') ? 'stripe' : id.includes('apple') ? 'apple' : 'linear';
+  return SHOWCASE_PRESETS.find((p) => p.id === presetKey) ?? SHOWCASE_PRESETS[0];
+}
+
+export async function generateStaticParams() {
+  return [
+    { id: 'preset-linear' },
+    { id: 'preset-stripe' },
+    { id: 'preset-apple' },
+    { id: 'ext_demo_linear' },
+    { id: 'ext_demo_stripe' },
+    { id: 'ext_demo_apple' },
+  ];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+
+  const preset = findPreset(id);
+  if (preset) {
+    const title = `${preset.label} Design Tokens — Tokenlift`;
+    const description = `Extracted design tokens, typography, color palette, and motion specs for ${preset.label}.`;
+    return {
+      title,
+      description,
+      openGraph: { title, description, type: 'article' },
+      twitter: { card: 'summary_large_image', title, description },
+    };
+  }
+
+  const local = getLocalExtraction(id);
+  if (local && local.is_public && local.status === 'done') {
+    const label = local.title || local.url;
+    const title = `${label} — Tokenlift Design Spec`;
+    const description = `Shared design system specification, tokens, and motion audit extracted from ${local.url}.`;
+    return {
+      title,
+      description,
+      openGraph: { title, description, type: 'article' },
+      twitter: { card: 'summary_large_image', title, description },
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase) {
+    const { data } = await supabase
+      .from('extractions')
+      .select('title, url')
+      .eq('id', id)
+      .eq('is_public', true)
+      .eq('status', 'done')
+      .single();
+    if (data) {
+      const label = (data.title as string | null) || (data.url as string);
+      const title = `${label} — Tokenlift Design Spec`;
+      const description = `Shared design system specification, tokens, and motion audit extracted from ${data.url}.`;
+      return {
+        title,
+        description,
+        openGraph: { title, description, type: 'article' },
+        twitter: { card: 'summary_large_image', title, description },
+      };
+    }
+  }
+
+  return {
+    title: 'Shared Design Spec — Tokenlift',
+    description: 'View an extracted design system specification on Tokenlift.',
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function PublicSharePage({
   params,
@@ -41,9 +120,8 @@ export default async function PublicSharePage({
   }
 
   // 2. Demo showcase preset share page
-  if (id.startsWith('ext_demo_') || id.startsWith('preset-')) {
-    const presetKey = id.includes('stripe') ? 'stripe' : id.includes('apple') ? 'apple' : 'linear';
-    const preset = SHOWCASE_PRESETS.find((p) => p.id === presetKey) ?? SHOWCASE_PRESETS[0];
+  const preset = findPreset(id);
+  if (preset) {
     return (
       <div className="min-h-dvh flex flex-col bg-background text-foreground">
         <SiteHeader />

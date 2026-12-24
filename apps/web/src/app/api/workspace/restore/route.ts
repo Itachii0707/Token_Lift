@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { WORKSPACE_COOKIE_NAME } from '@/lib/demo-auth';
 import { signWorkspaceRestoreToken, verifyWorkspaceRestoreToken } from '@/lib/session-crypto';
-import { generateWorkspaceId, getActiveWorkspaceId, isValidWorkspaceId } from '@/lib/workspace';
+import { generateWorkspaceId, getActiveWorkspaceId } from '@/lib/workspace';
+import {
+  WORKSPACE_COOKIE_TTL_SECONDS,
+  signWorkspaceCookieValue,
+  verifyWorkspaceCookieValue,
+} from '@/lib/workspace-cookie';
 
 export async function POST(req: Request) {
   let wsId = await getActiveWorkspaceId();
@@ -16,12 +21,14 @@ export async function POST(req: Request) {
   const restoreUrl = `${origin}/api/workspace/restore?token=${encodeURIComponent(token)}`;
   const res = NextResponse.json({ restoreUrl, workspaceId: wsId });
   if (minted) {
+    const authSecret = process.env.AUTH_SECRET?.trim() || null;
+    const cookieVal = authSecret ? await signWorkspaceCookieValue(wsId, authSecret) : wsId;
     const isHttps = req.headers.get('x-forwarded-proto') === 'https' || req.url.startsWith('https://');
-    res.cookies.set(WORKSPACE_COOKIE_NAME, wsId, {
+    res.cookies.set(WORKSPACE_COOKIE_NAME, cookieVal, {
       httpOnly: true,
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 30,
+      maxAge: WORKSPACE_COOKIE_TTL_SECONDS,
       secure: isHttps,
     });
   }
@@ -34,20 +41,21 @@ export async function GET(req: Request) {
   if (!wsId) {
     return NextResponse.redirect(`${origin}/dashboard?error=invalid_restore_token`);
   }
-  // Anti-fixation: a restore link must never overwrite an existing workspace.
-  // (Middleware mints a workspace on first visit, so a victim with any history
-  // keeps their own workspace even if tricked into opening an attacker's link.)
-  const existing = (await cookies()).get(WORKSPACE_COOKIE_NAME)?.value;
-  if (isValidWorkspaceId(existing) && existing !== wsId) {
+  // Anti-fixation: a restore link must never overwrite an existing valid workspace.
+  const authSecret = process.env.AUTH_SECRET?.trim() || null;
+  const existingRaw = (await cookies()).get(WORKSPACE_COOKIE_NAME)?.value;
+  const existing = await verifyWorkspaceCookieValue(existingRaw, authSecret);
+  if (existing && existing !== wsId) {
     return NextResponse.redirect(`${origin}/dashboard?error=workspace_already_set`);
   }
+  const cookieVal = authSecret ? await signWorkspaceCookieValue(wsId, authSecret) : wsId;
   const isHttps = req.headers.get('x-forwarded-proto') === 'https' || req.url.startsWith('https://');
   const res = NextResponse.redirect(`${origin}/dashboard`);
-  res.cookies.set(WORKSPACE_COOKIE_NAME, wsId, {
+  res.cookies.set(WORKSPACE_COOKIE_NAME, cookieVal, {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: WORKSPACE_COOKIE_TTL_SECONDS,
     secure: isHttps,
   });
   return res;

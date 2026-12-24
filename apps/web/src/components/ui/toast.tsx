@@ -61,7 +61,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       setItems((prev) => [...prev.slice(-3), { id, title, description, tone }]);
       scheduleDismiss(id, tone);
     },
-    [dismiss]
+    [scheduleDismiss]
   );
 
   return (

@@ -11,6 +11,9 @@ services:
       # Opt in explicitly with "true" to use the third-party Pollinations LLM
       FREE_LLM_ENABLED: "false"
       NEXT_PUBLIC_APP_URL: http://localhost:3000
+      # Local Docker default only — override with a real secret for any shared/hosted use.
+      AUTH_SECRET: ${AUTH_SECRET:-tokenlift-local-docker-secret-change-me}
+      TOKENLIFT_DATA_DIR: /app/apps/web/.data
     volumes:
       - tokenlift_data:/app/apps/web/.data
       - tokenlift_cache:/app/apps/web/.extractions-cache

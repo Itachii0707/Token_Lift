@@ -108,8 +108,10 @@ npm run accuracy-report   # 7 deterministic fixtures: observed %, determinism, W
 
 ```bash
 npm run typecheck   # builds the extractor first so fresh clones work
-npm test            # extractor + cli + mcp + web (103 tests incl. axe-core a11y gate)
+npm test            # extractor + cli + mcp + web (113 tests incl. axe-core a11y gate)
 npm run build
 npm run accuracy-report
+npm run lint --workspace=@tokenlift/web   # ESLint (Next core-web-vitals + typescript)
+npx playwright test --prefix apps/web 2>/dev/null || (cd apps/web && npx playwright test)  # browser smoke tests (needs production build)
 npm run backup      # consistent SQLite snapshot into .backups/ (+ pg_dump when DATABASE_URL is set)
 ```

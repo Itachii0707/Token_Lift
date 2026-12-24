@@ -5,6 +5,27 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
+const MAX_CONCURRENT_SSE_PER_CLIENT = 8;
+declare global {
+   
+  var __tokenlift_sse_connections: Map<string, number> | undefined;
+}
+const activeSse = (globalThis.__tokenlift_sse_connections ??= new Map<string, number>());
+
+function acquireSseSlot(clientKey: string): (() => void) | null {
+  const current = activeSse.get(clientKey) ?? 0;
+  if (current >= MAX_CONCURRENT_SSE_PER_CLIENT) return null;
+  activeSse.set(clientKey, current + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const next = (activeSse.get(clientKey) ?? 1) - 1;
+    if (next <= 0) activeSse.delete(clientKey);
+    else activeSse.set(clientKey, next);
+  };
+}
+
 export async function GET(
   req: Request,
   context: { params: Promise<{ id: string }> }
@@ -13,6 +34,14 @@ export async function GET(
   const access = await resolveExtractionAccess(id, 'read');
   if (access.source === 'none' || access.source === 'preset') {
     return new Response('Extraction not found', { status: 404 });
+  }
+  const clientKey =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip')?.trim() ||
+    'local';
+  const releaseSlot = acquireSseSlot(clientKey);
+  if (!releaseSlot) {
+    return new Response('Too many concurrent event streams', { status: 429 });
   }
   const encoder = new TextEncoder();
 
@@ -40,6 +69,7 @@ export async function GET(
         });
 
         if (local.status === 'done' || local.status === 'failed') {
+          releaseSlot();
           try {
             controller.close();
           } catch {
@@ -86,6 +116,7 @@ export async function GET(
         const cleanup = () => {
           if (closed) return;
           closed = true;
+          releaseSlot();
           if (pollInterval) {
             clearInterval(pollInterval);
             pollInterval = null;
@@ -141,6 +172,7 @@ export async function GET(
       const cleanup = async () => {
         if (closed) return;
         closed = true;
+        releaseSlot();
         if (pollTimer) clearInterval(pollTimer);
         await sub.unsubscribe(channel).catch(() => {});
         await sub.quit().catch(() => {});

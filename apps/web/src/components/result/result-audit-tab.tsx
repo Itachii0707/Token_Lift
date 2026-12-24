@@ -82,12 +82,12 @@ export function ResultAuditTab({ tokens, wcagAudit, findings }: ResultAuditTabPr
             <table className="w-full text-left font-mono text-xs tabular-nums">
               <thead>
                 <tr className="border-b border-border text-muted-foreground">
-                  <th className="pb-2 font-normal">Pair</th>
-                  <th className="pb-2 font-normal">Swatches</th>
-                  <th className="pb-2 font-normal">Ratio</th>
-                  <th className="pb-2 font-normal">WCAG AA</th>
-                  <th className="pb-2 font-normal">AAA</th>
-                  <th className="pb-2 font-normal">Evidence</th>
+                  <th scope="col" className="pb-2 font-normal">Pair</th>
+                  <th scope="col" className="pb-2 font-normal">Swatches</th>
+                  <th scope="col" className="pb-2 font-normal">Ratio</th>
+                  <th scope="col" className="pb-2 font-normal">WCAG AA</th>
+                  <th scope="col" className="pb-2 font-normal">AAA</th>
+                  <th scope="col" className="pb-2 font-normal">Evidence</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">

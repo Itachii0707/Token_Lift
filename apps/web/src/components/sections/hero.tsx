@@ -339,7 +339,7 @@ export function Hero({
                             setSpecimenId(item.id);
                             setCurveTick((t) => t + 1);
                           }}
-                          className={`relative px-2 py-0.5 rounded-sm font-mono text-[11px] transition-colors cursor-pointer ${
+                          className={`relative min-h-6 px-2.5 py-1 rounded-sm font-mono text-[11px] transition-colors cursor-pointer ${
                             active
                               ? 'text-foreground font-semibold'
                               : 'text-muted-foreground hover:text-foreground'

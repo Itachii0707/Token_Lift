@@ -274,6 +274,13 @@ export function CommandPalette() {
               <input
                 ref={inputRef}
                 type="text"
+                role="combobox"
+                aria-expanded={open}
+                aria-controls="command-palette-listbox"
+                aria-autocomplete="list"
+                aria-activedescendant={
+                  filtered[activeIndex] ? `cmd-opt-${filtered[activeIndex].id}` : undefined
+                }
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Jump to workspace, showcase spec, or action..."
@@ -285,7 +292,12 @@ export function CommandPalette() {
               </kbd>
             </div>
 
-            <div className="max-h-80 overflow-y-auto p-1.5" role="listbox" aria-label="Command results">
+            <div
+              id="command-palette-listbox"
+              className="max-h-80 overflow-y-auto p-1.5"
+              role="listbox"
+              aria-label="Command results"
+            >
               {filtered.length === 0 ? (
                 <div className="px-4 py-8 text-center font-mono text-xs text-muted-foreground">
                   No matching routes or actions for &ldquo;{query}&rdquo;.
@@ -295,14 +307,15 @@ export function CommandPalette() {
                   const Icon = item.icon;
                   const active = idx === activeIndex;
                   return (
-                    <button
+                    <div
                       key={item.id}
+                      id={`cmd-opt-${item.id}`}
                       ref={(el) => {
-                        optionRefs.current[idx] = el;
+                        optionRefs.current[idx] = el as unknown as HTMLButtonElement | null;
                       }}
-                      type="button"
                       role="option"
                       aria-selected={active}
+                      tabIndex={-1}
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => item.run()}
                       className={`flex w-full items-center justify-between gap-3 rounded-sm px-3 py-2.5 text-left transition-colors cursor-pointer ${
@@ -321,7 +334,7 @@ export function CommandPalette() {
                         <span>{item.hint}</span>
                         {active && <ArrowRight className="size-3 text-accent" aria-hidden="true" />}
                       </span>
-                    </button>
+                    </div>
                   );
                 })
               )}

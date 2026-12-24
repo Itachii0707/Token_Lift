@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio';
-import { assertSafePublicDestination } from './url.js';
+import { assertSafePublicDestination, fetchPublicPinned } from './url.js';
+import { exceedsHtmlDepthLimit } from './html-guard.js';
 import type { PageType } from './types.js';
 
 const BOT_WALL_PATTERNS: Array<{ re: RegExp; reason: string }> = [
@@ -161,8 +162,7 @@ const defaultSitemapFetch: SitemapFetchFn = async (url) => {
   const MAX_SITEMAP_BYTES = 2_000_000;
   let currentUrl = url;
   for (let hop = 0; hop < 4; hop++) {
-    await assertSafePublicDestination(currentUrl);
-    const res = await fetch(currentUrl, {
+    const res = await fetchPublicPinned(currentUrl, {
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     });
@@ -245,6 +245,8 @@ export async function discoverPagesFromSitemap(
     } catch {
       continue;
     }
+    // Pathologically nested XML must not reach the parser (stack/CPU exhaustion).
+    if (exceedsHtmlDepthLimit(xml)) continue;
     const $ = cheerio.load(xml, { xmlMode: true });
     const locs = $('loc')
       .map((_, el) => $(el).text().trim())

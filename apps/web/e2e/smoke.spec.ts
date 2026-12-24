@@ -1,0 +1,28 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('TokenLift smoke flows', () => {
+  test('landing page renders the showcase and Figma tab', async ({ page }) => {
+    await page.goto('/');
+
+    await expect(
+      page.getByRole('heading', { name: /Reference spec sheets/i })
+    ).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Figma' }).click();
+    await expect(page.getByText(/Payload summary/)).toBeVisible();
+  });
+
+  test('dashboard renders the extraction workspace', async ({ page }) => {
+    await page.goto('/dashboard');
+
+    await expect(
+      page.getByRole('heading', { name: /Extract a live design system/i })
+    ).toBeVisible();
+    await expect(page.getByLabel(/Website URL/i).first()).toBeVisible();
+  });
+
+  test('legal pages are statically reachable', async ({ page }) => {
+    await page.goto('/privacy');
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  });
+});

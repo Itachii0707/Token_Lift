@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { assertSafePublicDestination } from '@tokenlift/extractor/url';
+import { assertSafePublicDestination, fetchPublicPinned } from '@tokenlift/extractor/url';
 import { getSqliteDb } from './sqlite-store';
 
 export const WEBHOOK_EVENTS = ['extraction.completed', 'extraction.failed'] as const;
@@ -38,18 +38,19 @@ export interface WebhookDeliveryRecord {
   webhook_id: string;
   event: string;
   url: string;
-  status: 'delivered' | 'failed';
+  status: 'delivered' | 'failed' | 'dead_letter';
   status_code: number | null;
   error: string | null;
+  attempts?: number;
   delivered_at: string;
 }
 
 declare global {
-  // eslint-disable-next-line no-var
+   
   var __tokenlift_schedules: Map<string, ScheduleRecord> | undefined;
-  // eslint-disable-next-line no-var
+   
   var __tokenlift_webhooks: Map<string, WebhookRecord> | undefined;
-  // eslint-disable-next-line no-var
+   
   var __tokenlift_webhook_deliveries: WebhookDeliveryRecord[] | undefined;
 }
 
@@ -436,8 +437,11 @@ export async function deliverWebhook(
   webhook: WebhookRecord,
   event: WebhookEvent,
   data: unknown,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  retryOptions?: { maxAttempts?: number; baseDelayMs?: number }
 ): Promise<WebhookDeliveryRecord> {
+  const maxAttempts = Math.max(1, Math.min(5, retryOptions?.maxAttempts ?? 1));
+  const baseDelayMs = Math.max(0, retryOptions?.baseDelayMs ?? 250);
   const timestamp = String(Math.floor(Date.now() / 1000));
   const body = JSON.stringify({ event, timestamp: new Date(Number(timestamp) * 1000).toISOString(), data });
   const signature = signWebhookPayload(webhook.secret, timestamp, body);
@@ -453,46 +457,73 @@ export async function deliverWebhook(
   if (!safe.ok) {
     const failed: WebhookDeliveryRecord = {
       ...base,
-      status: 'failed',
+      status: maxAttempts > 1 ? 'dead_letter' : 'failed',
       status_code: null,
       error: `Blocked webhook destination: ${safe.error}`,
+      attempts: 1,
     };
     recordDelivery(failed);
     return failed;
   }
 
-  try {
-    const res = await fetchImpl(safe.url, {
-      method: 'POST',
-      redirect: 'error',
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': 'TokenLift-Webhook/1.0',
-        'X-TokenLift-Event': event,
-        'X-TokenLift-Timestamp': timestamp,
-        'X-TokenLift-Signature': signature,
-      },
-      body,
-      signal: AbortSignal.timeout(5000),
-    });
-    const result: WebhookDeliveryRecord = {
-      ...base,
-      status: res.ok ? 'delivered' : 'failed',
-      status_code: res.status,
-      error: res.ok ? null : `Webhook endpoint responded with HTTP ${res.status}`,
-    };
-    recordDelivery(result);
-    return result;
-  } catch (err) {
-    const result: WebhookDeliveryRecord = {
-      ...base,
-      status: 'failed',
-      status_code: null,
-      error: err instanceof Error ? err.message : 'Webhook delivery failed.',
-    };
-    recordDelivery(result);
-    return result;
+  let lastStatusCode: number | null = null;
+  let lastError: string | null = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const webhookInit = {
+        method: 'POST',
+        redirect: 'error' as const,
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'TokenLift-Webhook/1.0',
+          'X-TokenLift-Event': event,
+          'X-TokenLift-Timestamp': timestamp,
+          'X-TokenLift-Signature': signature,
+          'X-TokenLift-Attempt': String(attempt),
+        },
+        body,
+        signal: AbortSignal.timeout(5000),
+      };
+      // Real deliveries pin the connection to the just-validated IPs (closes the
+      // DNS-rebinding window); injected fetchImpls (tests) keep the plain path.
+      const res =
+        fetchImpl === fetch
+          ? await fetchPublicPinned(safe.url.toString(), webhookInit)
+          : await fetchImpl(safe.url, webhookInit);
+      lastStatusCode = res.status;
+      if (res.ok) {
+        const result: WebhookDeliveryRecord = {
+          ...base,
+          status: 'delivered',
+          status_code: res.status,
+          error: null,
+          attempts: attempt,
+        };
+        recordDelivery(result);
+        return result;
+      }
+      lastError = `Webhook endpoint responded with HTTP ${res.status}`;
+    } catch (err) {
+      lastStatusCode = null;
+      lastError = err instanceof Error ? err.message : 'Webhook delivery failed.';
+    }
+
+    if (attempt < maxAttempts && baseDelayMs > 0) {
+      const delay = baseDelayMs * 2 ** (attempt - 1);
+      await new Promise((r) => setTimeout(r, delay));
+    }
   }
+
+  const finalResult: WebhookDeliveryRecord = {
+    ...base,
+    status: maxAttempts > 1 ? 'dead_letter' : 'failed',
+    status_code: lastStatusCode,
+    error: lastError,
+    attempts: maxAttempts,
+  };
+  recordDelivery(finalResult);
+  return finalResult;
 }
 
 /**
@@ -511,7 +542,11 @@ export async function dispatchWebhookEvent(
   );
   if (hooks.length === 0) return [];
   const results = await Promise.allSettled(
-    hooks.map((hook) => deliverWebhook(hook, event, data, fetchImpl))
+    // Production dispatch retries with backoff (3 attempts ≈ 0.5s/1s spacing);
+    // direct deliverWebhook() callers keep the single-attempt default.
+    hooks.map((hook) =>
+      deliverWebhook(hook, event, data, fetchImpl, { maxAttempts: 3, baseDelayMs: 500 })
+    )
   );
   return results
     .filter((r): r is PromiseFulfilledResult<WebhookDeliveryRecord> => r.status === 'fulfilled')

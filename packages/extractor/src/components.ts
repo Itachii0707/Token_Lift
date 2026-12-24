@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import { exceedsHtmlDepthLimit } from './html-guard.js';
 import { sanitizeSvgColorAttr, sanitizeSvgMarkup } from './svg-safe.js';
 import type { ComponentBlueprint, ComponentLibrary, ComponentVariant, ImageMetric, SvgIcon } from './types.js';
 
@@ -120,6 +121,10 @@ export function buildComponentBlueprints(
   snapshots: DomSectionSnapshot[],
   html: string
 ): { blueprints: ComponentBlueprint[]; componentLibrary: ComponentLibrary[]; icons: SvgIcon[]; images: ImageMetric[] } {
+  // Pathologically nested markup must not reach the parser.
+  if (exceedsHtmlDepthLimit(html)) {
+    return { blueprints: [], componentLibrary: [], icons: [], images: [] };
+  }
   const $ = cheerio.load(html);
 
   const blueprints: ComponentBlueprint[] = [];

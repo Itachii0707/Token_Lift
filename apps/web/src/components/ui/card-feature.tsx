@@ -18,7 +18,6 @@ export function CardFeature({
   icon,
   href,
   className,
-  ...props
 }: CardFeatureProps) {
   const Comp = href ? 'a' : 'div';
 

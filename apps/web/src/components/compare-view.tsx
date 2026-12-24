@@ -181,10 +181,10 @@ export function CompareView({ items }: { items: CompareItem[] }) {
               <table className="w-full text-left font-mono text-xs tabular-nums">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
-                    <th className="pb-2 font-normal">Role</th>
-                    <th className="pb-2 font-normal">A</th>
-                    <th className="pb-2 font-normal">B</th>
-                    <th className="pb-2 font-normal">ΔE (CIEDE2000)</th>
+                    <th scope="col" className="pb-2 font-normal">Role</th>
+                    <th scope="col" className="pb-2 font-normal">A</th>
+                    <th scope="col" className="pb-2 font-normal">B</th>
+                    <th scope="col" className="pb-2 font-normal">ΔE (CIEDE2000)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -290,9 +290,9 @@ export function CompareView({ items }: { items: CompareItem[] }) {
                 <table className="w-full text-left font-mono text-xs tabular-nums">
                   <thead>
                     <tr className="border-b border-border text-muted-foreground">
-                      <th className="pb-2 font-normal">Metric</th>
-                      <th className="pb-2 font-normal">System A ({left.title})</th>
-                      <th className="pb-2 font-normal">System B ({right.title})</th>
+                      <th scope="col" className="pb-2 font-normal">Metric</th>
+                      <th scope="col" className="pb-2 font-normal">System A ({left.title})</th>
+                      <th scope="col" className="pb-2 font-normal">System B ({right.title})</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">

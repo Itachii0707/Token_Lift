@@ -10,6 +10,7 @@ import {
 } from '@tokenlift/extractor/browser';
 import { Check, Code2, Copy, Monitor, Play, Search, Smartphone } from 'lucide-react';
 import { motion } from 'motion/react';
+import Image from 'next/image';
 import { useMemo, useState } from 'react';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -259,7 +260,7 @@ export function ResultOverviewTab({
                   </div>
                 )}
               </div>
-              <img
+              <Image
                 src={
                   viewportShot === 'mobile' && mobileScreenshotUrl
                     ? mobileScreenshotUrl
@@ -268,8 +269,11 @@ export function ResultOverviewTab({
                 alt={`${viewportShot === 'mobile' ? 'Mobile' : 'Desktop'} screenshot of ${tokens.meta.title}`}
                 width={viewportShot === 'mobile' && mobileScreenshotUrl ? 320 : 1280}
                 height={viewportShot === 'mobile' && mobileScreenshotUrl ? 560 : 540}
-                loading="lazy"
-                decoding="async"
+                sizes={
+                  viewportShot === 'mobile' && mobileScreenshotUrl
+                    ? '(max-width: 640px) 100vw, 320px'
+                    : '(max-width: 1024px) 100vw, 1024px'
+                }
                 className={
                   viewportShot === 'mobile' && mobileScreenshotUrl
                     ? 'mx-auto w-full max-w-[320px] max-h-[560px] rounded-sm border border-border object-cover object-top'
