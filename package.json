@@ -12,8 +12,9 @@
     "dev": "npm run dev --workspace=@tokenlift/web",
     "worker:dev": "npm run dev --workspace=@tokenlift/worker",
     "build": "npm run build --workspace=@tokenlift/extractor && npm run build --workspace=@tokenlift/worker && npm run build --workspace=@tokenlift/cli && npm run build --workspace=@tokenlift/mcp && npm run build --workspace=@tokenlift/web",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run build --workspace=@tokenlift/extractor && npm run typecheck --workspaces --if-present",
+    "test": "npm run build --workspace=@tokenlift/extractor && npm run test --workspaces --if-present",
+    "backup": "node scripts/backup.mjs",
     "accuracy-report": "npm run build --workspace=@tokenlift/extractor && node scripts/accuracy-report.mjs",
     "mcp": "node packages/mcp/dist/index.js"
   },
@@ -21,6 +22,6 @@
     "postcss": "^8.5.34"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   }
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AutomationPanel } from '@/components/automation-panel';
 import { DashboardClient, type HistoryItem } from '@/components/dashboard-client';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { listLocalExtractions } from '@/lib/extractions-store';
@@ -54,9 +55,11 @@ export default async function DashboardPage({
   history.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
 
   return (
-    <DashboardClient
-      initialUrl={url ?? ''}
-      initialHistory={history}
-    />
+    <>
+      <DashboardClient initialUrl={url ?? ''} initialHistory={history} />
+      <div className="mt-10">
+        <AutomationPanel />
+      </div>
+    </>
   );
 }

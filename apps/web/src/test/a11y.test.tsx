@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Hero } from '@/components/sections/hero';
 import { ResultView } from '@/components/result-view';
@@ -74,6 +75,28 @@ describe('accessibility regression gate', () => {
     const activeAfterEnd = tabs.find((t) => t.getAttribute('aria-selected') === 'true');
     expect(activeAfterEnd).not.toBe(selected);
     expect(activeAfterEnd?.getAttribute('aria-controls')).toBeTruthy();
+  });
+
+  it('passes axe-core with no critical or serious violations (contrast excluded in jsdom)', async () => {
+    const { container } = render(
+      <ResultView
+        tokens={SHOWCASE_TOKENS}
+        markdown={SHOWCASE_MARKDOWN}
+        figma={SHOWCASE_FIGMA}
+        icons={SHOWCASE_ICONS}
+      />
+    );
+    const results = await axe.run(container, {
+      resultTypes: ['violations'],
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    const serious = results.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious'
+    );
+    expect(
+      serious.map((v) => `${v.id}: ${v.help} (${v.nodes.length} node(s))`),
+      'axe serious/critical violations found'
+    ).toEqual([]);
   });
 
   it('does not render unlabeled icon-only buttons in the result workspace', () => {

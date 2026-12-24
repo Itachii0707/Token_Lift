@@ -107,8 +107,9 @@ npm run accuracy-report   # 7 deterministic fixtures: observed %, determinism, W
 ## Verification
 
 ```bash
-npm run typecheck
-npm test
+npm run typecheck   # builds the extractor first so fresh clones work
+npm test            # extractor + cli + mcp + web (103 tests incl. axe-core a11y gate)
 npm run build
 npm run accuracy-report
+npm run backup      # consistent SQLite snapshot into .backups/ (+ pg_dump when DATABASE_URL is set)
 ```

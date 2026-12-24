@@ -9,7 +9,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check for pinned drift baseline
+        id: baseline
+        run: |
+          if [ -f .tokenlift/baseline.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No .tokenlift/baseline.json found; skipping drift gate. Create one with: node scripts/ci-drift-gate.mjs --url <url> --baseline .tokenlift/baseline.json --approve"
+          fi
       - uses: ./
+        if: steps.baseline.outputs.exists == 'true'
         with:
           url: ${{ github.event.deployment_status.target_url }}
           baseline: .tokenlift/baseline.json

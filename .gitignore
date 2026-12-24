@@ -9,6 +9,7 @@ dist
 *.db-shm
 apps/web/.data
 apps/web/.extractions-cache
+.backups
 *.log
 .DS_Store
 coverage

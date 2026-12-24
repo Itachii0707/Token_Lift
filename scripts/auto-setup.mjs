@@ -49,13 +49,56 @@ function ensureSqliteDb() {
       progress INTEGER NOT NULL DEFAULT 0,
       error TEXT,
       user_id TEXT,
-      is_public INTEGER NOT NULL DEFAULT 1,
+      is_public INTEGER NOT NULL DEFAULT 0,
       pages_scanned INTEGER DEFAULT 1,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       payload_json TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS users (
+      email TEXT PRIMARY KEY,
+      id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS schedules (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      extraction_id TEXT NOT NULL,
+      url TEXT NOT NULL,
+      interval_minutes INTEGER NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      next_run_at TEXT NOT NULL,
+      last_run_at TEXT,
+      max_pages INTEGER,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS webhooks (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      url TEXT NOT NULL,
+      events_json TEXT NOT NULL,
+      secret TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS webhook_deliveries (
+      id TEXT PRIMARY KEY,
+      webhook_id TEXT NOT NULL,
+      event TEXT NOT NULL,
+      url TEXT NOT NULL,
+      status TEXT NOT NULL,
+      status_code INTEGER,
+      error TEXT,
+      delivered_at TEXT NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS idx_extractions_created_at ON extractions(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_extractions_user_created_at ON extractions(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_extractions_status_updated_at ON extractions(status, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_schedules_due ON schedules(enabled, next_run_at);
+    CREATE INDEX IF NOT EXISTS idx_webhooks_user ON webhooks(user_id, active);
+    CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_delivered ON webhook_deliveries(delivered_at DESC);
   `);
   db.close?.();
   return dbPath;
