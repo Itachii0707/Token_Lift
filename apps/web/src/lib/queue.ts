@@ -32,27 +32,79 @@ const memoryBuckets = new Map<string, { count: number; expiresAt: number }>();
 let sharedRedis: IORedis | null = null;
 let sharedQueue: Queue | null = null;
 let redisAvailable: boolean | null = null;
+let lastRedisFailureAt = 0;
+const REDIS_RETRY_COOLDOWN_MS = 5_000;
 
 function createFastRedis(): IORedis {
   const client = new IORedis(REDIS_URL, {
     maxRetriesPerRequest: 1,
-    connectTimeout: 800,
+    connectTimeout: 2500,
     lazyConnect: true,
     enableOfflineQueue: false,
-    retryStrategy: () => null, // Do not reconnect on failure
+    retryStrategy: () => null, // Managed reconnect on next call
   });
   // Prevent unhandled error event crashes
   client.on('error', () => {
     redisAvailable = false;
+    lastRedisFailureAt = Date.now();
   });
   return client;
 }
 
 export function getRedisConnection(): IORedis {
-  if (!sharedRedis) {
+  if (!sharedRedis || sharedRedis.status === 'end') {
     sharedRedis = createFastRedis();
+    sharedQueue = null;
   }
   return sharedRedis;
+}
+
+async function ensureRedisReady(timeoutMs = 2500): Promise<IORedis> {
+  const redis = getRedisConnection();
+  if (redis.status === 'ready') return redis;
+  if (redis.status === 'wait') {
+    await Promise.race([
+      redis.connect(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Redis connect timeout')), timeoutMs)
+      ),
+    ]);
+    return redis;
+  }
+  if (redis.status === 'connecting' || redis.status === 'connect') {
+    await Promise.race([
+      new Promise<void>((resolve, reject) => {
+        const onReady = () => {
+          redis.off('error', onErr);
+          resolve();
+        };
+        const onErr = (err: Error) => {
+          redis.off('ready', onReady);
+          reject(err);
+        };
+        redis.once('ready', onReady);
+        redis.once('error', onErr);
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Redis ready timeout')), timeoutMs)
+      ),
+    ]);
+    return redis;
+  }
+  // If closed/reconnecting, recreate a fresh client
+  sharedRedis = createFastRedis();
+  sharedQueue = null;
+  await Promise.race([
+    sharedRedis.connect(),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Redis connect timeout')), timeoutMs)
+    ),
+  ]);
+  return sharedRedis;
+}
+
+function isWithinFailureCooldown(): boolean {
+  return redisAvailable === false && Date.now() - lastRedisFailureAt < REDIS_RETRY_COOLDOWN_MS;
 }
 
 export function createRedisSubscriber(): IORedis {
@@ -66,14 +118,11 @@ export function isRedisConfigured(): boolean {
 /**
  * Active Redis readiness probe with a bounded timeout. Never throws.
  */
-export async function pingRedis(timeoutMs = 500): Promise<boolean> {
+export async function pingRedis(timeoutMs = 2000): Promise<boolean> {
   if (!isRedisConfigured()) return false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   try {
-    const redis = getRedisConnection();
-    if (redis.status === 'wait' || redis.status === 'end') {
-      await redis.connect();
-    }
+    const redis = await ensureRedisReady(timeoutMs);
     const pong = await Promise.race([
       redis.ping(),
       new Promise<never>((_, reject) => {
@@ -82,9 +131,11 @@ export async function pingRedis(timeoutMs = 500): Promise<boolean> {
     ]);
     const ok = pong === 'PONG';
     redisAvailable = ok;
+    if (!ok) lastRedisFailureAt = Date.now();
     return ok;
   } catch {
     redisAvailable = false;
+    lastRedisFailureAt = Date.now();
     return false;
   } finally {
     if (timer) clearTimeout(timer);
@@ -92,9 +143,10 @@ export async function pingRedis(timeoutMs = 500): Promise<boolean> {
 }
 
 export function getExtractionQueue(): Queue {
+  const conn = getRedisConnection();
   if (!sharedQueue) {
     sharedQueue = new Queue('extraction-jobs', {
-      connection: getRedisConnection(),
+      connection: conn,
       defaultJobOptions: {
         attempts: 2,
         backoff: { type: 'exponential', delay: 2000 },
@@ -115,14 +167,14 @@ export async function enqueueExtractionJob(payload: {
   safeMode?: boolean;
   browserOptions?: BrowserExtractionOptions;
 }): Promise<void> {
-  // If we already know Redis is offline, fail fast to allow direct in-process fallback
-  if (redisAvailable === false) {
+  if (!isRedisConfigured() || isWithinFailureCooldown()) {
     throw new Error('Redis is offline');
   }
 
+  await ensureRedisReady(2500);
   const queue = getExtractionQueue();
   const timeoutPromise = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error('Redis enqueue timeout')), 1000)
+    setTimeout(() => reject(new Error('Redis enqueue timeout')), 2500)
   );
   await Promise.race([
     queue.add('extract', payload, { jobId: payload.extractionId }),
@@ -138,14 +190,14 @@ export async function checkRateLimit(
   windowSeconds = 3600
 ): Promise<{ allowed: boolean; remaining: number }> {
   const bucketKey = `rl:${scope}:${key}`;
-  if (redisAvailable === false) {
+  if (!isRedisConfigured() || isWithinFailureCooldown()) {
     return checkMemoryRateLimit(bucketKey, max, windowSeconds);
   }
 
   try {
-    const redis = getRedisConnection();
+    const redis = await ensureRedisReady(2500);
     const timeoutOp = new Promise<number>((_, reject) =>
-      setTimeout(() => reject(new Error('Redis timeout')), 800)
+      setTimeout(() => reject(new Error('Redis timeout')), 1500)
     );
     const current = await Promise.race([
       redis.eval(RATE_LIMIT_LUA, 1, bucketKey, String(max), String(windowSeconds)) as Promise<number>,
@@ -158,6 +210,7 @@ export async function checkRateLimit(
     };
   } catch {
     redisAvailable = false;
+    lastRedisFailureAt = Date.now();
     return checkMemoryRateLimit(bucketKey, max, windowSeconds);
   }
 }
@@ -207,12 +260,12 @@ export async function refundRateLimit(key: string, scope: string = 'extract'): P
   if (bucket && bucket.count > 0) {
     bucket.count -= 1;
   }
-  if (redisAvailable === false) return;
+  if (!isRedisConfigured() || isWithinFailureCooldown()) return;
   try {
-    const redis = getRedisConnection();
+    const redis = await ensureRedisReady(1500);
     await Promise.race([
       redis.eval(REFUND_LUA, 1, bucketKey) as Promise<number>,
-      new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 500)),
+      new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 1000)),
     ]);
   } catch {
     // Best effort — never blocks the response
