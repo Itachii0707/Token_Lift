@@ -5,6 +5,7 @@ import { Features } from '@/components/sections/features';
 import { Testimonials } from '@/components/sections/testimonials';
 import { Pricing } from '@/components/sections/pricing';
 import { CTA } from '@/components/sections/cta';
+import { Faq } from '@/components/sections/faq';
 import { Footer } from '@/components/sections/footer';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
@@ -58,6 +59,7 @@ export default function LandingPage() {
 
         <Testimonials />
         <Pricing />
+        <Faq />
         <CTA />
       </main>
 

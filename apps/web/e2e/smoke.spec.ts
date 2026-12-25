@@ -8,6 +8,11 @@ test.describe('TokenLift smoke flows', () => {
       page.getByRole('heading', { name: /Reference spec sheets/i })
     ).toBeVisible();
 
+    await expect(
+      page.getByRole('heading', { name: /Frequently asked questions/i })
+    ).toBeVisible();
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
+
     await page.getByRole('tab', { name: 'Figma' }).click();
     await expect(page.getByText(/Payload summary/)).toBeVisible();
   });

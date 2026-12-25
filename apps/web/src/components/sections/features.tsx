@@ -1,4 +1,3 @@
-'use client';
 
 import { Code2, Layers, MonitorSmartphone, ShieldCheck, Wind, Figma } from 'lucide-react';
 import { CardFeature } from '@/components/ui/card-feature';

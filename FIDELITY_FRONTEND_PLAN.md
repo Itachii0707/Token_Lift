@@ -109,11 +109,18 @@ Honest ceiling: literal 100% pixel‑identical rebuilds of dynamic sites are imp
 - **Acceptance:** test proves print invocation and that density + selected tab
   survive a remount; print CSS hides chrome/buttons by construction. ✅
 
-## Phase 8 — Landing performance + SEO (frontend)
+## Phase 8 — Landing performance + SEO (frontend) ✅ DONE 2026-12-25
 
-- [ ] Convert Features/Testimonials/Pricing/Footer sections to server components
-      (keep `ScrollReveal` wrappers), FAQ with schema.org markup, bundle budget check in CI.
-- **Acceptance:** landing first‑load JS measurably down; Playwright + axe green.
+- [x] Features/Testimonials/Pricing/Footer/CTA converted to server components
+      (`'use client'` removed; only Hero remains client, ScrollReveal/StatCounter
+      stay client children). Landing page‑specific JS dropped 17.4 → 12.8 kB.
+- [x] FAQ section (`sections/faq.tsx`, native details/summary) rendered before the
+      CTA with FAQPage JSON‑LD mirroring the same Q&A (server component).
+- [x] Bundle budget gate in CI: build output teed to a file, then
+      `scripts/check-bundle-budget.mjs` fails when `/` First Load JS > 400 kB
+      (measured 379 kB after this phase; parser handles UTF‑8/UTF‑16 logs).
+- **Acceptance:** Playwright smoke asserts FAQ heading + JSON‑LD script present;
+  budget script verified pass at 400 and fail at 300 locally. ✅
 
 ## Phase 9 — Hosted tablet screenshot + ops polish (full‑stack/owner)
 

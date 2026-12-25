@@ -38,9 +38,12 @@ jobs:
         run: npm run test:coverage --workspace=@tokenlift/web
 
       - name: Build workspace packages and web app
-        run: npm run build
+        run: npm run build 2>&1 | tee "$RUNNER_TEMP/build-output.txt"
         env:
           NEXT_TELEMETRY_DISABLED: '1'
+
+      - name: Landing bundle budget (400 kB first-load)
+        run: node scripts/check-bundle-budget.mjs "$RUNNER_TEMP/build-output.txt" 400
 
       - name: Deterministic accuracy report (lint + self-drift gate)
         run: npm run accuracy-report
