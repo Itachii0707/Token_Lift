@@ -5,6 +5,7 @@ import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { listLocalExtractions } from '@/lib/extractions-store';
 import { SHOWCASE_PRESETS } from '@/lib/showcase';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { signScreenshotUrl } from '@/lib/supabase/admin';
 import { getActiveWorkspaceId } from '@/lib/workspace';
 
 export const dynamic = 'force-dynamic';
@@ -23,20 +24,23 @@ export default async function ComparePage() {
   if (supabase && !openAccess && activeUserId) {
     const { data } = await supabase
       .from('extractions')
-      .select('id, title, url, tokens')
+      .select('id, title, url, tokens, screenshot_url')
       .eq('user_id', activeUserId)
       .eq('status', 'done')
       .order('created_at', { ascending: false })
       .limit(30);
 
-    userItems = (data ?? [])
-      .filter((r) => Boolean(r.tokens))
-      .map((r) => ({
-        id: r.id,
-        title: r.title || r.url,
-        url: r.url,
-        tokens: r.tokens as TokensPayload,
-      }));
+    userItems = await Promise.all(
+      (data ?? [])
+        .filter((r) => Boolean(r.tokens))
+        .map(async (r) => ({
+          id: r.id,
+          title: r.title || r.url,
+          url: r.url,
+          tokens: r.tokens as TokensPayload,
+          screenshotUrl: r.screenshot_url ? await signScreenshotUrl(r.screenshot_url) : null,
+        }))
+    );
   }
 
   const localItems = activeUserId ? listLocalExtractions(activeUserId) : [];
@@ -48,6 +52,7 @@ export default async function ComparePage() {
         title: loc.title || loc.url,
         url: loc.url,
         tokens: loc.tokens,
+        screenshotUrl: loc.signed_screenshot_url ?? null,
       });
       seenIds.add(loc.id);
     }

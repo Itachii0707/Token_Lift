@@ -601,12 +601,85 @@ describe('Tokenlift UI components', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Telemetry & Audit' }));
     expect(screen.getByText('DESIGN.md Grounding Lint')).toBeTruthy();
     expect(screen.getByText('Grounded')).toBeTruthy();
-    expect(screen.getByText(/95\/100/)).toBeTruthy();
+    expect(screen.getAllByText(/95\/100/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/not present in measured typography scale/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Figma' }));
     expect(screen.getByText(/Payload summary \(1\.2\.0\)/)).toBeTruthy();
     expect(screen.getByText(/2 variable collections \(light \+ dark\)/)).toBeTruthy();
     expect(screen.getByText(/1 component state sets/)).toBeTruthy();
+  });
+
+  it('Fidelity-2: confidence strip shows palette match, measured pairs, and lint score', () => {
+    const confidentTokens = {
+      ...SHOWCASE_TOKENS,
+      visualAudit: {
+        coveragePct: 80,
+        gaps: [],
+        notes: [],
+        screenshotMatchPct: 87.5,
+        screenshotSamples: 4000,
+      },
+      designMdLint: { score: 95, passed: true, checkedTokens: 9, issues: [] },
+    };
+    render(
+      <ResultView
+        tokens={confidentTokens}
+        markdown={SHOWCASE_MARKDOWN}
+        figma={SHOWCASE_FIGMA}
+        icons={SHOWCASE_ICONS}
+      />
+    );
+    expect(screen.getByText(/Palette match 87\.5%/)).toBeTruthy();
+    expect(screen.getByText(/measured · .* estimated pairs/)).toBeTruthy();
+    expect(screen.getByText(/DESIGN\.md lint 95\/100 · grounded/)).toBeTruthy();
+  });
+
+  it('Fidelity-2: screenshot lightbox opens from Overview and closes on Escape', () => {
+    render(
+      <ResultView
+        tokens={SHOWCASE_TOKENS}
+        markdown={SHOWCASE_MARKDOWN}
+        figma={SHOWCASE_FIGMA}
+        icons={SHOWCASE_ICONS}
+        screenshotUrl="/api/extractions/ext_test/screenshot"
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /View desktop screenshot fullscreen/i }));
+    expect(screen.getByRole('dialog', { name: /Desktop screenshot of/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close screenshot preview' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Desktop screenshot of/i })).toBeNull();
+  });
+
+  it('Fidelity-2: CompareView shows side-by-side screenshots with palette-match badges', () => {
+    const withMatch = (pct: number) => ({
+      ...SHOWCASE_TOKENS,
+      visualAudit: { coveragePct: 100, gaps: [], notes: [], screenshotMatchPct: pct },
+    });
+    render(
+      <CompareView
+        items={[
+          {
+            id: 'a',
+            title: 'Alpha Site',
+            url: 'https://alpha.example',
+            tokens: withMatch(92.4),
+            screenshotUrl: '/api/extractions/a/screenshot',
+          },
+          {
+            id: 'b',
+            title: 'Beta Site',
+            url: 'https://beta.example',
+            tokens: withMatch(61.2),
+            screenshotUrl: null,
+          },
+        ]}
+      />
+    );
+    expect(screen.getByAltText(/Desktop screenshot of Alpha Site/)).toBeTruthy();
+    expect(screen.getByText(/Palette match 92\.4%/)).toBeTruthy();
+    expect(screen.getByText(/Palette match 61\.2%/)).toBeTruthy();
+    expect(screen.getByText(/No screenshot captured for this extraction/)).toBeTruthy();
   });
 });

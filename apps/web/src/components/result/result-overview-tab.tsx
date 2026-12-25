@@ -8,10 +8,10 @@ import {
   type SvgIcon,
   type TokensPayload,
 } from '@tokenlift/extractor/browser';
-import { Check, Code2, Copy, Monitor, Play, Search, Smartphone } from 'lucide-react';
+import { Check, Code2, Copy, Monitor, Play, Search, Smartphone, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import Image from 'next/image';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -70,6 +70,21 @@ export function ResultOverviewTab({
   const [svgBg, setSvgBg] = useState<'checker' | 'light' | 'dark'>('checker');
   const [svgCopyMode, setSvgCopyMode] = useState<'svg' | 'jsx'>('svg');
   const [viewportShot, setViewportShot] = useState<'desktop' | 'mobile'>('desktop');
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const lightboxCloseRef = useRef<HTMLButtonElement>(null);
+  const activeScreenshotUrl =
+    viewportShot === 'mobile' && mobileScreenshotUrl ? mobileScreenshotUrl : screenshotUrl;
+  const activeScreenshotAlt = `${viewportShot === 'mobile' ? 'Mobile' : 'Desktop'} screenshot of ${tokens.meta.title}`;
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    lightboxCloseRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxOpen]);
   const [openJsxIds, setOpenJsxIds] = useState<Record<string, boolean>>({});
 
   const toggleJsxCode = (id: string) => {
@@ -260,26 +275,58 @@ export function ResultOverviewTab({
                   </div>
                 )}
               </div>
-              <Image
-                src={
-                  viewportShot === 'mobile' && mobileScreenshotUrl
-                    ? mobileScreenshotUrl
-                    : screenshotUrl
-                }
-                alt={`${viewportShot === 'mobile' ? 'Mobile' : 'Desktop'} screenshot of ${tokens.meta.title}`}
-                width={viewportShot === 'mobile' && mobileScreenshotUrl ? 320 : 1280}
-                height={viewportShot === 'mobile' && mobileScreenshotUrl ? 560 : 540}
-                sizes={
-                  viewportShot === 'mobile' && mobileScreenshotUrl
-                    ? '(max-width: 640px) 100vw, 320px'
-                    : '(max-width: 1024px) 100vw, 1024px'
-                }
-                className={
-                  viewportShot === 'mobile' && mobileScreenshotUrl
-                    ? 'mx-auto w-full max-w-[320px] max-h-[560px] rounded-sm border border-border object-cover object-top'
-                    : 'w-full max-h-[540px] rounded-sm border border-border object-cover object-top'
-                }
-              />
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                aria-label={`View ${viewportShot} screenshot fullscreen`}
+                className="block w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Image
+                  src={activeScreenshotUrl ?? ''}
+                  alt={activeScreenshotAlt}
+                  width={viewportShot === 'mobile' && mobileScreenshotUrl ? 320 : 1280}
+                  height={viewportShot === 'mobile' && mobileScreenshotUrl ? 560 : 540}
+                  sizes={
+                    viewportShot === 'mobile' && mobileScreenshotUrl
+                      ? '(max-width: 640px) 100vw, 320px'
+                      : '(max-width: 1024px) 100vw, 1024px'
+                  }
+                  className={
+                    viewportShot === 'mobile' && mobileScreenshotUrl
+                      ? 'mx-auto w-full max-w-[320px] max-h-[560px] rounded-sm border border-border object-cover object-top'
+                      : 'w-full max-h-[540px] rounded-sm border border-border object-cover object-top'
+                  }
+                />
+              </button>
+              {lightboxOpen && activeScreenshotUrl && (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={activeScreenshotAlt}
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/85 p-4"
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) setLightboxOpen(false);
+                  }}
+                >
+                  <button
+                    ref={lightboxCloseRef}
+                    type="button"
+                    onClick={() => setLightboxOpen(false)}
+                    aria-label="Close screenshot preview"
+                    className="absolute right-4 top-4 inline-flex size-10 items-center justify-center rounded-sm border border-border bg-card text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="size-5" aria-hidden="true" />
+                  </button>
+                  <Image
+                    src={activeScreenshotUrl}
+                    alt={activeScreenshotAlt}
+                    width={1600}
+                    height={1000}
+                    sizes="100vw"
+                    className="max-h-[90dvh] w-auto max-w-full rounded-sm border border-border object-contain"
+                  />
+                </div>
+              )}
             </Card>
           )}
           {tokens.vision && (

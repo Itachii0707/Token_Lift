@@ -417,37 +417,48 @@ export function ResultView({
         </div>
       </div>
 
-      {/* Evidence & capture-tier transparency */}
-      {(tokens.meta.warnings?.length || tokens.meta.captureTier === 'static' || tokens.meta.captureTier === 'manual') ? (
-        <div
-          role="status"
-          className="rounded-sm border border-border bg-muted/40 px-4 py-3 space-y-1.5"
-        >
-          <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-foreground">
-            <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 uppercase">
-              {tokens.meta.captureTier ?? 'rich'} capture
+      {/* Confidence strip: capture tier, visual palette match, measured WCAG pairs, DESIGN.md lint */}
+      <div
+        role="status"
+        className="rounded-sm border border-border bg-muted/40 px-4 py-3 space-y-1.5"
+      >
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-foreground">
+          <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 uppercase">
+            {tokens.meta.captureTier ?? 'rich'} capture
+          </span>
+          {tokens.visualAudit?.screenshotMatchPct != null ? (
+            <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 tabular-nums">
+              Palette match {tokens.visualAudit.screenshotMatchPct}%
             </span>
-            {tokens.meta.browserEngine ? (
-              <span className="text-muted-foreground">{tokens.meta.browserEngine}</span>
-            ) : null}
-            {tokens.meta.locale ? <span className="text-muted-foreground">{tokens.meta.locale}</span> : null}
-            {tokens.meta.evidenceVersion === 2 ? (
-              <span className="text-foreground">Evidence v2</span>
-            ) : null}
-          </div>
-          {tokens.meta.warnings?.map((warning) => (
-            <p key={warning} className="text-xs text-muted-foreground text-pretty">
-              {warning}
-            </p>
-          ))}
+          ) : null}
+          <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 tabular-nums">
+            {wcagAudit.measuredPairsCount ?? 0} measured · {wcagAudit.estimatedPairsCount ?? 0} estimated pairs
+          </span>
+          {tokens.designMdLint ? (
+            <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 tabular-nums">
+              DESIGN.md lint {tokens.designMdLint.score}/100{tokens.designMdLint.passed ? ' · grounded' : ' · review'}
+            </span>
+          ) : null}
+          {tokens.meta.browserEngine ? (
+            <span className="text-muted-foreground">{tokens.meta.browserEngine}</span>
+          ) : null}
+          {tokens.meta.locale ? <span className="text-muted-foreground">{tokens.meta.locale}</span> : null}
+          {tokens.meta.evidenceVersion === 2 ? (
+            <span className="text-foreground">Evidence v2</span>
+          ) : null}
         </div>
-      ) : null}
+        {tokens.meta.warnings?.map((warning) => (
+          <p key={warning} className="text-xs text-muted-foreground text-pretty">
+            {warning}
+          </p>
+        ))}
+      </div>
 
       {/* Navigation Tabs */}
       <div
         role="tablist"
         aria-label="Extraction views"
-        className="flex flex-nowrap overflow-x-auto no-scrollbar gap-1 border-b border-border mb-1 -mx-1 px-1"
+        className="sticky top-0 z-30 flex flex-nowrap overflow-x-auto no-scrollbar gap-1 border-b border-border bg-background mb-1 -mx-1 px-1"
       >
         {TABS.map(([key, label], idx) => (
           <button

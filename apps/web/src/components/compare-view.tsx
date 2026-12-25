@@ -3,6 +3,7 @@
 import { buildWcagAudit, colorDifference, computeDriftScore, normalizeColor, type TokensPayload } from '@tokenlift/extractor/browser';
 import { ArrowLeftRight } from 'lucide-react';
 import { motion } from 'motion/react';
+import Image from 'next/image';
 import { useId, useMemo, useState } from 'react';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -13,6 +14,7 @@ export interface CompareItem {
   title: string;
   url: string;
   tokens: TokensPayload;
+  screenshotUrl?: string | null;
 }
 
 export function CompareView({ items }: { items: CompareItem[] }) {
@@ -201,6 +203,40 @@ export function CompareView({ items }: { items: CompareItem[] }) {
             </div>
           )}
         </Card>
+      )}
+
+      {left && right && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {[left, right].map((entry, idx) => (
+            <Card key={entry.id} className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="min-w-0 truncate font-mono text-xs text-foreground">
+                  {idx === 0 ? 'A · ' : 'B · '}
+                  {entry.title}
+                </p>
+                {entry.tokens.visualAudit?.screenshotMatchPct != null ? (
+                  <Badge variant="muted" className="tabular-nums">
+                    Palette match {entry.tokens.visualAudit.screenshotMatchPct}%
+                  </Badge>
+                ) : null}
+              </div>
+              {entry.screenshotUrl ? (
+                <Image
+                  src={entry.screenshotUrl}
+                  alt={`Desktop screenshot of ${entry.title}`}
+                  width={1280}
+                  height={540}
+                  sizes="(max-width: 1024px) 100vw, 512px"
+                  className="w-full rounded-sm border border-border object-cover object-top max-h-[420px]"
+                />
+              ) : (
+                <div className="flex h-40 items-center justify-center rounded-sm border border-border bg-muted/35 px-4 text-center font-mono text-xs text-muted-foreground">
+                  No screenshot captured for this extraction
+                </div>
+              )}
+            </Card>
+          ))}
+        </div>
       )}
 
       {left && right && (
