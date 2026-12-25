@@ -17,6 +17,7 @@ const envSchema = z.object({
   BACKUP_S3_ACCESS_KEY_ID: z.string().optional(),
   BACKUP_S3_SECRET_ACCESS_KEY: z.string().optional(),
   BACKUP_S3_ENDPOINT: z.string().optional(),
+  BACKUP_S3_URL_STYLE: z.enum(['virtual-host', 'path']).optional(),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).optional(),
 });
 

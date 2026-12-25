@@ -87,4 +87,25 @@ describe('backup snapshot + restore drill', () => {
     );
     expect(signed.headers['x-amz-date']).toBe('20260101T000000Z');
   });
+
+  it('supports virtual-host style endpoints (Railway/Tigris S3)', async () => {
+    const { buildSignedS3Put } = await import('@/lib/backup');
+    const body = Buffer.from('snapshot-bytes');
+    const signed = buildSignedS3Put({
+      config: {
+        bucket: 'tokenlift-backups-test',
+        region: 'auto',
+        accessKeyId: 'AKIATEST',
+        secretAccessKey: 'testsecret',
+        endpoint: 'https://t3.storageapi.dev',
+        virtualHost: true,
+      },
+      key: 'backups/tokenlift-2026-01-01.db',
+      body,
+      date: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    expect(signed.url).toBe(
+      'https://tokenlift-backups-test.t3.storageapi.dev/backups/tokenlift-2026-01-01.db'
+    );
+  });
 });

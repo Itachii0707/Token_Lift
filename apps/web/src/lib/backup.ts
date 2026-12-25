@@ -47,8 +47,10 @@ export interface S3BackupConfig {
   region: string;
   accessKeyId: string;
   secretAccessKey: string;
-  /** Custom endpoint for S3-compatible stores (e.g. Cloudflare R2). */
+  /** Custom endpoint for S3-compatible stores (e.g. Cloudflare R2 or Railway Buckets). */
   endpoint?: string;
+  /** Use virtual-host style URLs (`https://<bucket>.<endpoint-host>/<key>`). */
+  virtualHost?: boolean;
 }
 
 export function getS3BackupConfig(env: NodeJS.ProcessEnv = process.env): S3BackupConfig | null {
@@ -56,12 +58,18 @@ export function getS3BackupConfig(env: NodeJS.ProcessEnv = process.env): S3Backu
   const accessKeyId = env.BACKUP_S3_ACCESS_KEY_ID?.trim();
   const secretAccessKey = env.BACKUP_S3_SECRET_ACCESS_KEY?.trim();
   if (!bucket || !accessKeyId || !secretAccessKey) return null;
+  const endpoint = env.BACKUP_S3_ENDPOINT?.trim() || undefined;
+  const urlStyle = env.BACKUP_S3_URL_STYLE?.trim().toLowerCase();
+  const virtualHost =
+    urlStyle === 'virtual-host' ||
+    (urlStyle !== 'path' && Boolean(endpoint && /storageapi\.dev$/i.test(new URL(endpoint).hostname)));
   return {
     bucket,
     region: env.BACKUP_S3_REGION?.trim() || 'auto',
     accessKeyId,
     secretAccessKey,
-    endpoint: env.BACKUP_S3_ENDPOINT?.trim() || undefined,
+    endpoint,
+    virtualHost,
   };
 }
 
@@ -85,12 +93,15 @@ export function buildSignedS3Put(input: {
   const dateStamp = amzDate.slice(0, 8);
   const payloadHash = createHash('sha256').update(body).digest('hex');
   const encodedKey = key.split('/').map(encodeURIComponent).join('/');
-  const host = config.endpoint
-    ? new URL(config.endpoint).host
+  const endpointHost = config.endpoint ? new URL(config.endpoint).host : null;
+  const useVirtualHost = !config.endpoint || Boolean(config.virtualHost);
+  const host = endpointHost
+    ? useVirtualHost
+      ? `${config.bucket}.${endpointHost}`
+      : endpointHost
     : `${config.bucket}.s3.${config.region}.amazonaws.com`;
-  const canonicalUri = config.endpoint
-    ? `/${config.bucket}/${encodedKey}`
-    : `/${encodedKey}`;
+  const canonicalUri =
+    endpointHost && !useVirtualHost ? `/${config.bucket}/${encodedKey}` : `/${encodedKey}`;
   const canonicalHeaders = `host:${host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${amzDate}\n`;
   const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
   const canonicalRequest = ['PUT', canonicalUri, '', canonicalHeaders, signedHeaders, payloadHash].join('\n');
@@ -104,9 +115,10 @@ export function buildSignedS3Put(input: {
   const authorization =
     `AWS4-HMAC-SHA256 Credential=${config.accessKeyId}/${scope}, ` +
     `SignedHeaders=${signedHeaders}, Signature=${signature}`;
-  const url = config.endpoint
-    ? `${config.endpoint.replace(/\/$/, '')}/${config.bucket}/${encodedKey}`
-    : `https://${host}/${encodedKey}`;
+  const url =
+    endpointHost && !useVirtualHost
+      ? `${config.endpoint!.replace(/\/$/, '')}/${config.bucket}/${encodedKey}`
+      : `https://${host}/${encodedKey}`;
   return {
     url,
     headers: {
