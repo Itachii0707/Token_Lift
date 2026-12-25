@@ -404,6 +404,26 @@ describe('Tokenlift UI components', () => {
     expect(screen.queryByRole('button', { name: /Open command palette/i })).toBeNull();
   });
 
+  it('Overview nav link points at the landing examples section, not the logged-in welcome page', () => {
+    render(<PrimaryNav openAccess isAuthenticated={false} />);
+    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('/#examples');
+  });
+
+  it('logo reloads the page when already on the landing route', () => {
+    const reloadSpy = vi.fn();
+    vi.stubGlobal('location', {
+      reload: reloadSpy,
+      assign: vi.fn(),
+      pathname: '/',
+      origin: 'http://localhost:3000',
+      href: 'http://localhost:3000/',
+      search: '',
+    });
+    render(<PrimaryNav openAccess isAuthenticated={false} />);
+    fireEvent.click(screen.getByRole('link', { name: /Tokenlift home/i }));
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('enforces BOLA ownership & public share flags in canAccessLocalExtraction and HMAC cookie verification', () => {
     const privateRecord = { user_id: 'ws_owner_1', is_public: false };
     const sharedRecord = { user_id: 'ws_owner_1', is_public: true };

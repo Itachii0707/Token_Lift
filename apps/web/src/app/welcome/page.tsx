@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { SiteFooter, SiteHeader } from '@/components/site-header';
 import { WelcomeGreet } from '@/components/welcome-greet';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
@@ -14,6 +15,13 @@ export default async function WelcomePage({
   const openAccess = !isSupabaseConfigured();
   const supabase = openAccess ? null : await createSupabaseServerClient();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+
+  // The welcome/workspace greeting is for signed-in users; in hosted mode send
+  // logged-out visitors to login (and back here afterwards) instead of showing
+  // a workspace page whose quick-launch can only fail with 401.
+  if (!openAccess && !user) {
+    redirect('/login?next=%2Fwelcome');
+  }
 
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const displayName =

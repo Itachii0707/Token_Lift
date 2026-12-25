@@ -54,8 +54,21 @@ export function TokenliftLogoMark() {
 }
 
 export function Logo() {
+  const pathname = usePathname();
   return (
-    <Link href="/" className="inline-flex items-center gap-2.5 group shrink-0">
+    <Link
+      href="/"
+      onClick={(e) => {
+        // Already home: a soft navigation to "/" is a no-op, so reload instead
+        // (users expect the logo/home button to refresh the landing page).
+        if (pathname === '/') {
+          e.preventDefault();
+          window.location.reload();
+        }
+      }}
+      aria-label="Tokenlift home — reload landing page when already home"
+      className="inline-flex items-center gap-2.5 group shrink-0"
+    >
       <TokenliftLogoMark />
       <span className="font-display text-2xl tracking-tight text-foreground font-hover-glide transition-opacity duration-150 group-hover:opacity-90">
         Tokenlift
@@ -65,7 +78,7 @@ export function Logo() {
 }
 
 const NAV_LINKS = [
-  { href: '/welcome', label: 'Overview' },
+  { href: '/#examples', label: 'Overview' },
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/compare', label: 'Compare' },
 ];
