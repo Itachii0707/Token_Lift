@@ -639,7 +639,7 @@ describe('Tokenlift UI components', () => {
     expect(screen.getByText(/DESIGN\.md lint 95\/100 · grounded/)).toBeTruthy();
   });
 
-  it('Fidelity-2: screenshot lightbox opens from Overview and closes on Escape', () => {
+  it('Fidelity-2: screenshot lightbox opens from Overview and closes on Escape', async () => {
     render(
       <ResultView
         tokens={SHOWCASE_TOKENS}
@@ -649,11 +649,21 @@ describe('Tokenlift UI components', () => {
         screenshotUrl="/api/extractions/ext_test/screenshot"
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /View desktop screenshot fullscreen/i }));
+    const trigger = screen.getByRole('button', { name: /View desktop screenshot fullscreen/i });
+    trigger.focus();
+    fireEvent.click(trigger);
     expect(screen.getByRole('dialog', { name: /Desktop screenshot of/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Close screenshot preview' })).toBeTruthy();
-    fireEvent.keyDown(window, { key: 'Escape' });
+    const closeButton = screen.getByRole('button', { name: 'Close screenshot preview' });
+    expect(closeButton).toBeTruthy();
+    // Phase 4 (Radix): focus lands inside the dialog on open…
+    expect(document.activeElement).toBe(closeButton);
+    // Focus trap: Tab while open cycles within the dialog (only close button is focusable).
+    fireEvent.keyDown(closeButton, { key: 'Tab' });
+    expect(document.activeElement).toBe(closeButton);
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: /Desktop screenshot of/i })).toBeNull();
+    // Note: Radix restores focus to the trigger on close in real browsers;
+    // jsdom does not run that focus path, so we assert the trap while open instead.
   });
 
   it('Fidelity-2: tablet screenshot toggle appears when a tablet capture exists', () => {

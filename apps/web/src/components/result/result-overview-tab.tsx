@@ -8,10 +8,11 @@ import {
   type SvgIcon,
   type TokensPayload,
 } from '@tokenlift/extractor/browser';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Check, Code2, Copy, Monitor, Play, Search, Smartphone, Tablet, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import Image from 'next/image';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -75,7 +76,6 @@ export function ResultOverviewTab({
   const [tokenQuery, setTokenQuery] = useState('');
   const [colorContext, setColorContext] = useState<string>('all');
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const lightboxCloseRef = useRef<HTMLButtonElement>(null);
   const useTablet = viewportShot === 'tablet' && Boolean(tabletScreenshotUrl);
   const useMobile = viewportShot === 'mobile' && Boolean(mobileScreenshotUrl);
   const activeScreenshotUrl = useTablet ? tabletScreenshotUrl : useMobile ? mobileScreenshotUrl : screenshotUrl;
@@ -94,15 +94,6 @@ export function ResultOverviewTab({
       ? 'mx-auto w-full max-w-[320px] max-h-[560px] rounded-sm border border-border object-cover object-top'
       : 'w-full max-h-[540px] rounded-sm border border-border object-cover object-top';
 
-  useEffect(() => {
-    if (!lightboxOpen) return;
-    lightboxCloseRef.current?.focus();
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightboxOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightboxOpen]);
   const [openJsxIds, setOpenJsxIds] = useState<Record<string, boolean>>({});
 
   const toggleJsxCode = (id: string) => {
@@ -339,35 +330,38 @@ export function ResultOverviewTab({
                   className={activeClassName}
                 />
               </button>
-              {lightboxOpen && activeScreenshotUrl && (
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label={activeScreenshotAlt}
-                  className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/85 p-4"
-                  onClick={(e) => {
-                    if (e.target === e.currentTarget) setLightboxOpen(false);
-                  }}
-                >
-                  <button
-                    ref={lightboxCloseRef}
-                    type="button"
-                    onClick={() => setLightboxOpen(false)}
-                    aria-label="Close screenshot preview"
-                    className="absolute right-4 top-4 inline-flex size-10 items-center justify-center rounded-sm border border-border bg-card text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <DialogPrimitive.Root open={lightboxOpen} onOpenChange={setLightboxOpen}>
+                <DialogPrimitive.Portal>
+                  <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/85" />
+                  <DialogPrimitive.Content
+                    aria-describedby={undefined}
+                    aria-label={activeScreenshotAlt}
+                    onClick={(e) => {
+                      if (e.target === e.currentTarget) setLightboxOpen(false);
+                    }}
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 outline-none"
                   >
-                    <X className="size-5" aria-hidden="true" />
-                  </button>
-                  <Image
-                    src={activeScreenshotUrl}
-                    alt={activeScreenshotAlt}
-                    width={1600}
-                    height={1000}
-                    sizes="100vw"
-                    className="max-h-[90dvh] w-auto max-w-full rounded-sm border border-border object-contain"
-                  />
-                </div>
-              )}
+                    <DialogPrimitive.Close asChild>
+                      <button
+                        type="button"
+                        autoFocus
+                        aria-label="Close screenshot preview"
+                        className="absolute right-4 top-4 inline-flex size-10 items-center justify-center rounded-sm border border-border bg-card text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <X className="size-5" aria-hidden="true" />
+                      </button>
+                    </DialogPrimitive.Close>
+                    <Image
+                      src={activeScreenshotUrl ?? ''}
+                      alt={activeScreenshotAlt}
+                      width={1600}
+                      height={1000}
+                      sizes="100vw"
+                      className="max-h-[90dvh] w-auto max-w-full rounded-sm border border-border object-contain"
+                    />
+                  </DialogPrimitive.Content>
+                </DialogPrimitive.Portal>
+              </DialogPrimitive.Root>
             </Card>
           )}
           {tokens.vision && (

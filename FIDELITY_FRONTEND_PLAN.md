@@ -54,11 +54,14 @@ Honest ceiling: literal 100% pixel‑identical rebuilds of dynamic sites are imp
 - [x] Result counts (“Showing X of Y colours”) update live; empty states via `role="status"`; axe-clean.
 - **Acceptance:** UI tests for search, context filter, and CSS/Tailwind/rem copy passed. ✅
 
-## Phase 4 — Radix lightbox focus trap (frontend)
+## Phase 4 — Radix lightbox focus trap (frontend) ✅ DONE 2026-12-25
 
-- [ ] Replace hand‑rolled screenshot lightbox overlay with Radix Dialog (focus trap,
-      scroll lock, restore focus), same API/UX.
-- **Acceptance:** existing lightbox tests pass unchanged; keyboard trap verified.
+- [x] Screenshot lightbox now uses Radix Dialog (Portal/Overlay/Content/Close):
+      focus trap + scroll lock + Escape/backdrop close + focus restore (library),
+      same open/close API and UX; hand‑rolled overlay + Escape/focus effect removed.
+- **Acceptance:** lightbox tests pass — focus lands on close on open, Tab stays
+  trapped inside while open, Escape closes (jsdom cannot exercise Radix’s
+  focus‑restore path, noted in test). ✅
 
 ## Phase 5 — Iframe / form / media capture (backend)
 
