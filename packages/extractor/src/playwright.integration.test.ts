@@ -331,6 +331,26 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
     await page.close();
   });
 
+  it('reports text and section coverage from a rendered page', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.setContent(`<!doctype html><html><head><style>
+      body { font-family: Georgia, serif; }
+      section { min-height: 220px; padding: 32px; }
+      .tiny { min-height: 10px; }
+    </style></head><body>
+      <header><h1>Coverage Title Words Here</h1></header>
+      <section><h2>First Section Heading</h2><p>${'word '.repeat(60)}</p></section>
+      <section><h2>Second Section Heading</h2><p>${'term '.repeat(40)}</p></section>
+      <section class="tiny"><p>tiny</p></section>
+    </body></html>`, { waitUntil: 'load' });
+    const dom = await evaluateDomTokens(page);
+    expect(dom.textCoverage.visibleWords).toBeGreaterThan(80);
+    expect(dom.textCoverage.capturedWords).toBeGreaterThan(0);
+    expect(dom.sectionCoverage.captured).toBeGreaterThanOrEqual(1);
+    expect(dom.sectionCoverage.detected).toBeGreaterThanOrEqual(dom.sectionCoverage.captured);
+    await page.close();
+  });
+
   it('captures per-element computed animations (name, duration, timing, iterations)', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.setContent(`<!doctype html><html><head><style>

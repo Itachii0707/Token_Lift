@@ -433,6 +433,16 @@ export function ResultView({
               Palette match {tokens.visualAudit.screenshotMatchPct}%
             </span>
           ) : null}
+          {tokens.visualAudit?.textCoveragePct != null ? (
+            <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 tabular-nums">
+              Text {tokens.visualAudit.textCoveragePct}%
+            </span>
+          ) : null}
+          {tokens.visualAudit?.layoutCoveragePct != null ? (
+            <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 tabular-nums">
+              Layout {tokens.visualAudit.layoutCoveragePct}%
+            </span>
+          ) : null}
           <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 tabular-nums">
             {wcagAudit.measuredPairsCount ?? 0} measured · {wcagAudit.estimatedPairsCount ?? 0} estimated pairs
           </span>

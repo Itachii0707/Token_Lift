@@ -16,6 +16,12 @@ export interface VisualAuditResult {
   screenshotSamples?: number;
   /** Re-render preview similarity (% sampled pixels within ΔE≤8 of the original screenshot). */
   previewSimilarityPct?: number;
+  /** % of visible page words represented in captured typography samples. */
+  textCoveragePct?: number;
+  textVisibleWords?: number;
+  textCapturedWords?: number;
+  /** % of detected sectioning elements captured as section snapshots. */
+  layoutCoveragePct?: number;
 }
 
 /**
@@ -25,7 +31,15 @@ export interface VisualAuditResult {
 export function buildVisualAudit(
   tokens: TokensPayload,
   screenshotAvailable = false,
-  screenshotMatch?: { matchPct: number; samples: number; previewSimilarityPct?: number } | null
+  screenshotMatch?: { matchPct: number; samples: number; previewSimilarityPct?: number } | null,
+  fidelity?: {
+    textCoveragePct: number;
+    textVisibleWords: number;
+    textCapturedWords: number;
+    layoutCoveragePct?: number;
+    sectionsDetected?: number;
+    sectionsCaptured?: number;
+  } | null
 ): VisualAuditResult {
   const gaps: VisualAuditGap[] = [];
   const notes: string[] = [];
@@ -131,6 +145,16 @@ export function buildVisualAudit(
       );
     }
   }
+  if (fidelity) {
+    notes.push(
+      `Text coverage: ${fidelity.textCoveragePct}% of visible page words captured (${fidelity.textCapturedWords}/${fidelity.textVisibleWords}).`
+    );
+    if (fidelity.layoutCoveragePct != null) {
+      notes.push(
+        `Layout coverage: ${fidelity.layoutCoveragePct}% of detected sections captured (${fidelity.sectionsCaptured ?? 0}/${fidelity.sectionsDetected ?? 0}).`
+      );
+    }
+  }
 
   return {
     coveragePct: checks > 0 ? Math.round((corroborated / checks) * 100) : 100,
@@ -142,6 +166,16 @@ export function buildVisualAudit(
           screenshotSamples: screenshotMatch.samples,
           ...(screenshotMatch.previewSimilarityPct != null
             ? { previewSimilarityPct: screenshotMatch.previewSimilarityPct }
+            : {}),
+        }
+      : {}),
+    ...(fidelity
+      ? {
+          textCoveragePct: fidelity.textCoveragePct,
+          textVisibleWords: fidelity.textVisibleWords,
+          textCapturedWords: fidelity.textCapturedWords,
+          ...(fidelity.layoutCoveragePct != null
+            ? { layoutCoveragePct: fidelity.layoutCoveragePct }
             : {}),
         }
       : {}),

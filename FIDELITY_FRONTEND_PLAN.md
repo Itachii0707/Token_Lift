@@ -1,0 +1,100 @@
+# TokenLift — Fidelity & Frontend Improvement Plan (Phases 1–9)
+
+**Created:** 2026-12-25 · **Base:** `main` @ `5746650` (Fidelity‑1 backend + Fidelity‑2 frontend done)
+**Rule:** implement phases in order, one at a time. After each phase run the global gate:
+`npm run typecheck` · `npm test` · `npm run lint --workspace=@tokenlift/web` ·
+`npm run test:coverage --workspace=@tokenlift/web` · `npm run build` ·
+`npm run accuracy-report` · `npx playwright test` (in `apps/web`) — all must pass, then commit + push.
+Honest ceiling: literal 100% pixel‑identical rebuilds of dynamic sites are impossible
+(ads, animation timing, personalization, A/B tests). We measure and ratchet toward
+**≥95% visual metrics on static pages**, never claim otherwise.
+
+---
+
+## Phase 1 — Fidelity measurement: layout + text coverage (backend) ← IMPLEMENT NOW
+
+**Goal:** turn “looks the same?” into numbers a test can assert, beyond palette match.
+
+1. **Text coverage (in `evaluateDomTokens`):**
+   - `visibleWords` = word count of `document.body.innerText`.
+   - `capturedWords` = words present in captured typography `sampleText`s (the text
+     actually represented in tokens; samples are capped/deduped, so this is honest).
+   - Return as `textCoverage: { visibleWords, capturedWords }` in the DOM payload.
+2. **Layout/section coverage:**
+   - `sectionCoverage: { detected, captured }` — detected = sectioning elements found
+     (`header, nav, main > section, main > div, section, article, footer`, capped 30);
+     captured = snapshots that pass the size filter.
+3. **Plumbing:** `BrowserCaptureOutput.textCoverage?/sectionCoverage?` →
+   pipeline computes `textCoveragePct` / `layoutCoveragePct` (null‑safe) →
+   `visualAudit` gains `textCoveragePct`, `layoutCoveragePct` (+ visible/captured
+   counts) and an explanatory note. Static/manual captures leave them undefined.
+4. **Frontend surface (small):** confidence strip in `ResultView` shows
+   `Text {n}%` / `Layout {n}%` chips only when present.
+5. **Tests:** unit (buildVisualAudit fields/note, pct maths incl. zero‑visible guard),
+   browser integration (fixture page: >0 visible words, captured >0, detected ≥ captured),
+   UI chip test.
+6. **Acceptance:** live run on example.com reports both metrics; all gates green.
+
+## Phase 2 — Real‑site benchmark in CI (backend/QA)
+
+- [ ] Corpus of 8–12 representative public sites (marketing, SaaS, docs, e‑commerce, blog).
+- [ ] Script (like accuracy‑report) extracts each on a schedule/nightly (not every PR —
+      keep PR CI fast), records palette‑match %, preview similarity %, text/layout coverage.
+- [ ] Ratchet thresholds (start: palette ≥80% median) stored in the repo; failures open
+      a data point, not a red PR, until thresholds are promoted.
+- **Acceptance:** benchmark table committed with first baselines; regression >5pts flagged.
+
+## Phase 3 — Token search, filter & copy actions (frontend)
+
+- [ ] Search box + role filters in Colours / Typography / Spacing / Shadows tabs.
+- [ ] Per‑token hover copy buttons: hex, CSS var, Tailwind class (colours); px/rem (type/spacing).
+- [ ] Result counts (“showing X of Y”) update with filters; axe‑clean semantics.
+- **Acceptance:** UI tests for filter + copy; axe gate green.
+
+## Phase 4 — Radix lightbox focus trap (frontend)
+
+- [ ] Replace hand‑rolled screenshot lightbox overlay with Radix Dialog (focus trap,
+      scroll lock, restore focus), same API/UX.
+- **Acceptance:** existing lightbox tests pass unchanged; keyboard trap verified.
+
+## Phase 5 — Iframe / form / media capture (backend)
+
+- [ ] Same‑origin iframe traversal in `evaluateDomTokens` (computed styles + text),
+      cross‑origin frames skipped with a recorded warning.
+- [ ] Form element states (input/select/textarea: borders, placeholder, focus rings) sampled.
+- [ ] Media inventory: `srcset` candidates, lazy‑loading attrs, video poster/duration.
+- **Acceptance:** integration fixtures for iframe + form + srcset; no SSRF regression
+  (frame URLs go through the existing route guard).
+
+## Phase 6 — Authenticated extraction in web UI (full‑stack)
+
+- [ ] Optional cookie/header import field (parity with CLI `--cookie`), sent only to the
+      target origin via `extraHTTPHeaders`, never stored/logged, cleared after the job.
+- [ ] SAFETY/UX copy: warning that cookies are session credentials; hard cap on length.
+- **Acceptance:** integration test with a local header‑gated fixture page; no cookie in logs/DB.
+
+## Phase 7 — Print/PDF report + view preferences (frontend)
+
+- [ ] Print stylesheet / “Download report (PDF)” via browser print of a clean report view.
+- [ ] Persist result‑view preferences (density, default tab) in localStorage.
+- **Acceptance:** print preview shows no nav/buttons; preferences survive reload (test).
+
+## Phase 8 — Landing performance + SEO (frontend)
+
+- [ ] Convert Features/Testimonials/Pricing/Footer sections to server components
+      (keep `ScrollReveal` wrappers), FAQ with schema.org markup, bundle budget check in CI.
+- **Acceptance:** landing first‑load JS measurably down; Playwright + axe green.
+
+## Phase 9 — Hosted tablet screenshot + ops polish (full‑stack/owner)
+
+- [ ] DB column for tablet screenshot path (new migration), worker writes it, detail page
+      signs and shows it for Supabase rows. (Local direct path already supports tablet.)
+- [ ] Owner actions (from CONNECTOR_DEPLOYMENT_PLAN.md): Sentry DSN, custom SMTP/domain,
+      backup lifecycle rule, signed‑in B1 live check, Figma Desktop import check.
+- [ ] Coverage ratchet: web thresholds 35/33/37/35 → 45/40/45/45 as tests grow.
+- **Acceptance:** tablet screenshot visible on a hosted extraction; checklist items ticked.
+
+## Explicitly out of scope
+
+- Literal 100% pixel‑identical rebuilds of dynamic sites (impossible; we measure instead).
+- Cheerio/`parse5@8` (upstream), i18n (EN‑only decision), billing/teams.

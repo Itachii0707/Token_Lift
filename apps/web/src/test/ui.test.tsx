@@ -619,6 +619,8 @@ describe('Tokenlift UI components', () => {
         notes: [],
         screenshotMatchPct: 87.5,
         screenshotSamples: 4000,
+        textCoveragePct: 42.5,
+        layoutCoveragePct: 80,
       },
       designMdLint: { score: 95, passed: true, checkedTokens: 9, issues: [] },
     };
@@ -631,6 +633,8 @@ describe('Tokenlift UI components', () => {
       />
     );
     expect(screen.getByText(/Palette match 87\.5%/)).toBeTruthy();
+    expect(screen.getByText(/Text 42\.5%/)).toBeTruthy();
+    expect(screen.getByText(/Layout 80%/)).toBeTruthy();
     expect(screen.getByText(/measured · .* estimated pairs/)).toBeTruthy();
     expect(screen.getByText(/DESIGN\.md lint 95\/100 · grounded/)).toBeTruthy();
   });

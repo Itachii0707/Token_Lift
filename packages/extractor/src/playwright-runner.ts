@@ -110,6 +110,8 @@ export interface BrowserCaptureOutput {
   textMotion?: TextMotionSpec[];
   componentAnimations?: ComponentMotionBinding[];
   computedAnimations?: ComputedAnimationToken[];
+  textCoverage?: { visibleWords: number; capturedWords: number };
+  sectionCoverage?: { detected: number; captured: number };
   detectedLibraries?: string[];
   motionAudit?: MotionAuditSummary;
   cssStats?: CssTelemetryStats;
@@ -162,6 +164,8 @@ interface DomEvaluationPayload {
   easings: string[];
   durationsMs: number[];
   sections: DomSectionSnapshot[];
+  textCoverage: { visibleWords: number; capturedWords: number };
+  sectionCoverage: { detected: number; captured: number };
   textMotion: TextMotionSpec[];
   componentAnimations: ComponentMotionBinding[];
   computedAnimations: ComputedAnimationToken[];
@@ -1075,6 +1079,10 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
     }
     if (document.querySelector('lottie-player, [class*="lottie" i]')) detectedLibraries.push('Lottie');
 
+    const countWords = (s: string) => s.split(/\s+/).filter(Boolean).length;
+    const visibleWords = countWords(document.body?.innerText || document.body?.textContent || '');
+    const capturedWords = typography.reduce((sum, t) => sum + countWords(t.sampleText), 0);
+
     return {
       title,
       links,
@@ -1091,6 +1099,8 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       easings,
       durationsMs,
       sections,
+      textCoverage: { visibleWords, capturedWords },
+      sectionCoverage: { detected: sectionEls.length, captured: sections.length },
       contrastSamples,
       shadowRootsScanned,
       paddingPx,
@@ -2632,6 +2642,8 @@ async function runPlaywrightCaptureAttempt(
       textMotion: desktopEval.textMotion,
       componentAnimations: desktopEval.componentAnimations,
       computedAnimations: desktopEval.computedAnimations,
+      textCoverage: desktopEval.textCoverage,
+      sectionCoverage: desktopEval.sectionCoverage,
       detectedLibraries: Array.from(detectedLibrarySet),
       motionAudit,
       cssStats,

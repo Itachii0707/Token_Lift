@@ -202,10 +202,28 @@ async function assemblePipelineResult(
           previewSimilarityPct: capture.previewSimilarityPct,
         }
       : null;
+  const fidelity =
+    capture.textCoverage || capture.sectionCoverage
+      ? {
+          textCoveragePct:
+            capture.textCoverage && capture.textCoverage.visibleWords > 0
+              ? Math.round((capture.textCoverage.capturedWords / capture.textCoverage.visibleWords) * 1000) / 10
+              : 0,
+          textVisibleWords: capture.textCoverage?.visibleWords ?? 0,
+          textCapturedWords: capture.textCoverage?.capturedWords ?? 0,
+          layoutCoveragePct:
+            capture.sectionCoverage && capture.sectionCoverage.detected > 0
+              ? Math.round((capture.sectionCoverage.captured / capture.sectionCoverage.detected) * 100)
+              : undefined,
+          sectionsDetected: capture.sectionCoverage?.detected,
+          sectionsCaptured: capture.sectionCoverage?.captured,
+        }
+      : null;
   tokens.visualAudit = buildVisualAudit(
     tokens,
     Boolean(capture.desktopScreenshot || capture.mobileScreenshot),
-    screenshotMatch
+    screenshotMatch,
+    fidelity
   );
   tokens.designMdLint = generateDeveloperExports(tokens).designMdLint;
   tokens.brand = extractBrandIdentity(capture.html ?? '', capture.finalUrl, tokens.colors);
