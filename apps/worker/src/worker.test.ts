@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { validateWorkerEnv } from './env.js';
 import {
   abortWorkerExtraction,
   createShutdownHandler,
+  createSupabaseWebhookDispatcher,
   processExtractionJob,
   recoverOrphanedExtractions,
   subscribeWorkerCancellations,
@@ -400,5 +402,124 @@ describe('toPlainLanguageError', () => {
     assert.match(toPlainLanguageError(new Error('net::ERR_NAME_NOT_RESOLVED')), /resolve/);
     assert.match(toPlainLanguageError(new Error('net::ERR_CONNECTION_REFUSED')), /refused/);
     assert.match(toPlainLanguageError(new Error('Job exceeded timeout')), /too long/);
+  });
+});
+
+describe('hosted webhook dispatch from worker', () => {
+  it('notifies onJobFinished on queued job completion and failure', async () => {
+    const events: Array<{ event: string; extractionId: string; status: string }> = [];
+    const onJobFinished = async (event: string, data: { extractionId: string; status: string }) => {
+      events.push({ event, extractionId: data.extractionId, status: data.status });
+    };
+    const baseDeps = {
+      publisher: createMockPublisher(),
+      supabase: null,
+      logger: createMockLogger(),
+      maxPagesDefault: 5,
+      jobTimeoutMs: 5_000,
+      heartbeatMs: 1_000,
+      onJobFinished,
+    };
+
+    await processExtractionJob(
+      {
+        id: 'job-hook-ok',
+        data: { extractionId: 'ext-hook-ok', userId: 'user-1', url: 'https://example.com', viewports: ['desktop'] },
+        updateProgress: async () => {},
+      },
+      {
+        ...baseDeps,
+        runPipeline: async () => ({
+          tokens: { meta: { title: 'OK', pagesScanned: 1 } },
+          markdown: '',
+          figma: {},
+          icons: [],
+        }),
+      }
+    );
+
+    await assert.rejects(() =>
+      processExtractionJob(
+        {
+          id: 'job-hook-fail',
+          data: { extractionId: 'ext-hook-fail', userId: 'user-1', url: 'https://example.com', viewports: ['desktop'] },
+          updateProgress: async () => {},
+        },
+        {
+          ...baseDeps,
+          runPipeline: async () => {
+            throw new Error('net::ERR_NAME_NOT_RESOLVED');
+          },
+        }
+      )
+    );
+
+    assert.deepEqual(events, [
+      { event: 'extraction.completed', extractionId: 'ext-hook-ok', status: 'done' },
+      { event: 'extraction.failed', extractionId: 'ext-hook-fail', status: 'failed' },
+    ]);
+  });
+
+  it('delivers signed webhooks from Supabase rows and records the delivery', async () => {
+    const logger = createMockLogger();
+    const inserted: Array<Record<string, unknown>> = [];
+    const hook = {
+      id: '33333333-3333-4333-8333-333333333333',
+      url: 'https://93.184.216.34/hook',
+      events: ['extraction.completed'],
+      secret: 'whsec_worker_test_secret',
+      active: true,
+    };
+    const fakeClient = {
+      from(table: string) {
+        if (table === 'webhooks') {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: async () => ({ data: [hook], error: null }),
+              }),
+            }),
+          };
+        }
+        return {
+          insert: async (row: Record<string, unknown>) => {
+            inserted.push(row);
+            return { data: null, error: null };
+          },
+        };
+      },
+    };
+
+    let capturedUrl = '';
+    let capturedInit: RequestInit | undefined;
+    const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      capturedUrl = String(url);
+      capturedInit = init;
+      return new Response('ok', { status: 200 });
+    }) as typeof fetch;
+
+    const dispatch = createSupabaseWebhookDispatcher(fakeClient as never, logger, fakeFetch);
+    assert.ok(dispatch);
+    await dispatch('extraction.completed', {
+      userId: 'user-1',
+      extractionId: 'ext-9',
+      url: 'https://example.com',
+      status: 'done',
+      title: 'Example',
+      error: null,
+    });
+
+    assert.equal(capturedUrl, 'https://93.184.216.34/hook');
+    const headers = (capturedInit?.headers ?? {}) as Record<string, string>;
+    const body = String(capturedInit?.body ?? '');
+    const expected = `sha256=${createHmac('sha256', 'whsec_worker_test_secret')
+      .update(`${headers['X-TokenLift-Timestamp']}.${body}`)
+      .digest('hex')}`;
+    assert.equal(headers['X-TokenLift-Signature'], expected);
+    assert.equal(headers['X-TokenLift-Event'], 'extraction.completed');
+    assert.equal(inserted.length, 1);
+    assert.equal(inserted[0].status, 'delivered');
+    assert.equal(inserted[0].webhook_id, hook.id);
+    assert.equal(inserted[0].attempts, 1);
   });
 });

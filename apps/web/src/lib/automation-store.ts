@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { assertSafePublicDestination, fetchPublicPinned } from '@tokenlift/extractor/url';
+import { createSupabaseAdminClient } from './supabase/admin';
 import { getSqliteDb } from './sqlite-store';
 
 export const WEBHOOK_EVENTS = ['extraction.completed', 'extraction.failed'] as const;
@@ -358,6 +359,30 @@ function listActiveWebhooksWithSecrets(userId: string): WebhookRecord[] {
 }
 
 function recordDelivery(delivery: WebhookDeliveryRecord): void {
+  // Hosted mode: persist into Postgres (fire-and-forget; delivery outcome is
+  // already decided and must never break extraction completion).
+  if (resolveAutomationBackend() === 'postgres') {
+    const client = resolvePgClient();
+    if (client) {
+      void client
+        .from('webhook_deliveries')
+        .insert({
+          webhook_id: delivery.webhook_id,
+          event: delivery.event,
+          url: delivery.url,
+          status: delivery.status,
+          status_code: delivery.status_code,
+          error: delivery.error,
+          attempts: delivery.attempts ?? 1,
+          delivered_at: delivery.delivered_at,
+        })
+        .then(
+          () => {},
+          () => {}
+        );
+      return;
+    }
+  }
   const db = getSqliteDb();
   if (!db) {
     memDeliveries.push(delivery);
@@ -534,12 +559,15 @@ export async function dispatchWebhookEvent(
   userId: string,
   event: WebhookEvent,
   data: unknown,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  clientOverride?: AutomationPgClient | null
 ): Promise<WebhookDeliveryRecord[]> {
   if (!userId) return [];
-  const hooks = listActiveWebhooksWithSecrets(userId).filter(
-    (w) => w.events.includes('*') || w.events.includes(event)
-  );
+  const hooks = (
+    resolveAutomationBackend(clientOverride) === 'postgres'
+      ? await listActiveWebhooksWithSecretsPg(userId, clientOverride)
+      : listActiveWebhooksWithSecrets(userId)
+  ).filter((w) => w.events.includes('*') || w.events.includes(event));
   if (hooks.length === 0) return [];
   const results = await Promise.allSettled(
     // Production dispatch retries with backoff (3 attempts ≈ 0.5s/1s spacing);
@@ -568,6 +596,394 @@ export function pruneWebhookDeliveries(olderThanDays = 30, now: Date = new Date(
       | { changes?: number }
       | undefined;
     return Number(res?.changes ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Hosted Postgres backend (Supabase). Selected automatically when a Supabase
+// admin client is configured (or AUTOMATION_BACKEND=postgres); otherwise all
+// async entry points fall back to the synchronous SQLite store above.
+// Tables: see drizzle/migrations/0003_automation_tables.sql (RLS owner-scoped;
+// accessed here with the service-role client after route-level auth checks).
+// ---------------------------------------------------------------------------
+
+export type AutomationBackend = 'postgres' | 'sqlite';
+
+interface PgResult<T> {
+  data: T | null;
+  error: { message: string } | null;
+}
+
+interface PgQuery<T> extends PromiseLike<PgResult<T>> {
+  eq(column: string, value: unknown): PgQuery<T>;
+  lt(column: string, value: unknown): PgQuery<T>;
+  lte(column: string, value: unknown): PgQuery<T>;
+  order(column: string, options?: { ascending?: boolean }): PgQuery<T>;
+  limit(count: number): PgQuery<T>;
+  select(columns?: string): PgQuery<T>;
+  single(): Promise<PgResult<Record<string, unknown>>>;
+}
+
+interface PgTable {
+  select(columns?: string): PgQuery<Array<Record<string, unknown>>>;
+  insert(values: Record<string, unknown>): PgQuery<Array<Record<string, unknown>>>;
+  update(values: Record<string, unknown>): PgQuery<Array<Record<string, unknown>>>;
+  delete(): PgQuery<Array<Record<string, unknown>>>;
+}
+
+export interface AutomationPgClient {
+  from(table: string): PgTable;
+}
+
+export function resolveAutomationBackend(
+  clientOverride?: AutomationPgClient | null
+): AutomationBackend {
+  if (clientOverride === null) return 'sqlite';
+  if (clientOverride) return 'postgres';
+  const forced = process.env.AUTOMATION_BACKEND?.trim().toLowerCase();
+  if (forced === 'sqlite') return 'sqlite';
+  if (forced === 'postgres') return 'postgres';
+  return createSupabaseAdminClient() ? 'postgres' : 'sqlite';
+}
+
+function resolvePgClient(
+  clientOverride?: AutomationPgClient | null
+): AutomationPgClient | null {
+  if (clientOverride === null) return null;
+  if (clientOverride) return clientOverride;
+  if (process.env.AUTOMATION_BACKEND?.trim().toLowerCase() === 'sqlite') return null;
+  const client = createSupabaseAdminClient();
+  return client ? (client as unknown as AutomationPgClient) : null;
+}
+
+function rowToWebhookPg(row: Record<string, unknown>): WebhookRecord {
+  const rawEvents = Array.isArray(row.events)
+    ? row.events
+    : (() => {
+        try {
+          const parsed = JSON.parse(String(row.events_json ?? '[]'));
+          return Array.isArray(parsed) ? parsed.map(String) : [];
+        } catch {
+          return [];
+        }
+      })();
+  return {
+    id: String(row.id),
+    user_id: String(row.user_id),
+    url: String(row.url),
+    events: rawEvents.map(String),
+    secret: String(row.secret),
+    active: Boolean(row.active),
+    created_at: String(row.created_at),
+  };
+}
+
+function toPublicWebhook(record: WebhookRecord): PublicWebhookRecord {
+  const { secret, ...rest } = record;
+  return {
+    ...rest,
+    secretPreview: secret.length > 8 ? `${secret.slice(0, 6)}…${secret.slice(-4)}` : '••••',
+  };
+}
+
+export async function listSchedulesAsync(
+  userId: string,
+  clientOverride?: AutomationPgClient | null
+): Promise<ScheduleRecord[]> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) return listSchedules(userId);
+  try {
+    const { data, error } = await client
+      .from('schedules')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    if (error || !data) return [];
+    return data.map(rowToSchedule);
+  } catch {
+    return [];
+  }
+}
+
+export async function getScheduleAsync(
+  id: string,
+  clientOverride?: AutomationPgClient | null
+): Promise<ScheduleRecord | null> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) return getSchedule(id);
+  try {
+    const { data, error } = await client.from('schedules').select('*').eq('id', id).single();
+    if (error || !data) return null;
+    return rowToSchedule(data);
+  } catch {
+    return null;
+  }
+}
+
+export async function createScheduleAsync(
+  input: {
+    userId: string;
+    extractionId: string;
+    url: string;
+    intervalMinutes: number;
+    maxPages?: number | null;
+    now?: Date;
+  },
+  clientOverride?: AutomationPgClient | null
+): Promise<ScheduleRecord | { error: string }> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) {
+    if (resolveAutomationBackend(clientOverride) === 'postgres') {
+      return { error: 'Hosted automation backend is not configured (missing Supabase admin client).' };
+    }
+    return createSchedule(input);
+  }
+  const existing = await listSchedulesAsync(input.userId, client);
+  if (existing.length >= MAX_SCHEDULES_PER_USER) {
+    return { error: `Schedule limit reached (${MAX_SCHEDULES_PER_USER} per workspace).` };
+  }
+  const now = input.now ?? new Date();
+  try {
+    const { data, error } = await client
+      .from('schedules')
+      .insert({
+        user_id: input.userId,
+        extraction_id: input.extractionId,
+        url: input.url,
+        interval_minutes: clampIntervalMinutes(input.intervalMinutes),
+        enabled: true,
+        next_run_at: computeNextRun(input.intervalMinutes, now),
+        last_run_at: null,
+        max_pages: input.maxPages ?? null,
+        created_at: now.toISOString(),
+      })
+      .select()
+      .single();
+    if (error || !data) {
+      return { error: error?.message || 'Failed to create schedule.' };
+    }
+    return rowToSchedule(data);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Failed to create schedule.' };
+  }
+}
+
+export async function deleteScheduleAsync(
+  userId: string,
+  id: string,
+  clientOverride?: AutomationPgClient | null
+): Promise<boolean> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) return deleteSchedule(userId, id);
+  try {
+    const { data, error } = await client
+      .from('schedules')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select('id');
+    return !error && Array.isArray(data) && data.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function listDueSchedulesAsync(
+  now: Date = new Date(),
+  clientOverride?: AutomationPgClient | null
+): Promise<ScheduleRecord[]> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) return listDueSchedules(now);
+  try {
+    const { data, error } = await client
+      .from('schedules')
+      .select('*')
+      .eq('enabled', true)
+      .lte('next_run_at', now.toISOString())
+      .order('next_run_at', { ascending: true })
+      .limit(100);
+    if (error || !data) return [];
+    return data.map(rowToSchedule);
+  } catch {
+    return [];
+  }
+}
+
+export async function markScheduleRunAsync(
+  id: string,
+  now: Date = new Date(),
+  clientOverride?: AutomationPgClient | null
+): Promise<void> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) {
+    markScheduleRun(id, now);
+    return;
+  }
+  const schedule = await getScheduleAsync(id, client);
+  if (!schedule) return;
+  try {
+    await client
+      .from('schedules')
+      .update({
+        last_run_at: now.toISOString(),
+        next_run_at: computeNextRun(schedule.interval_minutes, now),
+      })
+      .eq('id', id);
+  } catch {
+    // Best effort; next cron tick will retry this schedule.
+  }
+}
+
+export async function listWebhooksAsync(
+  userId: string,
+  clientOverride?: AutomationPgClient | null
+): Promise<PublicWebhookRecord[]> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) return listWebhooks(userId);
+  try {
+    const { data, error } = await client
+      .from('webhooks')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    if (error || !data) return [];
+    return data.map((row) => toPublicWebhook(rowToWebhookPg(row)));
+  } catch {
+    return [];
+  }
+}
+
+export async function createWebhookAsync(
+  input: { userId: string; url: string; events?: string[]; now?: Date },
+  clientOverride?: AutomationPgClient | null
+): Promise<{ record: PublicWebhookRecord; secret: string } | { error: string }> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) {
+    if (resolveAutomationBackend(clientOverride) === 'postgres') {
+      return { error: 'Hosted automation backend is not configured (missing Supabase admin client).' };
+    }
+    return createWebhook(input);
+  }
+  const existing = await listWebhooksAsync(input.userId, client);
+  if (existing.length >= MAX_WEBHOOKS_PER_USER) {
+    return { error: `Webhook limit reached (${MAX_WEBHOOKS_PER_USER} per workspace).` };
+  }
+  const secret = `whsec_${randomBytes(24).toString('hex')}`;
+  try {
+    const { data, error } = await client
+      .from('webhooks')
+      .insert({
+        user_id: input.userId,
+        url: input.url,
+        events: normalizeEvents(input.events),
+        secret,
+        active: true,
+        created_at: (input.now ?? new Date()).toISOString(),
+      })
+      .select()
+      .single();
+    if (error || !data) {
+      return { error: error?.message || 'Failed to create webhook.' };
+    }
+    return { record: toPublicWebhook(rowToWebhookPg(data)), secret };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Failed to create webhook.' };
+  }
+}
+
+export async function deleteWebhookAsync(
+  userId: string,
+  id: string,
+  clientOverride?: AutomationPgClient | null
+): Promise<boolean> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) return deleteWebhook(userId, id);
+  try {
+    const { data, error } = await client
+      .from('webhooks')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select('id');
+    return !error && Array.isArray(data) && data.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function listWebhookDeliveriesAsync(
+  webhookId: string,
+  limit = 20,
+  clientOverride?: AutomationPgClient | null
+): Promise<WebhookDeliveryRecord[]> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) return listWebhookDeliveries(webhookId, limit);
+  try {
+    const { data, error } = await client
+      .from('webhook_deliveries')
+      .select('*')
+      .eq('webhook_id', webhookId)
+      .order('delivered_at', { ascending: false })
+      .limit(Math.max(1, Math.min(100, limit)));
+    if (error || !data) return [];
+    return data.map((row) => ({
+      id: String(row.id),
+      webhook_id: String(row.webhook_id),
+      event: String(row.event),
+      url: String(row.url),
+      status:
+        row.status === 'delivered'
+          ? 'delivered'
+          : row.status === 'dead_letter'
+            ? 'dead_letter'
+            : 'failed',
+      status_code:
+        row.status_code === null || row.status_code === undefined ? null : Number(row.status_code),
+      error: row.error === null || row.error === undefined ? null : String(row.error),
+      attempts: row.attempts === null || row.attempts === undefined ? undefined : Number(row.attempts),
+      delivered_at: String(row.delivered_at),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function listActiveWebhooksWithSecretsPg(
+  userId: string,
+  clientOverride?: AutomationPgClient | null
+): Promise<WebhookRecord[]> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) return listActiveWebhooksWithSecrets(userId);
+  try {
+    const { data, error } = await client
+      .from('webhooks')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('active', true);
+    if (error || !data) return [];
+    return data.map(rowToWebhookPg);
+  } catch {
+    return [];
+  }
+}
+
+export async function pruneWebhookDeliveriesAsync(
+  olderThanDays = 30,
+  now: Date = new Date(),
+  clientOverride?: AutomationPgClient | null
+): Promise<number> {
+  const client = resolvePgClient(clientOverride);
+  if (!client) return pruneWebhookDeliveries(olderThanDays, now);
+  try {
+    const cutoff = new Date(now.getTime() - Math.max(1, olderThanDays) * 86_400_000).toISOString();
+    const { data, error } = await client
+      .from('webhook_deliveries')
+      .delete()
+      .lt('delivered_at', cutoff)
+      .select('id');
+    return error || !data ? 0 : data.length;
   } catch {
     return 0;
   }

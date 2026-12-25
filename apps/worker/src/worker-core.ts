@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+import { assertSafePublicDestination } from '@tokenlift/extractor';
 import type {
   BrowserExtractionOptions,
   ExtractionProgressEvent,
@@ -131,6 +133,15 @@ export async function emitProgressEvent(
   }
 }
 
+export interface JobFinishedNotification {
+  userId: string;
+  extractionId: string;
+  url: string;
+  status: string;
+  title?: string | null;
+  error?: string | null;
+}
+
 export interface ProcessJobDeps {
   publisher: ProgressPublisher;
   supabase: MinimalSupabase | null;
@@ -139,6 +150,11 @@ export interface ProcessJobDeps {
   maxPagesDefault: number;
   jobTimeoutMs: number;
   heartbeatMs: number;
+  /** Hosted webhook dispatch (Supabase webhooks table) fired on completion/failure. */
+  onJobFinished?: (
+    event: 'extraction.completed' | 'extraction.failed',
+    data: JobFinishedNotification
+  ) => Promise<void>;
 }
 
 export interface JobLike {
@@ -265,6 +281,18 @@ export async function processExtractionJob(job: JobLike, deps: ProcessJobDeps): 
       requestId,
       url,
     });
+    try {
+      await deps.onJobFinished?.('extraction.completed', {
+        userId,
+        extractionId,
+        url,
+        status: 'done',
+        title: result.tokens.meta.title ?? null,
+        error: null,
+      });
+    } catch {
+      // Webhook dispatch must never fail a completed extraction.
+    }
   } catch (err) {
     const rawMsg = err instanceof Error ? err.message : String(err);
     const friendlyError = toPlainLanguageError(err);
@@ -284,6 +312,17 @@ export async function processExtractionJob(job: JobLike, deps: ProcessJobDeps): 
       isTimeout,
       error: friendlyError,
     });
+    try {
+      await deps.onJobFinished?.('extraction.failed', {
+        userId,
+        extractionId,
+        url,
+        status: 'failed',
+        error: friendlyError,
+      });
+    } catch {
+      // Webhook dispatch must never mask the original job error.
+    }
     // Do not re-throw timeout errors — BullMQ would retry and loop forever on
     // large sites that consistently exceed the timeout.
     if (!isTimeout) {
@@ -371,6 +410,143 @@ export function createShutdownHandler(deps: {
     } finally {
       clearTimeout(forceExit);
       exit(0);
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Hosted webhook dispatch: delivers signed webhooks registered in the
+// Supabase `webhooks` table when a queued job finishes (the web process is
+// not involved, so worker-completed extractions notify receivers too).
+// ---------------------------------------------------------------------------
+
+interface HostedWebhookRow {
+  id: string;
+  url: string;
+  events: string[] | null;
+  secret: string;
+  active: boolean;
+}
+
+interface HostedWebhookClient {
+  from(table: string): {
+    select(columns?: string): {
+      eq(column: string, value: unknown): {
+        eq(column: string, value: unknown): PromiseLike<{
+          data: Array<Record<string, unknown>> | null;
+          error: { message: string } | null;
+        }>;
+      };
+    };
+    insert(values: Record<string, unknown>): Promise<unknown>;
+  };
+}
+
+export function createSupabaseWebhookDispatcher(
+  supabase: MinimalSupabase | null,
+  logger: WorkerLogger,
+  fetchImpl: typeof fetch = fetch
+): ProcessJobDeps['onJobFinished'] | undefined {
+  if (!supabase) return undefined;
+  const client = supabase as unknown as HostedWebhookClient;
+
+  return async (event, data) => {
+    try {
+      const { data: rows, error } = await client
+        .from('webhooks')
+        .select('*')
+        .eq('user_id', data.userId)
+        .eq('active', true);
+      if (error || !rows) return;
+      const hooks = (rows as unknown as HostedWebhookRow[]).filter(
+        (hook) =>
+          hook.active &&
+          (Array.isArray(hook.events) ? hook.events.includes('*') || hook.events.includes(event) : true)
+      );
+
+      for (const hook of hooks) {
+        const timestamp = String(Math.floor(Date.now() / 1000));
+        const body = JSON.stringify({
+          event,
+          timestamp: new Date(Number(timestamp) * 1000).toISOString(),
+          data: {
+            extractionId: data.extractionId,
+            url: data.url,
+            status: data.status,
+            title: data.title ?? null,
+            error: data.error ?? null,
+          },
+        });
+        const signature = `sha256=${createHmac('sha256', hook.secret).update(`${timestamp}.${body}`).digest('hex')}`;
+
+        let statusCode: number | null = null;
+        let deliveryError: string | null = null;
+        let attempts = 0;
+        try {
+          const safe = await assertSafePublicDestination(hook.url);
+          for (let attempt = 1; attempt <= 3; attempt++) {
+            attempts = attempt;
+            try {
+              const res = await fetchImpl(safe.url.toString(), {
+                method: 'POST',
+                redirect: 'error',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'User-Agent': 'TokenLift-Webhook/1.0',
+                  'X-TokenLift-Event': event,
+                  'X-TokenLift-Timestamp': timestamp,
+                  'X-TokenLift-Signature': signature,
+                  'X-TokenLift-Attempt': String(attempt),
+                },
+                body,
+                signal: AbortSignal.timeout(5000),
+              });
+              statusCode = res.status;
+              if (res.ok) {
+                deliveryError = null;
+                break;
+              }
+              deliveryError = `Webhook endpoint responded with HTTP ${res.status}`;
+            } catch (err) {
+              statusCode = null;
+              deliveryError = err instanceof Error ? err.message : 'Webhook delivery failed.';
+            }
+            if (attempt < 3) {
+              await new Promise((r) => setTimeout(r, 500 * 2 ** (attempt - 1)));
+            }
+          }
+        } catch (err) {
+          deliveryError = `Blocked webhook destination: ${err instanceof Error ? err.message : 'unsafe URL'}`;
+          attempts = Math.max(1, attempts);
+        }
+
+        const delivered = deliveryError === null;
+        await client
+          .from('webhook_deliveries')
+          .insert({
+            webhook_id: hook.id,
+            event,
+            url: hook.url,
+            status: delivered ? 'delivered' : attempts >= 3 ? 'dead_letter' : 'failed',
+            status_code: statusCode,
+            error: deliveryError,
+            attempts,
+          })
+          .catch(() => {});
+        if (!delivered) {
+          logger.warn('Hosted webhook delivery failed', {
+            extractionId: data.extractionId,
+            webhookId: hook.id,
+            attempts,
+            error: deliveryError,
+          });
+        }
+      }
+    } catch (err) {
+      logger.warn('Hosted webhook dispatch failed', {
+        extractionId: data.extractionId,
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   };
 }

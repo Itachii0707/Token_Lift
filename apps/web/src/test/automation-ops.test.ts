@@ -173,7 +173,9 @@ describe('automation store: schedules + webhooks', () => {
       rescan: (existing, _userId, options) => {
         rescanned.push(`${existing.id}:${options?.maxPages ?? 'none'}`);
       },
-      markRun: (id) => marked.push(id),
+      markRun: (id) => {
+        marked.push(id);
+      },
       rateLimit: async (key) => ({ allowed: key !== 'ws_limited' }),
     });
     expect(summary.results.map((r) => [r.scheduleId, r.status])).toEqual([

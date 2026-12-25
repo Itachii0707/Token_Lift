@@ -166,6 +166,8 @@ export async function enqueueExtractionJob(payload: {
   maxPages?: number;
   safeMode?: boolean;
   browserOptions?: BrowserExtractionOptions;
+  /** BullMQ job id override (defaults to extractionId; rescans pass a unique id). */
+  jobId?: string;
 }): Promise<void> {
   if (!isRedisConfigured() || isWithinFailureCooldown()) {
     throw new Error('Redis is offline');
@@ -177,7 +179,7 @@ export async function enqueueExtractionJob(payload: {
     setTimeout(() => reject(new Error('Redis enqueue timeout')), 2500)
   );
   await Promise.race([
-    queue.add('extract', payload, { jobId: payload.extractionId }),
+    queue.add('extract', payload, { jobId: payload.jobId ?? payload.extractionId }),
     timeoutPromise,
   ]);
   redisAvailable = true;

@@ -5,7 +5,15 @@ on:
 
 jobs:
   token-drift:
-    if: github.event.deployment_status.state == 'success' && github.event.deployment_status.target_url != '' && !startsWith(github.event.deployment_status.target_url, 'https://railway.com/')
+    # Vercel deployment_status payloads often leave target_url empty; fall back to
+    # environment_url, and for Production deployments to the canonical prod URL.
+    # Railway dashboard URLs are skipped (they are not deployment targets).
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      !startsWith(github.event.deployment_status.target_url, 'https://railway.com/') &&
+      (github.event.deployment_status.target_url != '' ||
+       github.event.deployment.environment_url != '' ||
+       github.event.deployment.environment == 'Production')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,7 +29,7 @@ jobs:
       - uses: ./
         if: steps.baseline.outputs.exists == 'true'
         with:
-          url: ${{ github.event.deployment_status.target_url }}
+          url: ${{ github.event.deployment_status.target_url || github.event.deployment.environment_url || 'https://tokenlift-lac.vercel.app' }}
           baseline: .tokenlift/baseline.json
           max-drift: '10'
           html: drift-report.html

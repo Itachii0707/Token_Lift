@@ -206,8 +206,12 @@ Implemented and verified locally (typecheck / 118 tests / build / accuracy 7/7 /
   (instrumentation, health route, middleware request IDs) ✅ (no alerting rules)
 - **A3** env validation wired at boot (web instrumentation fail-fast in
   production; worker boot validation) ✅ — Docker/Render/E2E defaults updated
-- **B1** Postgres automation schema (`0003_automation_tables.sql`, RLS) shipped;
-  runtime cutover from SQLite still pending ⚠️
+- **B1** Postgres automation schema (`0003_automation_tables.sql`, RLS) shipped **and
+  runtime cutover implemented**: `automation-store` now dispatches to Supabase/Postgres
+  when an admin client is configured (schedules/webhooks/deliveries CRUD, due listing,
+  dispatch from PG rows), schedules accept Supabase extractions, the runner re-queues
+  hosted extractions, manual rescan supports Supabase rows, and the worker
+  dispatches signed webhooks on queued-job completion. SQLite remains the no-Supabase default ✅
 - **B2** cleanup cron snapshots SQLite (`lib/backup.ts`), uploads to an
   S3-compatible bucket when `BACKUP_S3_*` is configured (SigV4, tested;
   restore drill covered by `backup.test.ts`), prunes deliveries, screenshots,

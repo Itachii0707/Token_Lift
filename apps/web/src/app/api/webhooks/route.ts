@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
-  createWebhook,
-  listWebhookDeliveries,
-  listWebhooks,
+  createWebhookAsync,
+  listWebhookDeliveriesAsync,
+  listWebhooksAsync,
   validateWebhookUrl,
 } from '@/lib/automation-store';
 import { checkRouteRateLimit } from '@/lib/queue';
@@ -19,10 +19,13 @@ export async function GET() {
   if (!userId) {
     return NextResponse.json({ error: 'Workspace session required.' }, { status: 401 });
   }
-  const webhooks = listWebhooks(userId).map((hook) => ({
-    ...hook,
-    recentDeliveries: listWebhookDeliveries(hook.id, 5),
-  }));
+  const hooks = await listWebhooksAsync(userId);
+  const webhooks = await Promise.all(
+    hooks.map(async (hook) => ({
+      ...hook,
+      recentDeliveries: await listWebhookDeliveriesAsync(hook.id, 5),
+    }))
+  );
   return NextResponse.json(
     { webhooks },
     { headers: { 'Cache-Control': 'private, no-store' } }
@@ -59,7 +62,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: safe.error }, { status: 400 });
   }
 
-  const created = createWebhook({
+  const created = await createWebhookAsync({
     userId,
     url: safe.url,
     events: parsed.data.events,

@@ -6,6 +6,7 @@ import { validateWorkerEnv } from './env.js';
 import { logger, reportError } from './logger.js';
 import {
   createShutdownHandler,
+  createSupabaseWebhookDispatcher,
   processExtractionJob,
   recoverOrphanedExtractions,
   subscribeWorkerCancellations,
@@ -44,6 +45,7 @@ async function processJob(job: Job<ExtractionJobData>): Promise<void> {
     maxPagesDefault: env.maxPages,
     jobTimeoutMs: env.jobTimeoutMs,
     heartbeatMs: env.heartbeatMs,
+    onJobFinished: createSupabaseWebhookDispatcher(supabase, logger),
   });
 }
 

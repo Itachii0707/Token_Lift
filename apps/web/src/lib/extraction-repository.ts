@@ -28,6 +28,15 @@ export function isPresetId(id: string): boolean {
   return id.startsWith('ext_demo_') || id.startsWith('preset-');
 }
 
+/** Normalizes a stored viewports value (JSON array or unknown) to desktop/mobile kinds. */
+export function parseExtractionViewports(value: unknown): Array<'desktop' | 'mobile'> {
+  if (!Array.isArray(value)) return ['desktop'];
+  const parsed = value.filter(
+    (v): v is 'desktop' | 'mobile' => v === 'desktop' || v === 'mobile'
+  );
+  return parsed.length > 0 ? parsed : ['desktop'];
+}
+
 /**
  * Single authorization boundary for all extraction routes:
  * local SQLite/memory -> immutable showcase presets -> Supabase (owner or public-done).

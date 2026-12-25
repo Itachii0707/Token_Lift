@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createSchedule, listSchedules } from '@/lib/automation-store';
+import { createScheduleAsync, listSchedulesAsync } from '@/lib/automation-store';
 import { resolveExtractionAccess } from '@/lib/extraction-repository';
 import { checkRouteRateLimit } from '@/lib/queue';
 import { getActiveWorkspaceId } from '@/lib/workspace';
@@ -17,7 +17,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Workspace session required.' }, { status: 401 });
   }
   return NextResponse.json(
-    { schedules: listSchedules(userId) },
+    { schedules: await listSchedulesAsync(userId) },
     { headers: { 'Cache-Control': 'private, no-store' } }
   );
 }
@@ -47,17 +47,25 @@ export async function POST(req: Request) {
   }
 
   const access = await resolveExtractionAccess(parsed.data.extractionId, 'write');
-  if (access.source !== 'local') {
-    return NextResponse.json(
-      { error: access.source === 'preset' ? 'Showcase presets are immutable.' : 'Extraction not found.' },
-      { status: access.source === 'preset' ? 403 : 404 }
-    );
+  if (access.source === 'preset') {
+    return NextResponse.json({ error: 'Showcase presets are immutable.' }, { status: 403 });
+  }
+  if (access.source === 'none') {
+    return NextResponse.json({ error: 'Extraction not found.' }, { status: 404 });
   }
 
-  const created = createSchedule({
+  // Local extractions persist schedules in SQLite; Supabase extractions use the
+  // Postgres automation tables (createScheduleAsync dispatches by backend).
+  const extractionId =
+    access.source === 'local' ? access.local.id : String(access.row.id ?? parsed.data.extractionId);
+  const url =
+    access.source === 'local'
+      ? access.local.url
+      : String(access.row.url ?? parsed.data.extractionId);
+  const created = await createScheduleAsync({
     userId,
-    extractionId: access.local.id,
-    url: access.local.url,
+    extractionId,
+    url,
     intervalMinutes: parsed.data.intervalMinutes,
     maxPages: parsed.data.maxPages ?? null,
   });

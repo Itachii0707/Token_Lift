@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { pruneWebhookDeliveries } from '@/lib/automation-store';
+import { pruneWebhookDeliveriesAsync } from '@/lib/automation-store';
 import { backupSqliteNow, uploadBackupToS3 } from '@/lib/backup';
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { cleanupExpiredScreenshots } from '@/lib/extractions-store';
@@ -15,7 +15,7 @@ async function handle(req: Request) {
   }
   const screenshots = cleanupExpiredScreenshots();
   const retentionDays = parsePositiveInt(process.env.RETENTION_DAYS, 30, { min: 1, max: 365 });
-  const prunedDeliveries = pruneWebhookDeliveries(retentionDays);
+  const prunedDeliveries = await pruneWebhookDeliveriesAsync(retentionDays);
 
   // Best-effort local snapshot next to the DB (same persistent volume in Docker),
   // then off-box upload when an S3-compatible bucket is configured.

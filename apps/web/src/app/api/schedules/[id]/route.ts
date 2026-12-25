@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { deleteSchedule } from '@/lib/automation-store';
+import { deleteScheduleAsync } from '@/lib/automation-store';
 import { getActiveWorkspaceId } from '@/lib/workspace';
 
 export async function DELETE(
@@ -11,7 +11,7 @@ export async function DELETE(
     return NextResponse.json({ error: 'Workspace session required.' }, { status: 401 });
   }
   const { id } = await context.params;
-  if (!deleteSchedule(userId, id)) {
+  if (!(await deleteScheduleAsync(userId, id))) {
     return NextResponse.json({ error: 'Schedule not found.' }, { status: 404 });
   }
   return NextResponse.json({ deleted: true, id });

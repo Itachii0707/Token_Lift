@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { deleteWebhook } from '@/lib/automation-store';
+import { deleteWebhookAsync } from '@/lib/automation-store';
 import { getActiveWorkspaceId } from '@/lib/workspace';
 
 export async function DELETE(
@@ -11,7 +11,7 @@ export async function DELETE(
     return NextResponse.json({ error: 'Workspace session required.' }, { status: 401 });
   }
   const { id } = await context.params;
-  if (!deleteWebhook(userId, id)) {
+  if (!(await deleteWebhookAsync(userId, id))) {
     return NextResponse.json({ error: 'Webhook not found.' }, { status: 404 });
   }
   return NextResponse.json({ deleted: true, id });
