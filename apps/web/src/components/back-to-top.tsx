@@ -37,7 +37,7 @@ export function BackToTop() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 10 }}
           transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed bottom-5 left-5 z-40 inline-flex size-10 items-center justify-center rounded-sm border border-border bg-card text-foreground shadow-sm hover:border-accent/60 hover:text-accent transition-colors cursor-pointer pb-[env(safe-area-inset-bottom)]"
+          className="fixed bottom-5 left-5 z-40 inline-flex size-10 items-center justify-center rounded-sm border border-border bg-card text-foreground shadow-sm hover:border-accent/60 hover:text-accent transition-colors cursor-pointer pb-[env(safe-area-inset-bottom)] print:hidden"
         >
           <ArrowUp className="size-4" aria-hidden="true" />
         </motion.button>

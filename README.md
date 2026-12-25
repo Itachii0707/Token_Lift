@@ -110,7 +110,7 @@ node scripts/benchmark-sites.mjs   # real-site fidelity corpus (8 sites, nightly
 
 ```bash
 npm run typecheck   # builds the extractor first so fresh clones work
-npm test            # web + worker + extractor + cli + mcp (151 tests incl. axe-core a11y gate)
+npm test            # web + worker + extractor + cli + mcp (152 tests incl. axe-core a11y gate)
 npm run build
 npm run accuracy-report
 npm run lint --workspace=@tokenlift/web   # ESLint (Next core-web-vitals + typescript)

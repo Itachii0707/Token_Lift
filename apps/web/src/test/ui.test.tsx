@@ -39,6 +39,12 @@ afterEach(() => {
   mockPush.mockReset();
   mockRefresh.mockReset();
   vi.unstubAllGlobals();
+  try {
+    window.localStorage.removeItem('tokenlift:result-density');
+    window.localStorage.removeItem('tokenlift:result-tab');
+  } catch {
+    // localStorage may be unavailable in some test environments
+  }
   vi.restoreAllMocks();
 });
 
@@ -742,6 +748,52 @@ describe('Tokenlift UI components', () => {
     expect(screen.getByText(/Authenticated page\? Paste a session cookie/i)).toBeTruthy();
     expect(screen.getByLabelText(/Session cookie header/i)).toBeTruthy();
     expect(screen.getByText(/never stored or logged/i)).toBeTruthy();
+  });
+
+  it('Phase 7: print button invokes window.print and density/default-tab preferences survive remount', () => {
+    const printMock = vi.fn();
+    vi.stubGlobal('print', printMock);
+    // jsdom in this repo has no localStorage implementation — stub an in-memory one.
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        storage.set(k, String(v));
+      },
+      removeItem: (k: string) => {
+        storage.delete(k);
+      },
+    });
+
+    const first = render(
+      <ResultView
+        tokens={SHOWCASE_TOKENS}
+        markdown={SHOWCASE_MARKDOWN}
+        figma={SHOWCASE_FIGMA}
+        icons={SHOWCASE_ICONS}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Print \/ PDF/i }));
+    expect(printMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Compact' }));
+    expect(screen.getByRole('button', { name: 'Compact' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Exports' }));
+    expect(screen.getByRole('button', { name: 'W3C DTCG (.json)' })).toBeTruthy();
+    first.unmount();
+
+    render(
+      <ResultView
+        tokens={SHOWCASE_TOKENS}
+        markdown={SHOWCASE_MARKDOWN}
+        figma={SHOWCASE_FIGMA}
+        icons={SHOWCASE_ICONS}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Compact' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Exports' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('button', { name: 'W3C DTCG (.json)' })).toBeTruthy();
   });
 
   it('Fidelity-2: CompareView shows side-by-side screenshots with palette-match badges', () => {

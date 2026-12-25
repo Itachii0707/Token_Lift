@@ -365,3 +365,27 @@ body {
     transition: color 120ms ease-out, border-color 120ms ease-out, opacity 120ms ease-out;
   }
 }
+
+/* Print report: clean document view — chrome, navigation, and interactive
+   controls are removed; token content and screenshots remain. */
+@media print {
+  header,
+  footer,
+  nav,
+  [role="tablist"],
+  [role="dialog"],
+  [data-print-hide] {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}

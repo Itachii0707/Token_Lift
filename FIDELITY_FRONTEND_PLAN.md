@@ -96,11 +96,18 @@ Honest ceiling: literal 100% pixel‑identical rebuilds of dynamic sites are imp
   SSRF‑blocks loopback by design), so the guard handler is verified with a fake
   route instead.
 
-## Phase 7 — Print/PDF report + view preferences (frontend)
+## Phase 7 — Print/PDF report + view preferences (frontend) ✅ DONE 2026-12-25
 
-- [ ] Print stylesheet / “Download report (PDF)” via browser print of a clean report view.
-- [ ] Persist result‑view preferences (density, default tab) in localStorage.
-- **Acceptance:** print preview shows no nav/buttons; preferences survive reload (test).
+- [x] Print stylesheet (`@media print` in globals.css): site header/footer/nav, tab
+      bar, dialogs, toasts, and `[data-print-hide]` controls (header actions, token
+      copy buttons) are removed; page expands full-width on white. Result header
+      gains a **Print / PDF** button (`window.print()` → Save as PDF).
+- [x] Result-view preferences persisted in localStorage: density
+      (`tokenlift:result-density`, Comfortable/Compact segmented control threaded
+      to Overview card/row density) and default tab (`tokenlift:result-tab`;
+      `?tab=` URL param still wins when present).
+- **Acceptance:** test proves print invocation and that density + selected tab
+  survive a remount; print CSS hides chrome/buttons by construction. ✅
 
 ## Phase 8 — Landing performance + SEO (frontend)
 

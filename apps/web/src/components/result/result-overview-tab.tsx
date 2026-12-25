@@ -31,6 +31,7 @@ interface ResultOverviewTabProps {
   screenshotUrl?: string | null;
   mobileScreenshotUrl?: string | null;
   tabletScreenshotUrl?: string | null;
+  density?: 'comfortable' | 'compact';
   copiedKey: string | null;
   onCopy: (key: string, value: string, label?: string) => void;
   versions: VersionItem[];
@@ -55,6 +56,7 @@ export function ResultOverviewTab({
   screenshotUrl,
   mobileScreenshotUrl,
   tabletScreenshotUrl,
+  density = 'comfortable',
   copiedKey,
   onCopy,
   versions,
@@ -519,7 +521,7 @@ export function ResultOverviewTab({
             return (
               <div
                 key={`${c.hex}-${idx}`}
-                className="group bg-card p-4 space-y-2 min-w-0 overflow-hidden"
+                className={`group bg-card space-y-2 min-w-0 overflow-hidden ${density === 'compact' ? 'p-2.5' : 'p-4'}`}
               >
                 <button
                   type="button"
@@ -528,7 +530,7 @@ export function ResultOverviewTab({
                   className="block w-full text-left cursor-pointer space-y-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                 <div
-                  className="h-12 w-full rounded-sm border border-border transition-transform duration-150 group-hover:-translate-y-0.5"
+                  className={`${density === 'compact' ? 'h-8' : 'h-12'} w-full rounded-sm border border-border transition-transform duration-150 group-hover:-translate-y-0.5`}
                   style={{ backgroundColor: c.hex }}
                 />
                 <div className="flex items-center justify-between gap-2">
@@ -576,7 +578,7 @@ export function ResultOverviewTab({
                   </div>
                 )}
                 </button>
-                <div className="flex gap-1 pt-1" role="group" aria-label={`Copy formats for ${c.role}`}>
+                <div className="flex gap-1 pt-1" role="group" aria-label={`Copy formats for ${c.role}`} data-print-hide>
                   <button
                     type="button"
                     aria-label={`Copy HEX for ${c.role}`}
@@ -625,14 +627,14 @@ export function ResultOverviewTab({
               return (
                 <div
                   key={`${t.role}-${i}`}
-                  className="group font-hover-row flex items-baseline justify-between gap-3 border-b border-border py-2 px-2.5 -mx-1.5 rounded-sm text-xs font-mono"
+                  className={`font-hover-row flex items-baseline justify-between gap-3 border-b border-border px-2.5 -mx-1.5 rounded-sm text-xs font-mono ${density === 'compact' ? 'py-1' : 'py-2'}`}
                 >
                   <span className="font-semibold text-foreground">{t.role}</span>
                   <span className="text-muted-foreground truncate tabular-nums group-hover:text-foreground transition-colors">
                     {t.fontFamily.split(',')[0]} · {t.fontSizePx}px
                     {t.mobileFontSizePx ? ` (${t.mobileFontSizePx}px mob)` : ''} · {t.fontWeight}
                   </span>
-                  <span className="flex shrink-0 gap-1">
+                  <span className="flex shrink-0 gap-1" data-print-hide>
                     <button
                       type="button"
                       aria-label={`Copy font size ${t.fontSizePx}px for ${t.role}`}
@@ -673,6 +675,7 @@ export function ResultOverviewTab({
               </span>{' '}
               <button
                 type="button"
+                data-print-hide
                 aria-label="Copy spacing scale"
                 disabled={searchedSpacing.length === 0}
                 onClick={() =>

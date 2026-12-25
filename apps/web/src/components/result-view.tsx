@@ -9,7 +9,7 @@ import {
   type SvgIcon,
   type TokensPayload,
 } from '@tokenlift/extractor/browser';
-import { Check, Copy, Download, ExternalLink, RefreshCw, Share2 } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Printer, RefreshCw, Share2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { triggerTextDownload } from '@/lib/download';
@@ -67,6 +67,24 @@ export function ResultView({
   rescanBusy = false,
 }: ResultViewProps) {
   const [tab, setTab] = useState<ResultTab>('overview');
+  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
+    try {
+      return typeof window !== 'undefined' &&
+        window.localStorage.getItem('tokenlift:result-density') === 'compact'
+        ? 'compact'
+        : 'comfortable';
+    } catch {
+      return 'comfortable';
+    }
+  });
+  const handleDensityChange = (next: 'comfortable' | 'compact') => {
+    setDensity(next);
+    try {
+      window.localStorage.setItem('tokenlift:result-density', next);
+    } catch {
+      // Storage unavailable
+    }
+  };
   const tabGroupId = useId();
   const { toast } = useToast();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -98,7 +116,19 @@ export function ResultView({
       const candidate = new URLSearchParams(window.location.search).get('tab');
       if (candidate && TABS.some(([key]) => key === candidate)) {
         setTab(candidate as ResultTab);
+        return () => {
+          if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        };
       }
+    }
+    // Default-tab preference (used when no ?tab= URL param is present).
+    try {
+      const stored = window.localStorage.getItem('tokenlift:result-tab');
+      if (stored && TABS.some(([key]) => key === stored)) {
+        setTab(stored as ResultTab);
+      }
+    } catch {
+      // Storage unavailable
     }
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -106,6 +136,11 @@ export function ResultView({
   }, [syncUrl]);
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem('tokenlift:result-tab', tab);
+    } catch {
+      // Storage unavailable
+    }
     if (!syncUrl || typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     if (tab === 'overview') url.searchParams.delete('tab');
@@ -340,7 +375,37 @@ export function ResultView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-print-hide>
+          <div
+            className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted/50 p-0.5"
+            role="group"
+            aria-label="Result density"
+          >
+            <button
+              type="button"
+              aria-pressed={density === 'comfortable'}
+              onClick={() => handleDensityChange('comfortable')}
+              className={`min-h-6 rounded-sm px-2 py-0.5 font-mono text-[11px] transition-colors cursor-pointer ${
+                density === 'comfortable' ? 'bg-card text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Comfortable
+            </button>
+            <button
+              type="button"
+              aria-pressed={density === 'compact'}
+              onClick={() => handleDensityChange('compact')}
+              className={`min-h-6 rounded-sm px-2 py-0.5 font-mono text-[11px] transition-colors cursor-pointer ${
+                density === 'compact' ? 'bg-card text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Compact
+            </button>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Printer className="size-3.5" aria-hidden="true" />
+            Print / PDF
+          </Button>
           {onRescan && (
             <Button variant="outline" size="sm" onClick={onRescan} disabled={rescanBusy}>
               <RefreshCw
@@ -518,6 +583,7 @@ export function ResultView({
             screenshotUrl={screenshotUrl}
             mobileScreenshotUrl={mobileScreenshotUrl}
             tabletScreenshotUrl={tabletScreenshotUrl}
+            density={density}
             copiedKey={copiedKey}
             onCopy={copyText}
             versions={versions}
