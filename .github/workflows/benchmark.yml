@@ -1,0 +1,48 @@
+name: Fidelity Benchmark
+
+# Real-site extraction fidelity corpus — nightly, report-mode only.
+# The benchmark script exits 0 unless --strict is passed; regressions are
+# surfaced in the job summary + uploaded artifact, never as a red PR gate,
+# until the owner promotes thresholds (see FIDELITY_FRONTEND_PLAN.md Phase 2).
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    name: Real-site fidelity benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+
+      - name: Build extractor
+        run: npm run build --workspace=@tokenlift/extractor
+
+      - name: Run fidelity benchmark (report mode)
+        run: node scripts/benchmark-sites.mjs
+
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fidelity-benchmark-${{ github.run_id }}
+          path: benchmarks/latest.json
+          if-no-files-found: ignore

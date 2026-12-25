@@ -1,0 +1,101 @@
+{
+  "capturedAt": "2026-12-25T16:03:41.378Z",
+  "results": [
+    {
+      "site": "example-com",
+      "url": "https://example.com",
+      "category": "calibration",
+      "status": "ok",
+      "durationMs": 4663,
+      "paletteMatchPct": 97.9,
+      "previewSimilarityPct": 96.6,
+      "textCoveragePct": 12,
+      "layoutCoveragePct": null,
+      "colors": 3
+    },
+    {
+      "site": "stripe",
+      "url": "https://stripe.com",
+      "category": "marketing",
+      "status": "ok",
+      "durationMs": 37739,
+      "paletteMatchPct": 80.3,
+      "previewSimilarityPct": 68.9,
+      "textCoveragePct": 2.6,
+      "layoutCoveragePct": 87,
+      "colors": 18
+    },
+    {
+      "site": "vercel",
+      "url": "https://vercel.com",
+      "category": "saas",
+      "status": "ok",
+      "durationMs": 18124,
+      "paletteMatchPct": 99.8,
+      "previewSimilarityPct": 94.4,
+      "textCoveragePct": 39.3,
+      "layoutCoveragePct": 95,
+      "colors": 18
+    },
+    {
+      "site": "linear",
+      "url": "https://linear.app",
+      "category": "saas-app",
+      "status": "ok",
+      "durationMs": 25639,
+      "paletteMatchPct": 97.1,
+      "previewSimilarityPct": 83.2,
+      "textCoveragePct": 6.6,
+      "layoutCoveragePct": 52,
+      "colors": 18
+    },
+    {
+      "site": "nextjs-docs",
+      "url": "https://nextjs.org/docs",
+      "category": "docs",
+      "status": "ok",
+      "durationMs": 15263,
+      "paletteMatchPct": 97.7,
+      "previewSimilarityPct": 93.9,
+      "textCoveragePct": 8.4,
+      "layoutCoveragePct": 92,
+      "colors": 12
+    },
+    {
+      "site": "mdn-css",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS",
+      "category": "reference",
+      "status": "ok",
+      "durationMs": 5102,
+      "paletteMatchPct": null,
+      "previewSimilarityPct": null,
+      "textCoveragePct": null,
+      "layoutCoveragePct": null,
+      "colors": 18
+    },
+    {
+      "site": "shopify",
+      "url": "https://www.shopify.com",
+      "category": "commerce",
+      "status": "ok",
+      "durationMs": 34014,
+      "paletteMatchPct": 84.8,
+      "previewSimilarityPct": 82,
+      "textCoveragePct": 16.4,
+      "layoutCoveragePct": 95,
+      "colors": 18
+    },
+    {
+      "site": "wikipedia",
+      "url": "https://www.wikipedia.org",
+      "category": "encyclopedia",
+      "status": "ok",
+      "durationMs": 4372,
+      "paletteMatchPct": null,
+      "previewSimilarityPct": null,
+      "textCoveragePct": null,
+      "layoutCoveragePct": null,
+      "colors": 18
+    }
+  ]
+}

@@ -35,14 +35,17 @@ Honest ceiling: literal 100% pixel‑identical rebuilds of dynamic sites are imp
    UI chip test.
 6. **Acceptance:** live run on example.com reports both metrics; all gates green.
 
-## Phase 2 — Real‑site benchmark in CI (backend/QA)
+## Phase 2 — Real-site benchmark in CI (backend/QA) ✅ DONE 2026-12-25
 
-- [ ] Corpus of 8–12 representative public sites (marketing, SaaS, docs, e‑commerce, blog).
-- [ ] Script (like accuracy‑report) extracts each on a schedule/nightly (not every PR —
-      keep PR CI fast), records palette‑match %, preview similarity %, text/layout coverage.
-- [ ] Ratchet thresholds (start: palette ≥80% median) stored in the repo; failures open
-      a data point, not a red PR, until thresholds are promoted.
-- **Acceptance:** benchmark table committed with first baselines; regression >5pts flagged.
+- [x] Corpus of 8 representative public sites (calibration, marketing, SaaS, docs, reference, commerce, encyclopedia) in `scripts/benchmark-sites.mjs`.
+- [x] Nightly workflow (`.github/workflows/benchmark.yml`, 04:00 UTC + manual dispatch):
+      extracts each site (desktop, 1 page), records palette‑match %, preview similarity %,
+      text/layout coverage; uploads `benchmarks/latest.json` artifact + job summary.
+      Report‑mode only (never blocks PRs); `--strict` exits 1 on >5pt regressions or median palette < 80.
+- [x] Baseline committed at `benchmarks/baseline.json` (first live run 2026‑12‑25:
+      median palette **97.4%**; weakest stripe 80.3%/68.9%, MDN/Wikipedia static‑fallback nulls recorded honestly).
+      Refresh with `node scripts/benchmark-sites.mjs --update-baseline` and commit.
+- **Acceptance:** benchmark table committed with first baselines; regression >5pts flagged. ✅
 
 ## Phase 3 — Token search, filter & copy actions (frontend)
 

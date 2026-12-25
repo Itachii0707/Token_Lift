@@ -103,13 +103,14 @@ Every token now carries provenance (`evidenceKind`, `confidence`, selector/CSS c
 
 ```bash
 npm run accuracy-report   # 7 deterministic fixtures: observed %, determinism, WCAG grounding, lint, self-drift
+node scripts/benchmark-sites.mjs   # real-site fidelity corpus (8 sites, nightly in CI; --update-baseline to refresh benchmarks/baseline.json)
 ```
 
 ## Verification
 
 ```bash
 npm run typecheck   # builds the extractor first so fresh clones work
-npm test            # web + worker + extractor + cli + mcp (134 tests incl. axe-core a11y gate)
+npm test            # web + worker + extractor + cli + mcp (144 tests incl. axe-core a11y gate)
 npm run build
 npm run accuracy-report
 npm run lint --workspace=@tokenlift/web   # ESLint (Next core-web-vitals + typescript)
