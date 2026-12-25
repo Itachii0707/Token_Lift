@@ -351,6 +351,53 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
     await page.close();
   });
 
+  it('traverses same-origin iframes and samples form states + media inventory', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.setContent(`<!doctype html><html><head><style>
+      body { background: #ffffff; color: #111111; font-family: Georgia, serif; }
+      input { border: 2px solid rgb(17, 17, 17); border-radius: 6px; padding: 8px; }
+      iframe { width: 400px; height: 200px; }
+    </style></head><body>
+      <h1>Phase Five Fixture</h1>
+      <iframe title="inner" srcdoc="<style>div{background:rgb(255,0,255)}p{color:rgb(10,20,30)}</style><div><p>Inner frame words here</p></div>"></iframe>
+      <form>
+        <label>Email <input type="email" placeholder="you@example.com" required></label>
+        <select required><option>One</option></select>
+        <textarea placeholder="Notes"></textarea>
+        <button type="submit" disabled>Send</button>
+      </form>
+      <img src="/hero.jpg" srcset="/hero-small.jpg 480w, /hero-large.jpg 1024w" loading="lazy" alt="Hero image">
+      <video poster="/poster.jpg" src="/clip.mp4" muted loop></video>
+    </body></html>`, { waitUntil: 'load' });
+    await page.waitForTimeout(150);
+    const dom = await evaluateDomTokens(page);
+
+    // Iframe traversal: inner-frame magenta background is sampled, frame counted.
+    expect(dom.framesScanned).toBeGreaterThanOrEqual(1);
+    expect(dom.colorSamples.some((s) => /255,\s*0,\s*255/.test(s.raw))).toBe(true);
+
+    // Form states sampled without reading values.
+    const email = dom.formElements.find((f) => f.inputType === 'email');
+    expect(email).toBeTruthy();
+    expect(email!.placeholder).toBe('you@example.com');
+    expect(email!.required).toBe(true);
+    expect(dom.formElements.some((f) => f.elementType === 'select')).toBe(true);
+    expect(dom.formElements.some((f) => f.elementType === 'textarea')).toBe(true);
+    expect(dom.formElements.some((f) => f.elementType === 'button' && f.disabled)).toBe(true);
+
+    // Media inventory: srcset candidates, lazy loading, video poster.
+    const img = dom.mediaInventory.find((m) => m.kind === 'image');
+    expect(img).toBeTruthy();
+    expect(img!.srcsetCandidates).toHaveLength(2);
+    expect(img!.loading).toBe('lazy');
+    expect(img!.alt).toBe('Hero image');
+    const video = dom.mediaInventory.find((m) => m.kind === 'video');
+    expect(video).toBeTruthy();
+    expect(video!.poster).toContain('/poster.jpg');
+    expect(video!.muted).toBe(true);
+    await page.close();
+  });
+
   it('captures per-element computed animations (name, duration, timing, iterations)', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.setContent(`<!doctype html><html><head><style>

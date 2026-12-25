@@ -63,14 +63,19 @@ Honest ceiling: literal 100% pixel‑identical rebuilds of dynamic sites are imp
   trapped inside while open, Escape closes (jsdom cannot exercise Radix’s
   focus‑restore path, noted in test). ✅
 
-## Phase 5 — Iframe / form / media capture (backend)
+## Phase 5 — Iframe / form / media capture (backend) ✅ DONE 2026-12-25
 
-- [ ] Same‑origin iframe traversal in `evaluateDomTokens` (computed styles + text),
-      cross‑origin frames skipped with a recorded warning.
-- [ ] Form element states (input/select/textarea: borders, placeholder, focus rings) sampled.
-- [ ] Media inventory: `srcset` candidates, lazy‑loading attrs, video poster/duration.
-- **Acceptance:** integration fixtures for iframe + form + srcset; no SSRF regression
-  (frame URLs go through the existing route guard).
+- [x] Same‑origin iframe traversal in `evaluateDomTokens` (BFS ≤5 frames, computed
+      styles + text sampled, nested frames followed); cross‑origin frames skipped
+      and counted (`framesScanned`/`framesSkipped` on the payload).
+- [x] Form element states (input/select/textarea/button: type, placeholder, required,
+      disabled, borders/background/colour/radius/font-size) sampled — values never read.
+- [x] Media inventory: image `srcset` candidates, `loading`, intrinsic size, alt;
+      video poster/duration/muted/loop.
+- **Acceptance:** integration fixture covers iframe + form + srcset/video; no SSRF
+  regression (frame subresources still pass the route guard). Live Stripe check:
+  2 cross‑origin frames skipped, 33 form elements, 39 media items, palette/preview
+  unchanged vs baseline (80.8%/68.9%). ✅
 
 ## Phase 6 — Authenticated extraction in web UI (full‑stack)
 

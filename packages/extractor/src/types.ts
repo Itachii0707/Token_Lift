@@ -309,6 +309,36 @@ export interface ImageMetric {
   altExamples: string[];
 }
 
+/** Per-element form control sampled in its rendered (default) state. Values are never read. */
+export interface FormStateToken {
+  elementType: 'input' | 'select' | 'textarea' | 'button';
+  inputType?: string;
+  selectorHint: string;
+  placeholder?: string;
+  required?: boolean;
+  disabled?: boolean;
+  borderColor: string;
+  backgroundColor: string;
+  color: string;
+  borderRadius: string;
+  fontSizePx: number;
+}
+
+/** Per-element media inventory entry (image srcset candidates / video poster+duration). */
+export interface MediaInventoryItem {
+  kind: 'image' | 'video';
+  src: string;
+  srcsetCandidates?: string[];
+  poster?: string;
+  loading?: string;
+  width?: number;
+  height?: number;
+  alt?: string;
+  duration?: number | null;
+  muted?: boolean;
+  loop?: boolean;
+}
+
 export interface VisionAnalysis {
   layoutSummary: string;
   visualStyle: string;
@@ -507,6 +537,10 @@ export interface TokensPayload {
   findings?: DesignFinding[];
   darkModeColors?: ColorToken[];
   images: ImageMetric[];
+  formElements?: FormStateToken[];
+  mediaInventory?: MediaInventoryItem[];
+  framesScanned?: number;
+  framesSkipped?: number;
   vision?: VisionAnalysis;
   visualAudit?: VisualAuditResult;
   designMdLint?: DesignMdLintResult;

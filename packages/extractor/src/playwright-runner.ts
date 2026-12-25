@@ -28,6 +28,8 @@ import type {
   ContrastPairSample,
   BrowserExtractionOptions,
   ComputedAnimationToken,
+  FormStateToken,
+  MediaInventoryItem,
   KeyframeToken,
   MotionAuditSummary,
   RadiusToken,
@@ -110,6 +112,10 @@ export interface BrowserCaptureOutput {
   textMotion?: TextMotionSpec[];
   componentAnimations?: ComponentMotionBinding[];
   computedAnimations?: ComputedAnimationToken[];
+  formElements?: FormStateToken[];
+  mediaInventory?: MediaInventoryItem[];
+  framesScanned?: number;
+  framesSkipped?: number;
   textCoverage?: { visibleWords: number; capturedWords: number };
   sectionCoverage?: { detected: number; captured: number };
   detectedLibraries?: string[];
@@ -169,6 +175,10 @@ interface DomEvaluationPayload {
   textMotion: TextMotionSpec[];
   componentAnimations: ComponentMotionBinding[];
   computedAnimations: ComputedAnimationToken[];
+  formElements: FormStateToken[];
+  mediaInventory: MediaInventoryItem[];
+  framesScanned: number;
+  framesSkipped: number;
   detectedLibraries: string[];
   interactiveTargets: Array<{
     selector: string;
@@ -610,9 +620,37 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       }
       return out;
     };
-    const visibleElements = collectElements(document)
+    const allElements: Element[] = collectElements(document);
+
+    // Same-origin iframe traversal (cross-origin frames are skipped and counted).
+    // Nested frames are followed breadth-first up to 5 documents total.
+    let framesScanned = 0;
+    let framesSkipped = 0;
+    const frameDocs: Document[] = [];
+    const frameQueue: HTMLIFrameElement[] = Array.from(document.querySelectorAll('iframe'));
+    while (frameQueue.length > 0 && frameDocs.length < 5) {
+      const frame = frameQueue.shift()!;
+      let doc: Document | null = null;
+      try {
+        doc = frame.contentDocument;
+      } catch {
+        doc = null;
+      }
+      if (!doc) {
+        framesSkipped += 1;
+        continue;
+      }
+      framesScanned += 1;
+      frameDocs.push(doc);
+      allElements.push(...collectElements(doc));
+      for (const nested of Array.from(doc.querySelectorAll('iframe')) as HTMLIFrameElement[]) {
+        frameQueue.push(nested);
+      }
+    }
+
+    const visibleElements = allElements
       .filter((el) =>
-        /^(html|body|header|nav|main|section|article|footer|div|h[1-6]|p|a|button|input|span|code|pre|svg)$/i.test(el.tagName)
+        /^(html|body|header|nav|main|section|article|footer|div|h[1-6]|p|a|button|input|select|textarea|span|code|pre|svg)$/i.test(el.tagName)
       )
       .slice(0, 1000);
 
@@ -1067,6 +1105,67 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       // Ignore environments without full WAAPI support
     }
 
+    // Form controls sampled in rendered default state (values are never read).
+    const formElements: FormStateToken[] = [];
+    for (const el of allElements) {
+      if (formElements.length >= 40) break;
+      const tag = el.tagName.toLowerCase();
+      if (tag !== 'input' && tag !== 'select' && tag !== 'textarea' && tag !== 'button') continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const inputEl = el as HTMLInputElement;
+      formElements.push({
+        elementType: tag as FormStateToken['elementType'],
+        inputType: tag === 'input' ? inputEl.type || 'text' : undefined,
+        selectorHint: selectorHint(el),
+        placeholder: inputEl.placeholder || undefined,
+        required: inputEl.required || undefined,
+        disabled:
+          (el as HTMLButtonElement).disabled ||
+          (el as HTMLInputElement).disabled ||
+          undefined,
+        borderColor: cs.borderColor,
+        backgroundColor: cs.backgroundColor,
+        color: cs.color,
+        borderRadius: cs.borderRadius,
+        fontSizePx: Math.round(parseFloat(cs.fontSize)) || 0,
+      });
+    }
+
+    // Media inventory: images (srcset candidates, loading, intrinsic size) and videos.
+    const mediaInventory: MediaInventoryItem[] = [];
+    for (const el of allElements) {
+      if (mediaInventory.length >= 40) break;
+      const tag = el.tagName.toLowerCase();
+      if (tag === 'img') {
+        const img = el as HTMLImageElement;
+        const srcsetCandidates = (img.getAttribute('srcset') || '')
+          .split(',')
+          .map((part) => part.trim().split(/\s+/)[0])
+          .filter(Boolean);
+        const rect = el.getBoundingClientRect();
+        mediaInventory.push({
+          kind: 'image',
+          src: img.currentSrc || img.src,
+          srcsetCandidates,
+          loading: img.getAttribute('loading') || undefined,
+          width: img.naturalWidth || Math.round(rect.width),
+          height: img.naturalHeight || Math.round(rect.height),
+          alt: img.alt || undefined,
+        });
+      } else if (tag === 'video') {
+        const video = el as HTMLVideoElement;
+        mediaInventory.push({
+          kind: 'video',
+          src: video.currentSrc || video.src,
+          poster: video.poster || undefined,
+          duration: Number.isFinite(video.duration) ? Math.round(video.duration * 10) / 10 : null,
+          muted: video.muted || undefined,
+          loop: video.loop || undefined,
+        });
+      }
+    }
+
     // Animation & 3D library detection
     const detectedLibraries: string[] = [];
     const win = window as unknown as Record<string, unknown>;
@@ -1080,7 +1179,12 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
     if (document.querySelector('lottie-player, [class*="lottie" i]')) detectedLibraries.push('Lottie');
 
     const countWords = (s: string) => s.split(/\s+/).filter(Boolean).length;
-    const visibleWords = countWords(document.body?.innerText || document.body?.textContent || '');
+    const visibleWords =
+      countWords(document.body?.innerText || document.body?.textContent || '') +
+      frameDocs.reduce(
+        (sum, doc) => sum + countWords(doc.body?.innerText || doc.body?.textContent || ''),
+        0
+      );
     const capturedWords = typography.reduce((sum, t) => sum + countWords(t.sampleText), 0);
 
     return {
@@ -1109,6 +1213,10 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       textMotion,
       componentAnimations,
       computedAnimations: Array.from(computedAnimations.values()),
+      formElements,
+      mediaInventory,
+      framesScanned,
+      framesSkipped,
       detectedLibraries,
       interactiveTargets,
     };
@@ -2642,6 +2750,10 @@ async function runPlaywrightCaptureAttempt(
       textMotion: desktopEval.textMotion,
       componentAnimations: desktopEval.componentAnimations,
       computedAnimations: desktopEval.computedAnimations,
+      formElements: desktopEval.formElements,
+      mediaInventory: desktopEval.mediaInventory,
+      framesScanned: desktopEval.framesScanned,
+      framesSkipped: desktopEval.framesSkipped,
       textCoverage: desktopEval.textCoverage,
       sectionCoverage: desktopEval.sectionCoverage,
       detectedLibraries: Array.from(detectedLibrarySet),

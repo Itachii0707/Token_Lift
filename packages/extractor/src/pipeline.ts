@@ -186,6 +186,10 @@ async function assemblePipelineResult(
         })),
     },
     images: capture.images,
+    formElements: capture.formElements,
+    mediaInventory: capture.mediaInventory,
+    framesScanned: capture.framesScanned,
+    framesSkipped: capture.framesSkipped,
     vision,
     synthesis,
   };
