@@ -65,8 +65,14 @@ async function main() {
 
   let report = { score: 0, changes: [], summary: {} };
   if (baselinePath) {
-    const baseline = JSON.parse(await fs.readFile(baselinePath, 'utf8'));
-    report = computeDriftScore(baseline, tokens);
+    try {
+      const baseline = JSON.parse(await fs.readFile(baselinePath, 'utf8'));
+      report = computeDriftScore(baseline, tokens);
+    } catch (err) {
+      if (!flags.has('approve') || (err && err.code !== 'ENOENT')) {
+        throw err;
+      }
+    }
   }
   const offTokens = tokensPath
     ? checkOffTokens(tokens, JSON.parse(await fs.readFile(tokensPath, 'utf8')))

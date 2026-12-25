@@ -1,0 +1,4154 @@
+{
+  "meta": {
+    "url": "https://tokenlift-lac.vercel.app",
+    "finalUrl": "https://tokenlift-lac.vercel.app/",
+    "title": "Tokenlift — Automated Design System Extraction Engine",
+    "extractedAt": "2026-12-25T03:54:09.536Z",
+    "viewports": [
+      "desktop"
+    ],
+    "pagesScanned": [
+      "https://tokenlift-lac.vercel.app/",
+      "https://tokenlift-lac.vercel.app/login"
+    ],
+    "stylesheetsLoaded": 1,
+    "captureTier": "rich",
+    "browserEngine": "chromium",
+    "authoredVariables": {},
+    "shadowRootsScanned": 2,
+    "warnings": [
+      "Scanned 2 open shadow root(s)."
+    ],
+    "evidenceVersion": 2
+  },
+  "colors": [
+    {
+      "name": "text-primary",
+      "role": "text-primary",
+      "hex": "#130e0b",
+      "hsl": "hsl(26.29, 25.75%, 5.85%)",
+      "oklch": "oklch(0.17 0.01 60)",
+      "alpha": 1,
+      "usageCount": 476,
+      "contexts": [
+        "text",
+        "accent",
+        "svg",
+        "background"
+      ],
+      "confidence": 0.99,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.99,
+        "selector": "body.min-h-dvh.relative",
+        "reason": "429 text observations, strong ink/luminance contrast"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": [
+          "https://tokenlift-lac.vercel.app/login"
+        ]
+      }
+    },
+    {
+      "name": "accent-primary",
+      "role": "accent-primary",
+      "hex": "#514942",
+      "hsl": "hsl(26.12, 9.76%, 28.84%)",
+      "oklch": "oklch(0.41 0.015 60)",
+      "alpha": 1,
+      "usageCount": 246,
+      "contexts": [
+        "text",
+        "accent",
+        "svg"
+      ],
+      "confidence": 0.96,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.96,
+        "selector": "a.relative.hidden",
+        "reason": "chroma 0.015, 62 accent observations, logo/brand/CTA context"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": [
+          "https://tokenlift-lac.vercel.app/login"
+        ]
+      }
+    },
+    {
+      "name": "surface-primary",
+      "role": "surface-primary",
+      "hex": "#fefcf9",
+      "hsl": "hsl(40.3, 59.94%, 98.63%)",
+      "oklch": "oklch(0.992 0.004 85)",
+      "alpha": 1,
+      "usageCount": 210,
+      "contexts": [
+        "background",
+        "accent",
+        "text",
+        "svg"
+      ],
+      "confidence": 0.98,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.98,
+        "selector": "a.ml-1.inline-flex",
+        "reason": "165 background observations, extreme lightness typical of a canvas"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": [
+          "https://tokenlift-lac.vercel.app/login"
+        ]
+      }
+    },
+    {
+      "name": "border-subtle",
+      "role": "border-subtle",
+      "hex": "#130e0b",
+      "hsl": "hsl(26.29, 25.75%, 5.85%)",
+      "oklch": "oklch(0.17 0.01 60)",
+      "alpha": 0.15,
+      "usageCount": 137,
+      "contexts": [
+        "border",
+        "background"
+      ],
+      "confidence": 0.97,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.97,
+        "selector": "a.ml-1.inline-flex",
+        "reason": "120 border observations"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": [
+          "https://tokenlift-lac.vercel.app/login"
+        ]
+      }
+    },
+    {
+      "name": "status-error",
+      "role": "status-error",
+      "hex": "#c12000",
+      "hsl": "hsl(15.24, 100%, 33.28%)",
+      "oklch": "oklch(0.52 0.2 35)",
+      "alpha": 1,
+      "usageCount": 121,
+      "contexts": [
+        "text",
+        "svg",
+        "background",
+        "accent",
+        "border"
+      ],
+      "confidence": 0.8,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.8,
+        "selector": "span.block.mt-1",
+        "reason": "status hue band (35°) with sufficient chroma"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": [
+          "https://tokenlift-lac.vercel.app/login"
+        ]
+      }
+    },
+    {
+      "name": "palette-6",
+      "role": "palette",
+      "hex": "#c12000",
+      "hsl": "hsl(15.24, 100%, 33.28%)",
+      "oklch": "oklch(0.52 0.2 35)",
+      "alpha": 0.05,
+      "usageCount": 14,
+      "contexts": [
+        "background"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "span.mt-0.5.flex",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": []
+      }
+    },
+    {
+      "name": "palette-7",
+      "role": "palette",
+      "hex": "#c12000",
+      "hsl": "hsl(15.24, 100%, 33.28%)",
+      "oklch": "oklch(0.52 0.2 35)",
+      "alpha": 0.2,
+      "usageCount": 14,
+      "contexts": [
+        "border"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "span.mt-0.5.flex",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": []
+      }
+    },
+    {
+      "name": "palette-8",
+      "role": "palette",
+      "hex": "#130e0b",
+      "hsl": "hsl(26.29, 25.75%, 5.85%)",
+      "oklch": "oklch(0.17 0.01 60)",
+      "alpha": 0.85,
+      "usageCount": 11,
+      "contexts": [
+        "text"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "span.inline-flex.items-center",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": []
+      }
+    },
+    {
+      "name": "palette-9",
+      "role": "palette",
+      "hex": "#eeebe4",
+      "hsl": "hsl(40.29, 23.52%, 91.36%)",
+      "oklch": "oklch(0.94 0.01 85)",
+      "alpha": 0.5,
+      "usageCount": 11,
+      "contexts": [
+        "background",
+        "border"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "div.inline-flex.flex-wrap[aria-label=\"example design systems\"]",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": [
+          "https://tokenlift-lac.vercel.app/login"
+        ]
+      }
+    },
+    {
+      "name": "palette-10",
+      "role": "palette",
+      "hex": "#eeebe4",
+      "hsl": "hsl(40.29, 23.52%, 91.36%)",
+      "oklch": "oklch(0.94 0.01 85)",
+      "alpha": 1,
+      "usageCount": 11,
+      "contexts": [
+        "background"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "span.inline-flex.items-center",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": []
+      }
+    },
+    {
+      "name": "palette-11",
+      "role": "palette",
+      "hex": "#007035",
+      "hsl": "hsl(156.38, 100%, 14.45%)",
+      "oklch": "oklch(0.47 0.14 155)",
+      "alpha": 1,
+      "usageCount": 3,
+      "contexts": [
+        "background",
+        "text"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "span.text-success.font-semibold",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": [
+          "https://tokenlift-lac.vercel.app/login"
+        ]
+      }
+    },
+    {
+      "name": "palette-12",
+      "role": "palette",
+      "hex": "#130e0b",
+      "hsl": "hsl(26.29, 25.75%, 5.85%)",
+      "oklch": "oklch(0.17 0.01 60)",
+      "alpha": 0.7,
+      "usageCount": 2,
+      "contexts": [
+        "text"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "span.hidden.sm:inline",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": [
+          "https://tokenlift-lac.vercel.app/login"
+        ]
+      }
+    },
+    {
+      "name": "palette-13",
+      "role": "palette",
+      "hex": "#5e6ad2",
+      "hsl": "hsl(233.79, 56.31%, 59.61%)",
+      "oklch": "oklch(0.567 0.159 275.2)",
+      "alpha": 1,
+      "usageCount": 2,
+      "contexts": [
+        "background"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "div.relative.h-9",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": []
+      }
+    },
+    {
+      "name": "palette-14",
+      "role": "palette",
+      "hex": "#8a8f98",
+      "hsl": "hsl(218.57, 6.36%, 56.86%)",
+      "oklch": "oklch(0.649 0.015 262.4)",
+      "alpha": 1,
+      "usageCount": 2,
+      "contexts": [
+        "background"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "div.relative.h-9",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": []
+      }
+    },
+    {
+      "name": "palette-15",
+      "role": "palette",
+      "hex": "#c12000",
+      "hsl": "hsl(15.24, 100%, 33.28%)",
+      "oklch": "oklch(0.52 0.2 35)",
+      "alpha": 0.85,
+      "usageCount": 2,
+      "contexts": [
+        "background"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "div.h-[2px].w-full",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": [
+          "https://tokenlift-lac.vercel.app/login"
+        ]
+      }
+    },
+    {
+      "name": "palette-16",
+      "role": "palette",
+      "hex": "#22252a",
+      "hsl": "hsl(217.5, 10.53%, 14.9%)",
+      "oklch": "oklch(0.264 0.01 260.7)",
+      "alpha": 1,
+      "usageCount": 1,
+      "contexts": [
+        "background"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "div.h-12.w-full",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": []
+      }
+    },
+    {
+      "name": "palette-17",
+      "role": "palette",
+      "hex": "#eeebe4",
+      "hsl": "hsl(40.29, 23.52%, 91.36%)",
+      "oklch": "oklch(0.94 0.01 85)",
+      "alpha": 0.7,
+      "usageCount": 1,
+      "contexts": [
+        "background"
+      ],
+      "confidence": 0.35,
+      "evidenceKind": "computed",
+      "evidence": {
+        "kind": "computed",
+        "confidence": 0.35,
+        "selector": "span.pointer-events-none.absolute",
+        "reason": "Observed without a strong semantic signal"
+      },
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/"
+      ],
+      "provenance": {
+        "introducedOn": "https://tokenlift-lac.vercel.app/",
+        "inheritedBy": []
+      }
+    }
+  ],
+  "gradients": [],
+  "cssVariables": {
+    "--tl-font-display": "\"Instrument Serif\",\"Instrument Serif Fallback\""
+  },
+  "cssVariableScopes": {
+    "root": {
+      "--tl-font-display": "\"Instrument Serif\",\"Instrument Serif Fallback\""
+    }
+  },
+  "fonts": {
+    "families": [
+      "IBM Plex Sans",
+      "IBM Plex Sans Fallback",
+      "IBM Plex Mono",
+      "IBM Plex Mono Fallback",
+      "ui-monospace",
+      "Instrument Serif",
+      "Instrument Serif Fallback",
+      "Georgia"
+    ],
+    "fontFiles": [
+      "https://tokenlift-lac.vercel.app/_next/static/media/af5dd2b5d3f396f3-s.p.woff2",
+      "https://tokenlift-lac.vercel.app/_next/static/media/26d4368bf94c0ec4-s.p.woff2",
+      "https://tokenlift-lac.vercel.app/_next/static/media/cdec7fa3927eb560-s.p.woff2",
+      "https://tokenlift-lac.vercel.app/_next/static/media/d9a2293b6b8212a5-s.p.woff2",
+      "https://tokenlift-lac.vercel.app/_next/static/media/e6099e249fd938cc-s.p.woff2",
+      "https://tokenlift-lac.vercel.app/_next/static/media/9cc5b37ab1350db7-s.p.woff2"
+    ],
+    "fontDescriptors": [],
+    "scale": [
+      {
+        "role": "nav",
+        "fontFamily": "\"IBM Plex Sans\", \"IBM Plex Sans Fallback\", system-ui, sans-serif",
+        "fontSize": "16px",
+        "fontSizePx": 16,
+        "fontWeight": 400,
+        "lineHeight": "24px",
+        "letterSpacing": "normal",
+        "sampleText": "Tokenlift",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "nav",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 400,
+        "lineHeight": "16px",
+        "letterSpacing": "normal",
+        "textTransform": "uppercase",
+        "sampleText": "Overview",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "button",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 500,
+        "lineHeight": "16px",
+        "letterSpacing": "normal",
+        "sampleText": "",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "caption",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 500,
+        "lineHeight": "16px",
+        "letterSpacing": "normal",
+        "sampleText": "",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "nav",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 500,
+        "lineHeight": "16px",
+        "letterSpacing": "normal",
+        "sampleText": "Sign in",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "h1",
+        "fontFamily": "\"Instrument Serif\", \"Instrument Serif Fallback\", Georgia, serif",
+        "fontSize": "64px",
+        "fontSizePx": 64,
+        "fontWeight": 400,
+        "lineHeight": "62.72px",
+        "letterSpacing": "-1.6px",
+        "sampleText": "Reverse-engineer any website into aReverse-engin",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "body",
+        "fontFamily": "\"IBM Plex Sans\", \"IBM Plex Sans Fallback\", system-ui, sans-serif",
+        "fontSize": "18px",
+        "fontSizePx": 18,
+        "fontWeight": 400,
+        "lineHeight": "29.25px",
+        "letterSpacing": "normal",
+        "sampleText": "Tokenlift inspects live DOM styles, OKLCH palett",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "code",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "18px",
+        "fontSizePx": 18,
+        "fontWeight": 400,
+        "lineHeight": "29.25px",
+        "letterSpacing": "normal",
+        "sampleText": "design.md",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "caption",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "11px",
+        "fontSizePx": 11,
+        "fontWeight": 400,
+        "lineHeight": "16.5px",
+        "letterSpacing": "normal",
+        "sampleText": "1440px",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "button",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "14px",
+        "fontSizePx": 14,
+        "fontWeight": 500,
+        "lineHeight": "20px",
+        "letterSpacing": "normal",
+        "sampleText": "Extract spec",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "button",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "11px",
+        "fontSizePx": 11,
+        "fontWeight": 400,
+        "lineHeight": "16.5px",
+        "letterSpacing": "normal",
+        "sampleText": "vercel.com",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "caption",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 400,
+        "lineHeight": "16px",
+        "letterSpacing": "normal",
+        "sampleText": "8 export formats · WCAG 2.2 AA · SSRF guarded",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "button",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "11px",
+        "fontSizePx": 11,
+        "fontWeight": 600,
+        "lineHeight": "16.5px",
+        "letterSpacing": "normal",
+        "sampleText": "Linear",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "caption",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "11px",
+        "fontSizePx": 11,
+        "fontWeight": 600,
+        "lineHeight": "16.5px",
+        "letterSpacing": "normal",
+        "sampleText": "",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "button",
+        "fontFamily": "\"IBM Plex Sans\", \"IBM Plex Sans Fallback\", system-ui, sans-serif",
+        "fontSize": "16px",
+        "fontSizePx": 16,
+        "fontWeight": 400,
+        "lineHeight": "24px",
+        "letterSpacing": "normal",
+        "sampleText": "#08090a",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "body",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "11px",
+        "fontSizePx": 11,
+        "fontWeight": 400,
+        "lineHeight": "16.5px",
+        "letterSpacing": "normal",
+        "sampleText": "#08090a",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "body",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 400,
+        "lineHeight": "16px",
+        "letterSpacing": "normal",
+        "sampleText": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "h2",
+        "fontFamily": "\"Instrument Serif\", \"Instrument Serif Fallback\", Georgia, serif",
+        "fontSize": "36px",
+        "fontSizePx": 36,
+        "fontWeight": 400,
+        "lineHeight": "40px",
+        "letterSpacing": "normal",
+        "sampleText": "Everything one extraction compiles",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "h3",
+        "fontFamily": "\"Instrument Serif\", \"Instrument Serif Fallback\", Georgia, serif",
+        "fontSize": "20px",
+        "fontSizePx": 20,
+        "fontWeight": 400,
+        "lineHeight": "28px",
+        "letterSpacing": "normal",
+        "sampleText": "Design System Tokens",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "body",
+        "fontFamily": "\"IBM Plex Sans\", \"IBM Plex Sans Fallback\", system-ui, sans-serif",
+        "fontSize": "14px",
+        "fontSizePx": 14,
+        "fontWeight": 400,
+        "lineHeight": "22.75px",
+        "letterSpacing": "normal",
+        "sampleText": "Extract OKLCH color palettes, typography scales,",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "h2",
+        "fontFamily": "\"Instrument Serif\", \"Instrument Serif Fallback\", Georgia, serif",
+        "fontSize": "48px",
+        "fontSizePx": 48,
+        "fontWeight": 400,
+        "lineHeight": "48px",
+        "letterSpacing": "normal",
+        "sampleText": "Reference spec sheets",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "h2",
+        "fontFamily": "\"Instrument Serif\", \"Instrument Serif Fallback\", Georgia, serif",
+        "fontSize": "48px",
+        "fontSizePx": 48,
+        "fontWeight": 400,
+        "lineHeight": "60px",
+        "letterSpacing": "-1.2px",
+        "sampleText": "Linear — Plan and build products (Showcase Spec)",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "button",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 600,
+        "lineHeight": "16px",
+        "letterSpacing": "normal",
+        "textTransform": "uppercase",
+        "sampleText": "Overview",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "caption",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 600,
+        "lineHeight": "16px",
+        "letterSpacing": "normal",
+        "textTransform": "uppercase",
+        "sampleText": "",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "button",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 400,
+        "lineHeight": "16px",
+        "letterSpacing": "normal",
+        "textTransform": "uppercase",
+        "sampleText": "Telemetry & Audit",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "h3",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 400,
+        "lineHeight": "16px",
+        "letterSpacing": "normal",
+        "textTransform": "uppercase",
+        "sampleText": "Design Philosophy",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "body",
+        "fontFamily": "\"IBM Plex Sans\", \"IBM Plex Sans Fallback\", system-ui, sans-serif",
+        "fontSize": "14px",
+        "fontSizePx": 14,
+        "fontWeight": 400,
+        "lineHeight": "20px",
+        "letterSpacing": "normal",
+        "sampleText": "Layout: High-contrast obsidian canvas with crisp",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "caption",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "11px",
+        "fontSizePx": 11,
+        "fontWeight": 400,
+        "lineHeight": "14.6667px",
+        "letterSpacing": "normal",
+        "sampleText": "Primary Easing Curve",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "button",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "11px",
+        "fontSizePx": 11,
+        "fontWeight": 400,
+        "lineHeight": "14.6667px",
+        "letterSpacing": "normal",
+        "sampleText": "Replay",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "body",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 400,
+        "lineHeight": "16px",
+        "letterSpacing": "0.6px",
+        "textTransform": "uppercase",
+        "sampleText": "Captured State Deltas",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "h4",
+        "fontFamily": "\"Instrument Serif\", \"Instrument Serif Fallback\", Georgia, serif",
+        "fontSize": "24px",
+        "fontSizePx": 24,
+        "fontWeight": 400,
+        "lineHeight": "32px",
+        "letterSpacing": "normal",
+        "sampleText": "Navigation Header",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "caption",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 400,
+        "lineHeight": "16px",
+        "letterSpacing": "0.6px",
+        "textTransform": "uppercase",
+        "sampleText": "Cross-Page Variants (1)",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "body",
+        "fontFamily": "\"IBM Plex Sans\", \"IBM Plex Sans Fallback\", system-ui, sans-serif",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 400,
+        "lineHeight": "19.5px",
+        "letterSpacing": "normal",
+        "sampleText": "Standardize primary CTA accents to #5e6ad2 acros",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "body",
+        "fontFamily": "\"IBM Plex Sans\", \"IBM Plex Sans Fallback\", system-ui, sans-serif",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 400,
+        "lineHeight": "16px",
+        "letterSpacing": "normal",
+        "sampleText": "Track design system evolution and store point-in",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "h3",
+        "fontFamily": "\"Instrument Serif\", \"Instrument Serif Fallback\", Georgia, serif",
+        "fontSize": "24px",
+        "fontSizePx": 24,
+        "fontWeight": 400,
+        "lineHeight": "32px",
+        "letterSpacing": "normal",
+        "sampleText": "Computed OKLCH & WCAG 2.2 Audits",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "caption",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 400,
+        "lineHeight": "19.5px",
+        "letterSpacing": "normal",
+        "sampleText": "Desktop (1440px) + Mobile (390px) capture",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "role": "code",
+        "fontFamily": "\"IBM Plex Mono\", \"IBM Plex Mono Fallback\", ui-monospace, monospace",
+        "fontSize": "12px",
+        "fontSizePx": 12,
+        "fontWeight": 400,
+        "lineHeight": "19.5px",
+        "letterSpacing": "normal",
+        "sampleText": "design.md",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "role": "h1",
+        "fontFamily": "\"Instrument Serif\", \"Instrument Serif Fallback\", Georgia, serif",
+        "fontSize": "30px",
+        "fontSizePx": 30,
+        "fontWeight": 400,
+        "lineHeight": "36px",
+        "letterSpacing": "normal",
+        "sampleText": "Sign in to Tokenlift",
+        "sourcePage": "https://tokenlift-lac.vercel.app/login",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "breakpoint": "desktop",
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/login",
+          "inheritedBy": []
+        }
+      }
+    ],
+    "modularRatio": 3.56,
+    "h1ToBodyRatio": 3.56,
+    "loadedFamilies": [
+      "Instrument Serif",
+      "IBM Plex Sans",
+      "IBM Plex Sans Fallback",
+      "IBM Plex Mono",
+      "IBM Plex Mono Fallback"
+    ],
+    "fontStatuses": [
+      {
+        "family": "Instrument Serif",
+        "weight": "400",
+        "style": "italic",
+        "status": "unloaded"
+      },
+      {
+        "family": "Instrument Serif",
+        "weight": "400",
+        "style": "italic",
+        "status": "unloaded"
+      },
+      {
+        "family": "Instrument Serif",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Instrument Serif",
+        "weight": "400",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "Instrument Serif Fallback",
+        "weight": "normal",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "400",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Sans Fallback",
+        "weight": "normal",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "400",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "500",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weight": "600",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "IBM Plex Mono Fallback",
+        "weight": "normal",
+        "style": "normal",
+        "status": "loaded"
+      }
+    ],
+    "renderedFamilies": [
+      {
+        "family": "IBM Plex Sans",
+        "glyphCount": 15,
+        "isLocal": false
+      },
+      {
+        "family": "Instrument Serif",
+        "glyphCount": 9,
+        "isLocal": false
+      },
+      {
+        "family": "Instrument Serif",
+        "glyphCount": 9,
+        "isLocal": false
+      },
+      {
+        "family": "IBM Plex Mono",
+        "glyphCount": 8,
+        "isLocal": false
+      },
+      {
+        "family": "IBM Plex Mono",
+        "glyphCount": 9,
+        "isLocal": false
+      },
+      {
+        "family": "IBM Plex Mono",
+        "glyphCount": 7,
+        "isLocal": false
+      },
+      {
+        "family": "IBM Plex Mono Medium",
+        "glyphCount": 7,
+        "isLocal": false
+      },
+      {
+        "family": "Instrument Serif",
+        "glyphCount": 9,
+        "isLocal": false
+      },
+      {
+        "family": "Instrument Serif",
+        "glyphCount": 35,
+        "isLocal": false
+      }
+    ]
+  },
+  "layout": {
+    "baseGridPx": 4,
+    "spacing": [
+      {
+        "name": "space-1",
+        "px": 1,
+        "rem": "0.063rem",
+        "usageCount": 12,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "name": "space-2",
+        "px": 2,
+        "rem": "0.125rem",
+        "usageCount": 160,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-3",
+        "px": 4,
+        "rem": "0.25rem",
+        "usageCount": 200,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-4",
+        "px": 6,
+        "rem": "0.375rem",
+        "usageCount": 223,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-5",
+        "px": 8,
+        "rem": "0.5rem",
+        "usageCount": 583,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-6",
+        "px": 10,
+        "rem": "0.625rem",
+        "usageCount": 98,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-7",
+        "px": 12,
+        "rem": "0.75rem",
+        "usageCount": 291,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-8",
+        "px": 16,
+        "rem": "1rem",
+        "usageCount": 161,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-9",
+        "px": 20,
+        "rem": "1.25rem",
+        "usageCount": 86,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-10",
+        "px": 24,
+        "rem": "1.5rem",
+        "usageCount": 161,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-11",
+        "px": 32,
+        "rem": "2rem",
+        "usageCount": 116,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-12",
+        "px": 40,
+        "rem": "2.5rem",
+        "usageCount": 26,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "name": "space-13",
+        "px": 48,
+        "rem": "3rem",
+        "usageCount": 19,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-14",
+        "px": 64,
+        "rem": "4rem",
+        "usageCount": 13,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "space-15",
+        "px": 112,
+        "rem": "7rem",
+        "usageCount": 16,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "name": "space-16",
+        "px": 144,
+        "rem": "9rem",
+        "usageCount": 18,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      }
+    ],
+    "containerMaxWidths": [
+      "1152px",
+      "768px",
+      "672px",
+      "896px"
+    ],
+    "gridTemplates": [
+      "32px 32px 32px 32px 32px 32px 32px 32px 32px 32px 32px 32px",
+      "68.3906px 68.4062px 68.3906px 68.4062px 68.4062px",
+      "177px 177px",
+      "346.656px 346.672px 346.656px",
+      "352px 352px 352px",
+      "1104px"
+    ],
+    "breakpoints": [],
+    "radii": [
+      {
+        "name": "radius-sm",
+        "value": "4px",
+        "px": 4,
+        "usageCount": 139,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "radius-md",
+        "value": "3.35544e+07px",
+        "px": 33554400,
+        "usageCount": 6,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      }
+    ],
+    "shadows": [
+      {
+        "name": "shadow-1",
+        "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 0px 0px 1px",
+        "usageCount": 26,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "shadow-2",
+        "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px",
+        "usageCount": 6,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      },
+      {
+        "name": "shadow-3",
+        "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.01) 0px 0.409203px 0.613805px -0.204602px, rgba(0, 0, 0, 0.01) 0px 1.22761px 1.22761px -0.613805px, rgba(0, 0, 0, 0.01) 0px 0px 0px 0.204602px",
+        "usageCount": 1,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "name": "shadow-4",
+        "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.06) 0px 2px 3px -1px, rgba(0, 0, 0, 0.05) 0px 6px 6px -3px, rgba(0, 0, 0, 0.05) 0px 0px 0px 1px",
+        "usageCount": 1,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      },
+      {
+        "name": "shadow-5",
+        "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.52 0.2 35) 0px 0px 0px 1px, rgba(0, 0, 0, 0.08) 0px 12px 24px -6px, rgba(0, 0, 0, 0.05) 0px 4px 6px -2px",
+        "usageCount": 1,
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ],
+        "provenance": {
+          "introducedOn": "https://tokenlift-lac.vercel.app/",
+          "inheritedBy": []
+        }
+      }
+    ],
+    "backdropFilters": [],
+    "zIndexLayers": [
+      10,
+      40,
+      50
+    ]
+  },
+  "motion": {
+    "easings": [
+      {
+        "name": "ease-1",
+        "value": "ease",
+        "usageCount": 676
+      },
+      {
+        "name": "ease-2",
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "usageCount": 70
+      },
+      {
+        "name": "ease-3",
+        "value": "cubic-bezier(0, 0, 0.2, 1)",
+        "usageCount": 38
+      },
+      {
+        "name": "ease-4",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1), ease-out",
+        "usageCount": 27
+      },
+      {
+        "name": "ease-5",
+        "value": "ease-out",
+        "usageCount": 5
+      }
+    ],
+    "durations": [
+      {
+        "name": "duration-1",
+        "ms": 150,
+        "value": "150ms",
+        "usageCount": 81
+      },
+      {
+        "name": "duration-2",
+        "ms": 160,
+        "value": "160ms",
+        "usageCount": 27
+      },
+      {
+        "name": "duration-3",
+        "ms": 180,
+        "value": "180ms",
+        "usageCount": 27
+      },
+      {
+        "name": "duration-4",
+        "ms": 200,
+        "value": "200ms",
+        "usageCount": 30
+      },
+      {
+        "name": "duration-5",
+        "ms": 300,
+        "value": "300ms",
+        "usageCount": 2
+      }
+    ],
+    "keyframes": [],
+    "interactions": [
+      {
+        "elementType": "nav-item",
+        "selectorHint": "nav-item",
+        "trigger": "hover",
+        "changes": [
+          {
+            "property": "backgroundColor",
+            "before": "rgba(0, 0, 0, 0)",
+            "after": "oklab(0.94 0.000871558 0.00996195 / 0.4)"
+          },
+          {
+            "property": "color",
+            "before": "oklch(0.41 0.015 60)",
+            "after": "oklch(0.17 0.01 60)"
+          },
+          {
+            "property": "borderColor",
+            "before": "oklch(0.41 0.015 60)",
+            "after": "oklch(0.17 0.01 60)"
+          },
+          {
+            "property": "outline",
+            "before": "3px none oklch(0.41 0.015 60)",
+            "after": "3px none oklch(0.17 0.01 60)"
+          }
+        ],
+        "transition": "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      {
+        "elementType": "nav-item",
+        "selectorHint": "nav-item",
+        "trigger": "focus",
+        "changes": [
+          {
+            "property": "backgroundColor",
+            "before": "oklab(0.94 0.000871558 0.00996195 / 0.4)",
+            "after": "rgba(0, 0, 0, 0)"
+          },
+          {
+            "property": "color",
+            "before": "oklch(0.17 0.01 60)",
+            "after": "oklch(0.41 0.015 60)"
+          },
+          {
+            "property": "borderColor",
+            "before": "oklch(0.17 0.01 60)",
+            "after": "oklch(0.41 0.015 60)"
+          },
+          {
+            "property": "outline",
+            "before": "3px none oklch(0.17 0.01 60)",
+            "after": "3px none oklch(0.41 0.015 60)"
+          }
+        ],
+        "transition": "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      {
+        "elementType": "nav-item",
+        "selectorHint": "nav-item",
+        "trigger": "hover",
+        "changes": [
+          {
+            "property": "backgroundColor",
+            "before": "rgba(0, 0, 0, 0)",
+            "after": "oklab(0.94 0.000871558 0.00996195 / 0.4)"
+          },
+          {
+            "property": "color",
+            "before": "oklch(0.41 0.015 60)",
+            "after": "oklch(0.17 0.01 60)"
+          },
+          {
+            "property": "borderColor",
+            "before": "oklch(0.41 0.015 60)",
+            "after": "oklch(0.17 0.01 60)"
+          },
+          {
+            "property": "outline",
+            "before": "3px none oklch(0.41 0.015 60)",
+            "after": "3px none oklch(0.17 0.01 60)"
+          }
+        ],
+        "transition": "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      {
+        "elementType": "nav-item",
+        "selectorHint": "nav-item",
+        "trigger": "focus",
+        "changes": [
+          {
+            "property": "backgroundColor",
+            "before": "oklab(0.94 0.000871558 0.00996195 / 0.4)",
+            "after": "rgba(0, 0, 0, 0)"
+          },
+          {
+            "property": "color",
+            "before": "oklch(0.17 0.01 60)",
+            "after": "oklch(0.41 0.015 60)"
+          },
+          {
+            "property": "borderColor",
+            "before": "oklch(0.17 0.01 60)",
+            "after": "oklch(0.41 0.015 60)"
+          },
+          {
+            "property": "outline",
+            "before": "3px none oklch(0.17 0.01 60)",
+            "after": "3px none oklch(0.41 0.015 60)"
+          }
+        ],
+        "transition": "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      {
+        "elementType": "link",
+        "selectorHint": "link",
+        "trigger": "hover",
+        "changes": [
+          {
+            "property": "color",
+            "before": "oklch(0.41 0.015 60)",
+            "after": "oklch(0.17 0.01 60)"
+          },
+          {
+            "property": "borderColor",
+            "before": "oklch(0.41 0.015 60)",
+            "after": "oklch(0.17 0.01 60)"
+          },
+          {
+            "property": "transform",
+            "before": "none",
+            "after": "matrix(1, 0, 0, 1, 0, -1)"
+          },
+          {
+            "property": "outline",
+            "before": "3px none oklch(0.41 0.015 60)",
+            "after": "3px none oklch(0.17 0.01 60)"
+          }
+        ],
+        "transition": "transform, color 0.18s, 0.16s cubic-bezier(0.16, 1, 0.3, 1), ease-out"
+      },
+      {
+        "elementType": "link",
+        "selectorHint": "link",
+        "trigger": "focus",
+        "changes": [
+          {
+            "property": "color",
+            "before": "oklch(0.17 0.01 60)",
+            "after": "oklch(0.41 0.015 60)"
+          },
+          {
+            "property": "borderColor",
+            "before": "oklch(0.17 0.01 60)",
+            "after": "oklch(0.41 0.015 60)"
+          },
+          {
+            "property": "transform",
+            "before": "matrix(1, 0, 0, 1, 0, -1)",
+            "after": "none"
+          },
+          {
+            "property": "outline",
+            "before": "3px none oklch(0.17 0.01 60)",
+            "after": "3px none oklch(0.41 0.015 60)"
+          }
+        ],
+        "transition": "transform, color 0.18s, 0.16s cubic-bezier(0.16, 1, 0.3, 1), ease-out"
+      },
+      {
+        "elementType": "link",
+        "selectorHint": "link",
+        "trigger": "hover",
+        "changes": [
+          {
+            "property": "color",
+            "before": "oklch(0.41 0.015 60)",
+            "after": "oklch(0.17 0.01 60)"
+          },
+          {
+            "property": "borderColor",
+            "before": "oklch(0.41 0.015 60)",
+            "after": "oklch(0.17 0.01 60)"
+          },
+          {
+            "property": "transform",
+            "before": "none",
+            "after": "matrix(1, 0, 0, 1, 0, -1)"
+          },
+          {
+            "property": "outline",
+            "before": "3px none oklch(0.41 0.015 60)",
+            "after": "3px none oklch(0.17 0.01 60)"
+          }
+        ],
+        "transition": "transform, color 0.18s, 0.16s cubic-bezier(0.16, 1, 0.3, 1), ease-out"
+      },
+      {
+        "elementType": "link",
+        "selectorHint": "link",
+        "trigger": "focus",
+        "changes": [
+          {
+            "property": "color",
+            "before": "oklch(0.17 0.01 60)",
+            "after": "oklch(0.41 0.015 60)"
+          },
+          {
+            "property": "borderColor",
+            "before": "oklch(0.17 0.01 60)",
+            "after": "oklch(0.41 0.015 60)"
+          },
+          {
+            "property": "transform",
+            "before": "matrix(1, 0, 0, 1, 0, -1)",
+            "after": "none"
+          },
+          {
+            "property": "outline",
+            "before": "3px none oklch(0.17 0.01 60)",
+            "after": "3px none oklch(0.41 0.015 60)"
+          }
+        ],
+        "transition": "transform, color 0.18s, 0.16s cubic-bezier(0.16, 1, 0.3, 1), ease-out"
+      },
+      {
+        "elementType": "button",
+        "selectorHint": "button",
+        "trigger": "hover",
+        "changes": [
+          {
+            "property": "backgroundColor",
+            "before": "rgba(0, 0, 0, 0)",
+            "after": "oklab(0.94 0.000871558 0.00996195 / 0.7)"
+          }
+        ],
+        "transition": "background-color, border-color, color, opacity, transform, box-shadow 0.15s cubic-bezier(0, 0, 0.2, 1)"
+      },
+      {
+        "elementType": "button",
+        "selectorHint": "button",
+        "trigger": "focus",
+        "changes": [
+          {
+            "property": "backgroundColor",
+            "before": "oklab(0.94 0.000871558 0.00996195 / 0.7)",
+            "after": "rgba(0, 0, 0, 0)"
+          }
+        ],
+        "transition": "background-color, border-color, color, opacity, transform, box-shadow 0.15s cubic-bezier(0, 0, 0.2, 1)"
+      },
+      {
+        "elementType": "input",
+        "selectorHint": "input",
+        "trigger": "active",
+        "changes": [
+          {
+            "property": "boxShadow",
+            "before": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 0px 0px 1px",
+            "after": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.52 0.2 35) 0px 0px 0px 2px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 0px 0px 1px"
+          },
+          {
+            "property": "outline",
+            "before": "3px none oklch(0.17 0.01 60)",
+            "after": "2px solid oklch(0.52 0.2 35)"
+          },
+          {
+            "property": "outlineOffset",
+            "before": "0px",
+            "after": "2px"
+          }
+        ],
+        "transition": "box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      {
+        "elementType": "button",
+        "selectorHint": "button",
+        "trigger": "hover",
+        "changes": [
+          {
+            "property": "opacity",
+            "before": "1",
+            "after": "0.92"
+          }
+        ],
+        "transition": "background-color, border-color, color, opacity, transform, box-shadow 0.15s cubic-bezier(0, 0, 0.2, 1)"
+      },
+      {
+        "elementType": "button",
+        "selectorHint": "button",
+        "trigger": "focus",
+        "changes": [
+          {
+            "property": "opacity",
+            "before": "0.92",
+            "after": "1"
+          }
+        ],
+        "transition": "background-color, border-color, color, opacity, transform, box-shadow 0.15s cubic-bezier(0, 0, 0.2, 1)"
+      }
+    ],
+    "scroll": {
+      "stickyHeader": true,
+      "stickyHeaderHeightPx": 63,
+      "scrollRevealCount": 0,
+      "observedProperties": [],
+      "notes": [
+        "Sticky/fixed navigation (63px height)."
+      ]
+    },
+    "bars": [
+      {
+        "region": "top-bar",
+        "selector": "header.sticky.top-0",
+        "position": "sticky",
+        "heightPx": 63,
+        "scrollBehavior": "sticky",
+        "transition": "background-color, border-color, -webkit-backdrop-filter, backdrop-filter, box-shadow 0.3s cubic-bezier(0, 0, 0.2, 1)",
+        "initialBackground": "oklch(0.975 0.008 85)",
+        "scrolledBackground": "oklch(0.975 0.008 85)",
+        "itemHoverTransitions": [
+          "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+          "background-color, border-color, color, opacity, transform, box-shadow 0.15s cubic-bezier(0, 0, 0.2, 1)",
+          "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to 0.15s cubic-bezier(0.4, 0, 0.2, 1)"
+        ],
+        "notes": []
+      },
+      {
+        "region": "bottom-bar",
+        "selector": "footer.border-t.border-border",
+        "position": "static",
+        "heightPx": 410,
+        "scrollBehavior": "static",
+        "initialBackground": "oklch(0.975 0.008 85)",
+        "scrolledBackground": "oklch(0.975 0.008 85)",
+        "itemHoverTransitions": [
+          "transform, color 0.18s, 0.16s cubic-bezier(0.16, 1, 0.3, 1), ease-out"
+        ],
+        "notes": []
+      }
+    ],
+    "textMotion": [
+      {
+        "role": "a",
+        "sampleText": "Overview",
+        "effectType": "color-shift",
+        "properties": [
+          "color",
+          "background-color",
+          "border-color"
+        ],
+        "transition": "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      {
+        "role": "h1",
+        "sampleText": "Reverse-engineer any website into aRever",
+        "effectType": "kinetic-split",
+        "properties": [
+          "transform",
+          "opacity",
+          "clip-path"
+        ]
+      },
+      {
+        "role": "a",
+        "sampleText": "Open workspace →",
+        "effectType": "hover-underline",
+        "properties": [
+          "transform",
+          "color"
+        ],
+        "transition": "transform, color 0.18s, 0.16s cubic-bezier(0.16, 1, 0.3, 1), ease-out"
+      },
+      {
+        "role": "a",
+        "sampleText": "Open workspace",
+        "effectType": "color-shift",
+        "properties": [
+          "all"
+        ],
+        "transition": "all 0.15s cubic-bezier(0.4, 0, 0.2, 1)"
+      }
+    ],
+    "componentAnimations": [
+      {
+        "componentKind": "header",
+        "animationName": "border-bottom-color",
+        "engine": "css-transition",
+        "durationMs": 300,
+        "easing": "cubic-bezier(0, 0, 0.2, 1)",
+        "iterations": "1",
+        "animatedProperties": [
+          "borderBottomColor"
+        ],
+        "compositorSafe": true
+      },
+      {
+        "componentKind": "header",
+        "animationName": "border-left-color",
+        "engine": "css-transition",
+        "durationMs": 300,
+        "easing": "cubic-bezier(0, 0, 0.2, 1)",
+        "iterations": "1",
+        "animatedProperties": [
+          "borderLeftColor"
+        ],
+        "compositorSafe": true
+      },
+      {
+        "componentKind": "header",
+        "animationName": "border-right-color",
+        "engine": "css-transition",
+        "durationMs": 300,
+        "easing": "cubic-bezier(0, 0, 0.2, 1)",
+        "iterations": "1",
+        "animatedProperties": [
+          "borderRightColor"
+        ],
+        "compositorSafe": true
+      },
+      {
+        "componentKind": "header",
+        "animationName": "border-top-color",
+        "engine": "css-transition",
+        "durationMs": 300,
+        "easing": "cubic-bezier(0, 0, 0.2, 1)",
+        "iterations": "1",
+        "animatedProperties": [
+          "borderTopColor"
+        ],
+        "compositorSafe": true
+      },
+      {
+        "componentKind": "header",
+        "animationName": "box-shadow",
+        "engine": "css-transition",
+        "durationMs": 300,
+        "easing": "cubic-bezier(0, 0, 0.2, 1)",
+        "iterations": "1",
+        "animatedProperties": [
+          "boxShadow"
+        ],
+        "compositorSafe": true
+      },
+      {
+        "componentKind": "hero/section",
+        "animationName": "ambientGridDrift",
+        "engine": "css-animation",
+        "durationMs": 12000,
+        "easing": "linear",
+        "iterations": "infinite",
+        "animatedProperties": [
+          "transform"
+        ],
+        "compositorSafe": true
+      },
+      {
+        "componentKind": "card",
+        "animationName": "ambientGridDrift",
+        "engine": "css-animation",
+        "durationMs": 12000,
+        "easing": "linear",
+        "iterations": "infinite",
+        "animatedProperties": [
+          "transform"
+        ],
+        "compositorSafe": true
+      },
+      {
+        "componentKind": "button",
+        "animationName": "waapi-motion",
+        "engine": "waapi",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "iterations": "1",
+        "animatedProperties": [
+          "opacity"
+        ],
+        "compositorSafe": true
+      }
+    ],
+    "detectedLibraries": [],
+    "motionAudit": {
+      "compositorOnlyCount": 8,
+      "layoutTriggeringCount": 0,
+      "prefersReducedMotionSupported": false,
+      "declaredAnimationCount": 0,
+      "notes": [
+        "8 active animation(s) run on compositor properties (transform/opacity)."
+      ]
+    }
+  },
+  "components": [
+    {
+      "id": "bp-1",
+      "kind": "header",
+      "name": "Navigation Header",
+      "layout": "Block container (padding 0px 0px)",
+      "anatomy": [
+        "Primary/secondary CTA buttons",
+        "2 structured child slots"
+      ],
+      "tokensUsed": [
+        "bg(#f9f6f1)",
+        "padding(0px 0px)"
+      ],
+      "responsiveNotes": "Horizontal bar on desktop; drawer/menu toggle on mobile.",
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ]
+    },
+    {
+      "id": "bp-2",
+      "kind": "hero",
+      "name": "Hero Band",
+      "layout": "Block container (padding 128px 0px)",
+      "anatomy": [
+        "Display or section heading",
+        "Input + submit action group",
+        "Primary/secondary CTA buttons",
+        "2 structured child slots"
+      ],
+      "tokensUsed": [
+        "padding(128px 0px)"
+      ],
+      "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/"
+      ]
+    },
+    {
+      "id": "bp-3",
+      "kind": "section",
+      "name": "Content Section",
+      "layout": "Block container (padding 112px 0px)",
+      "anatomy": [
+        "Display or section heading"
+      ],
+      "tokensUsed": [
+        "padding(112px 0px)"
+      ],
+      "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/"
+      ]
+    },
+    {
+      "id": "bp-4",
+      "kind": "pricing",
+      "name": "Pricing Tier Matrix",
+      "layout": "Block container (padding 112px 0px)",
+      "anatomy": [
+        "Display or section heading",
+        "Primary/secondary CTA buttons"
+      ],
+      "tokensUsed": [
+        "padding(112px 0px)"
+      ],
+      "responsiveNotes": "Multi-column on desktop; collapse to single-column stack below 768px.",
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/"
+      ]
+    },
+    {
+      "id": "bp-5",
+      "kind": "footer",
+      "name": "Site Footer",
+      "layout": "Block container (padding 0px 0px)",
+      "anatomy": [
+        "Primary/secondary CTA buttons"
+      ],
+      "tokensUsed": [
+        "bg(#f9f6f1)",
+        "padding(0px 0px)"
+      ],
+      "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+      "sourcePage": "https://tokenlift-lac.vercel.app/",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ]
+    },
+    {
+      "id": "bp-6",
+      "kind": "hero",
+      "name": "Hero Band",
+      "layout": "Block container (padding 32px 32px)",
+      "anatomy": [
+        "Display or section heading",
+        "Input + submit action group",
+        "Primary/secondary CTA buttons",
+        "3 structured child slots"
+      ],
+      "tokensUsed": [
+        "bg(#fefcf9)",
+        "radius(4px)",
+        "padding(32px 32px)"
+      ],
+      "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+      "sourcePage": "https://tokenlift-lac.vercel.app/login",
+      "sourcePages": [
+        "https://tokenlift-lac.vercel.app/login"
+      ]
+    }
+  ],
+  "componentStateMatrix": [
+    {
+      "elementType": "nav-item",
+      "selectorHint": "nav-item",
+      "states": {
+        "default": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        },
+        "hover": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        },
+        "active": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        },
+        "focus": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        }
+      }
+    },
+    {
+      "elementType": "nav-item",
+      "selectorHint": "nav-item",
+      "states": {
+        "default": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.41 0.015 60)",
+          "borderColor": "oklch(0.41 0.015 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.41 0.015 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        },
+        "hover": {
+          "backgroundColor": "oklab(0.94 0.000871558 0.00996195 / 0.4)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        },
+        "active": {
+          "backgroundColor": "oklab(0.94 0.000871558 0.00996195 / 0.4)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        },
+        "focus": {
+          "backgroundColor": "oklab(0.94 0.000871558 0.00996195 / 0.00661903)",
+          "color": "oklab(0.406029 0.00745863 0.0129187)",
+          "borderColor": "oklab(0.406029 0.00745863 0.0129187)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklab(0.406029 0.00745863 0.0129187)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        }
+      }
+    },
+    {
+      "elementType": "nav-item",
+      "selectorHint": "nav-item",
+      "states": {
+        "default": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.41 0.015 60)",
+          "borderColor": "oklch(0.41 0.015 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.41 0.015 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        },
+        "hover": {
+          "backgroundColor": "oklab(0.94 0.000871558 0.00996195 / 0.4)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        },
+        "active": {
+          "backgroundColor": "oklab(0.94 0.000871558 0.00996195 / 0.4)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        },
+        "focus": {
+          "backgroundColor": "oklab(0.94 0.000871558 0.00996195 / 0.016203)",
+          "color": "oklab(0.400278 0.00739873 0.012815)",
+          "borderColor": "oklab(0.400278 0.00739873 0.012815)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklab(0.400278 0.00739873 0.012815)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        }
+      }
+    },
+    {
+      "elementType": "link",
+      "selectorHint": "link",
+      "states": {
+        "default": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.41 0.015 60)",
+          "borderColor": "oklch(0.41 0.015 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.41 0.015 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        },
+        "hover": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "matrix(1, 0, 0, 1, 0, -1)",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        },
+        "active": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "matrix(1, 0, 0, 1, 0, -1)",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        },
+        "focus": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.41 0.015 60)",
+          "borderColor": "oklch(0.41 0.015 60)",
+          "boxShadow": "none",
+          "transform": "matrix(1, 0, 0, 1, 0, -4.71708e-05)",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.41 0.015 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        }
+      }
+    },
+    {
+      "elementType": "link",
+      "selectorHint": "link",
+      "states": {
+        "default": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.41 0.015 60)",
+          "borderColor": "oklch(0.41 0.015 60)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.41 0.015 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        },
+        "hover": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "matrix(1, 0, 0, 1, 0, -1)",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        },
+        "active": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "oklch(0.17 0.01 60)",
+          "boxShadow": "none",
+          "transform": "matrix(1, 0, 0, 1, 0, -1)",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        },
+        "focus": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklab(0.408368 0.007483 0.0129609)",
+          "borderColor": "oklab(0.408368 0.007483 0.0129609)",
+          "boxShadow": "none",
+          "transform": "matrix(1, 0, 0, 1, 0, -0.000608392)",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklab(0.408368 0.007483 0.0129609)",
+          "outlineOffset": "0px",
+          "borderRadius": "0px"
+        }
+      }
+    },
+    {
+      "elementType": "button",
+      "selectorHint": "button",
+      "states": {
+        "default": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        },
+        "hover": {
+          "backgroundColor": "oklab(0.94 0.000871558 0.00996195 / 0.7)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        },
+        "active": {
+          "backgroundColor": "oklab(0.94 0.000871558 0.00996195 / 0.7)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        },
+        "focus": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "oklch(0.17 0.01 60)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "boxShadow": "none",
+          "transform": "none",
+          "opacity": "1",
+          "textDecorationLine": "none",
+          "outline": "3px none oklch(0.17 0.01 60)",
+          "outlineOffset": "0px",
+          "borderRadius": "4px"
+        }
+      }
+    }
+  ],
+  "componentLibrary": [
+    {
+      "id": "lib-1-header",
+      "name": "Navigation Header",
+      "kind": "header",
+      "canonical": {
+        "id": "bp-1",
+        "kind": "header",
+        "name": "Navigation Header",
+        "layout": "Block container (padding 0px 0px)",
+        "anatomy": [
+          "Primary/secondary CTA buttons",
+          "2 structured child slots"
+        ],
+        "tokensUsed": [
+          "bg(#f9f6f1)",
+          "padding(0px 0px)"
+        ],
+        "responsiveNotes": "Horizontal bar on desktop; drawer/menu toggle on mobile.",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ]
+      },
+      "variants": [
+        {
+          "id": "var-header-1",
+          "pageUrl": "https://tokenlift-lac.vercel.app/login",
+          "kind": "header",
+          "layout": "Block container (padding 0px 0px)",
+          "tokensUsed": [
+            "bg(#f9f6f1)",
+            "padding(0px 0px)"
+          ],
+          "differences": [
+            "Observed on https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      ],
+      "usageCount": 2,
+      "pages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ]
+    },
+    {
+      "id": "lib-2-hero",
+      "name": "Hero Band",
+      "kind": "hero",
+      "canonical": {
+        "id": "bp-2",
+        "kind": "hero",
+        "name": "Hero Band",
+        "layout": "Block container (padding 128px 0px)",
+        "anatomy": [
+          "Display or section heading",
+          "Input + submit action group",
+          "Primary/secondary CTA buttons",
+          "2 structured child slots"
+        ],
+        "tokensUsed": [
+          "padding(128px 0px)"
+        ],
+        "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ]
+      },
+      "variants": [
+        {
+          "id": "var-hero-1",
+          "pageUrl": "https://tokenlift-lac.vercel.app/login",
+          "kind": "hero",
+          "layout": "Block container (padding 32px 32px)",
+          "tokensUsed": [
+            "bg(#fefcf9)",
+            "radius(4px)",
+            "padding(32px 32px)"
+          ],
+          "differences": [
+            "Layout: Block container (padding 32px 32px) vs Block container (padding 128px 0px)",
+            "Padding: 32px 32px",
+            "Background: #fefcf9",
+            "Radius: 4px"
+          ]
+        }
+      ],
+      "usageCount": 2,
+      "pages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ]
+    },
+    {
+      "id": "lib-3-section",
+      "name": "Content Section",
+      "kind": "section",
+      "canonical": {
+        "id": "bp-3",
+        "kind": "section",
+        "name": "Content Section",
+        "layout": "Block container (padding 112px 0px)",
+        "anatomy": [
+          "Display or section heading"
+        ],
+        "tokensUsed": [
+          "padding(112px 0px)"
+        ],
+        "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ]
+      },
+      "variants": [
+        {
+          "id": "var-section-1",
+          "pageUrl": "https://tokenlift-lac.vercel.app/",
+          "kind": "section",
+          "layout": "Block container (padding 80px 24px)",
+          "tokensUsed": [
+            "padding(80px 24px)"
+          ],
+          "differences": [
+            "Layout: Block container (padding 80px 24px) vs Block container (padding 112px 0px)",
+            "Padding: 80px 24px"
+          ]
+        },
+        {
+          "id": "var-section-2",
+          "pageUrl": "https://tokenlift-lac.vercel.app/",
+          "kind": "section",
+          "layout": "Block container (padding 0px 0px)",
+          "tokensUsed": [
+            "padding(0px 0px)"
+          ],
+          "differences": [
+            "Layout: Block container (padding 0px 0px) vs Block container (padding 112px 0px)",
+            "Padding: 0px 0px"
+          ]
+        }
+      ],
+      "usageCount": 8,
+      "pages": [
+        "https://tokenlift-lac.vercel.app/"
+      ]
+    },
+    {
+      "id": "lib-4-pricing",
+      "name": "Pricing Tier Matrix",
+      "kind": "pricing",
+      "canonical": {
+        "id": "bp-4",
+        "kind": "pricing",
+        "name": "Pricing Tier Matrix",
+        "layout": "Block container (padding 112px 0px)",
+        "anatomy": [
+          "Display or section heading",
+          "Primary/secondary CTA buttons"
+        ],
+        "tokensUsed": [
+          "padding(112px 0px)"
+        ],
+        "responsiveNotes": "Multi-column on desktop; collapse to single-column stack below 768px.",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/"
+        ]
+      },
+      "variants": [],
+      "usageCount": 1,
+      "pages": [
+        "https://tokenlift-lac.vercel.app/"
+      ]
+    },
+    {
+      "id": "lib-5-footer",
+      "name": "Site Footer",
+      "kind": "footer",
+      "canonical": {
+        "id": "bp-5",
+        "kind": "footer",
+        "name": "Site Footer",
+        "layout": "Block container (padding 0px 0px)",
+        "anatomy": [
+          "Primary/secondary CTA buttons"
+        ],
+        "tokensUsed": [
+          "bg(#f9f6f1)",
+          "padding(0px 0px)"
+        ],
+        "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+        "sourcePage": "https://tokenlift-lac.vercel.app/",
+        "sourcePages": [
+          "https://tokenlift-lac.vercel.app/",
+          "https://tokenlift-lac.vercel.app/login"
+        ]
+      },
+      "variants": [
+        {
+          "id": "var-footer-1",
+          "pageUrl": "https://tokenlift-lac.vercel.app/login",
+          "kind": "footer",
+          "layout": "Block container (padding 0px 0px)",
+          "tokensUsed": [
+            "bg(#f9f6f1)",
+            "padding(0px 0px)"
+          ],
+          "differences": [
+            "Observed on https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      ],
+      "usageCount": 2,
+      "pages": [
+        "https://tokenlift-lac.vercel.app/",
+        "https://tokenlift-lac.vercel.app/login"
+      ]
+    }
+  ],
+  "wcagAudit": {
+    "scorePct": 96,
+    "passedCount": 23,
+    "totalChecked": 24,
+    "pairs": [
+      {
+        "id": "dom-1",
+        "pairLabel": "button (#514942 / #fefcf9)",
+        "foregroundHex": "#514942",
+        "backgroundHex": "#fefcf9",
+        "ratio": 8.61,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "button.rounded-sm.border"
+      },
+      {
+        "id": "dom-2",
+        "pairLabel": "link (#514942 / #f9f6f1)",
+        "foregroundHex": "#514942",
+        "backgroundHex": "#f9f6f1",
+        "ratio": 8.18,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "a.relative.hidden"
+      },
+      {
+        "id": "dom-3",
+        "pairLabel": "link (#130e0b / #fefcf9)",
+        "foregroundHex": "#130e0b",
+        "backgroundHex": "#fefcf9",
+        "ratio": 18.72,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "a.ml-1.inline-flex"
+      },
+      {
+        "id": "dom-4",
+        "pairLabel": "link (#130e0b / #f9f6f1)",
+        "foregroundHex": "#130e0b",
+        "backgroundHex": "#f9f6f1",
+        "ratio": 17.78,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "a.sr-only.focus:not-sr-only"
+      },
+      {
+        "id": "dom-5",
+        "pairLabel": "text (#c12000 / #fefcf9)",
+        "foregroundHex": "#c12000",
+        "backgroundHex": "#fefcf9",
+        "ratio": 5.9,
+        "aaNormal": true,
+        "aaaNormal": false,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.text-accent.shrink-0"
+      },
+      {
+        "id": "dom-6",
+        "pairLabel": "text (#514942 / #edebe3)",
+        "foregroundHex": "#514942",
+        "backgroundHex": "#edebe3",
+        "ratio": 7.39,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.relative.z-10"
+      },
+      {
+        "id": "dom-7",
+        "pairLabel": "text (#342f2c / #eeebe4)",
+        "foregroundHex": "#342f2c",
+        "backgroundHex": "#eeebe4",
+        "ratio": 11.1,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.inline-flex.items-center"
+      },
+      {
+        "id": "dom-8",
+        "pairLabel": "text (#c12000 / #f9f6f1)",
+        "foregroundHex": "#c12000",
+        "backgroundHex": "#f9f6f1",
+        "ratio": 5.61,
+        "aaNormal": true,
+        "aaaNormal": false,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.block.mt-1"
+      },
+      {
+        "id": "dom-9",
+        "pairLabel": "text (#514942 / #edebe4)",
+        "foregroundHex": "#514942",
+        "backgroundHex": "#edebe4",
+        "ratio": 7.39,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.flex.items-center"
+      },
+      {
+        "id": "dom-10",
+        "pairLabel": "button (#fdfcf8 / #c12000)",
+        "foregroundHex": "#fdfcf8",
+        "backgroundHex": "#c12000",
+        "ratio": 5.89,
+        "aaNormal": true,
+        "aaaNormal": false,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "button.inline-flex.items-center"
+      },
+      {
+        "id": "dom-11",
+        "pairLabel": "text (#514942 / #eeebe4)",
+        "foregroundHex": "#514942",
+        "backgroundHex": "#eeebe4",
+        "ratio": 7.41,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.relative.z-10"
+      },
+      {
+        "id": "dom-12",
+        "pairLabel": "text (#130e0b / #edebe4)",
+        "foregroundHex": "#130e0b",
+        "backgroundHex": "#edebe4",
+        "ratio": 16.07,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.text-foreground.whitespace-nowrap"
+      },
+      {
+        "id": "dom-13",
+        "pairLabel": "text (#130e0b / #edebe3)",
+        "foregroundHex": "#130e0b",
+        "backgroundHex": "#edebe3",
+        "ratio": 16.06,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "p.text-xs.text-foreground"
+      },
+      {
+        "id": "dom-14",
+        "pairLabel": "button (#130e0b / #edebe3) [hover]",
+        "foregroundHex": "#130e0b",
+        "backgroundHex": "#edebe3",
+        "ratio": 16.06,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "hover",
+        "selectorHint": "hover"
+      },
+      {
+        "id": "dom-15",
+        "pairLabel": "button (#130e0b / #edebe3) [active]",
+        "foregroundHex": "#130e0b",
+        "backgroundHex": "#edebe3",
+        "ratio": 16.06,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "active",
+        "selectorHint": "active"
+      },
+      {
+        "id": "dom-16",
+        "pairLabel": "button (#504841 / #ffffff) [focus]",
+        "foregroundHex": "#504841",
+        "backgroundHex": "#ffffff",
+        "ratio": 8.96,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "focus",
+        "selectorHint": "focus"
+      },
+      {
+        "id": "dom-17",
+        "pairLabel": "text (#130e0b / #eeebe4)",
+        "foregroundHex": "#130e0b",
+        "backgroundHex": "#eeebe4",
+        "ratio": 16.1,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.relative.z-10"
+      },
+      {
+        "id": "dom-18",
+        "pairLabel": "text (#007035 / #edebe4)",
+        "foregroundHex": "#007035",
+        "backgroundHex": "#edebe4",
+        "ratio": 5.23,
+        "aaNormal": true,
+        "aaaNormal": false,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.text-success.font-semibold"
+      },
+      {
+        "id": "dom-19",
+        "pairLabel": "text (#c12000 / #edebe4)",
+        "foregroundHex": "#c12000",
+        "backgroundHex": "#edebe4",
+        "ratio": 5.07,
+        "aaNormal": true,
+        "aaaNormal": false,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.text-accent.whitespace-nowrap"
+      },
+      {
+        "id": "dom-20",
+        "pairLabel": "text (#fdfcf8 / #edebe3)",
+        "foregroundHex": "#fdfcf8",
+        "backgroundHex": "#edebe3",
+        "ratio": 1.16,
+        "aaNormal": false,
+        "aaaNormal": false,
+        "aaLarge": false,
+        "suggestion": "Ratio 1.16:1 falls below WCAG 4.5:1 AA normal text. Darken or lighten foreground relative to #edebe3.",
+        "state": "default",
+        "selectorHint": "span.relative.z-10"
+      },
+      {
+        "id": "dom-21",
+        "pairLabel": "text (#c12000 / #edebe3)",
+        "foregroundHex": "#c12000",
+        "backgroundHex": "#edebe3",
+        "ratio": 5.06,
+        "aaNormal": true,
+        "aaaNormal": false,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.text-accent.uppercase"
+      },
+      {
+        "id": "dom-22",
+        "pairLabel": "button (#130e0b / #eeebe4) [hover]",
+        "foregroundHex": "#130e0b",
+        "backgroundHex": "#eeebe4",
+        "ratio": 16.1,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "hover",
+        "selectorHint": "hover"
+      },
+      {
+        "id": "dom-23",
+        "pairLabel": "button (#130e0b / #eeebe4) [active]",
+        "foregroundHex": "#130e0b",
+        "backgroundHex": "#eeebe4",
+        "ratio": 16.1,
+        "aaNormal": true,
+        "aaaNormal": true,
+        "aaLarge": true,
+        "state": "active",
+        "selectorHint": "active"
+      },
+      {
+        "id": "dom-24",
+        "pairLabel": "text (#585450 / #f9f6f1)",
+        "foregroundHex": "#585450",
+        "backgroundHex": "#f9f6f1",
+        "ratio": 6.96,
+        "aaNormal": true,
+        "aaaNormal": false,
+        "aaLarge": true,
+        "state": "default",
+        "selectorHint": "span.hidden.sm:inline"
+      }
+    ],
+    "auditVersion": 2,
+    "measuredPairsCount": 24,
+    "estimatedPairsCount": 0,
+    "measuredScorePct": 96
+  },
+  "cssStats": {
+    "totalStylesheets": 1,
+    "totalRules": 2,
+    "totalDeclarations": 4,
+    "uniqueSelectors": 2,
+    "importantCount": 0,
+    "customPropertiesCount": 1,
+    "uniqueColorCount": 17,
+    "uniqueFontSizeCount": 11,
+    "maxZIndex": 50,
+    "cssCoveragePct": 201.2,
+    "unusedCssBytes": 0,
+    "unusedCssPct": -101.2,
+    "orphanedCustomProperties": 0,
+    "shadowRootsScanned": 2,
+    "declaredAnimationCount": 0
+  },
+  "findings": [
+    {
+      "id": "finding-wcag-dom-20",
+      "category": "contrast",
+      "severity": "critical",
+      "title": "Low contrast: text (#fdfcf8 / #edebe3) (1.16:1)",
+      "detail": "#fdfcf8 on #edebe3 fails WCAG 2.2 AA normal text (requires >= 4.5:1).",
+      "recommendation": "Ratio 1.16:1 falls below WCAG 4.5:1 AA normal text. Darken or lighten foreground relative to #edebe3."
+    },
+    {
+      "id": "finding-spacing-drift",
+      "category": "spacing-drift",
+      "severity": "info",
+      "title": "Off-grid spacing values (4)",
+      "detail": "Values 1px, 2px, 6px, 10px sit outside the 4px rhythm.",
+      "recommendation": "Snap padding/margin steps to multiples of 4px in tokens.css."
+    }
+  ],
+  "pageSpecs": [
+    {
+      "url": "https://tokenlift-lac.vercel.app/",
+      "type": "homepage",
+      "tokensCount": {
+        "colors": 17,
+        "typography": 37,
+        "spacing": 16,
+        "components": 5
+      },
+      "uniqueTokens": [
+        "color:palette-6",
+        "color:palette-7",
+        "color:palette-8",
+        "color:palette-10",
+        "color:palette-13",
+        "color:palette-14",
+        "color:palette-16",
+        "color:palette-17",
+        "typography:h1",
+        "typography:body",
+        "typography:code",
+        "typography:button",
+        "typography:button",
+        "typography:caption",
+        "typography:button",
+        "typography:body",
+        "typography:h2",
+        "typography:h3",
+        "typography:body",
+        "typography:h2",
+        "typography:h2",
+        "typography:button",
+        "typography:caption",
+        "typography:h3",
+        "typography:caption",
+        "typography:button",
+        "typography:body",
+        "typography:h4",
+        "typography:caption",
+        "typography:body",
+        "typography:h3",
+        "typography:caption"
+      ],
+      "components": [
+        {
+          "id": "bp-1",
+          "kind": "header",
+          "name": "Navigation Header",
+          "layout": "Block container (padding 0px 0px)",
+          "anatomy": [
+            "Primary/secondary CTA buttons",
+            "2 structured child slots"
+          ],
+          "tokensUsed": [
+            "bg(#f9f6f1)",
+            "padding(0px 0px)"
+          ],
+          "responsiveNotes": "Horizontal bar on desktop; drawer/menu toggle on mobile.",
+          "sourcePage": "https://tokenlift-lac.vercel.app/",
+          "sourcePages": [
+            "https://tokenlift-lac.vercel.app/",
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        },
+        {
+          "id": "bp-2",
+          "kind": "hero",
+          "name": "Hero Band",
+          "layout": "Block container (padding 128px 0px)",
+          "anatomy": [
+            "Display or section heading",
+            "Input + submit action group",
+            "Primary/secondary CTA buttons",
+            "2 structured child slots"
+          ],
+          "tokensUsed": [
+            "padding(128px 0px)"
+          ],
+          "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+          "sourcePage": "https://tokenlift-lac.vercel.app/",
+          "sourcePages": [
+            "https://tokenlift-lac.vercel.app/"
+          ]
+        },
+        {
+          "id": "bp-3",
+          "kind": "section",
+          "name": "Content Section",
+          "layout": "Block container (padding 112px 0px)",
+          "anatomy": [
+            "Display or section heading"
+          ],
+          "tokensUsed": [
+            "padding(112px 0px)"
+          ],
+          "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+          "sourcePage": "https://tokenlift-lac.vercel.app/",
+          "sourcePages": [
+            "https://tokenlift-lac.vercel.app/"
+          ]
+        },
+        {
+          "id": "bp-4",
+          "kind": "pricing",
+          "name": "Pricing Tier Matrix",
+          "layout": "Block container (padding 112px 0px)",
+          "anatomy": [
+            "Display or section heading",
+            "Primary/secondary CTA buttons"
+          ],
+          "tokensUsed": [
+            "padding(112px 0px)"
+          ],
+          "responsiveNotes": "Multi-column on desktop; collapse to single-column stack below 768px.",
+          "sourcePage": "https://tokenlift-lac.vercel.app/",
+          "sourcePages": [
+            "https://tokenlift-lac.vercel.app/"
+          ]
+        },
+        {
+          "id": "bp-5",
+          "kind": "footer",
+          "name": "Site Footer",
+          "layout": "Block container (padding 0px 0px)",
+          "anatomy": [
+            "Primary/secondary CTA buttons"
+          ],
+          "tokensUsed": [
+            "bg(#f9f6f1)",
+            "padding(0px 0px)"
+          ],
+          "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+          "sourcePage": "https://tokenlift-lac.vercel.app/",
+          "sourcePages": [
+            "https://tokenlift-lac.vercel.app/",
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      ]
+    },
+    {
+      "url": "https://tokenlift-lac.vercel.app/login",
+      "type": "unknown",
+      "tokensCount": {
+        "colors": 9,
+        "typography": 14,
+        "spacing": 13,
+        "components": 3
+      },
+      "uniqueTokens": [
+        "typography:h1"
+      ],
+      "components": [
+        {
+          "id": "bp-1",
+          "kind": "header",
+          "name": "Navigation Header",
+          "layout": "Block container (padding 0px 0px)",
+          "anatomy": [
+            "Primary/secondary CTA buttons",
+            "2 structured child slots"
+          ],
+          "tokensUsed": [
+            "bg(#f9f6f1)",
+            "padding(0px 0px)"
+          ],
+          "responsiveNotes": "Horizontal bar on desktop; drawer/menu toggle on mobile.",
+          "sourcePage": "https://tokenlift-lac.vercel.app/",
+          "sourcePages": [
+            "https://tokenlift-lac.vercel.app/",
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        },
+        {
+          "id": "bp-5",
+          "kind": "footer",
+          "name": "Site Footer",
+          "layout": "Block container (padding 0px 0px)",
+          "anatomy": [
+            "Primary/secondary CTA buttons"
+          ],
+          "tokensUsed": [
+            "bg(#f9f6f1)",
+            "padding(0px 0px)"
+          ],
+          "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+          "sourcePage": "https://tokenlift-lac.vercel.app/",
+          "sourcePages": [
+            "https://tokenlift-lac.vercel.app/",
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        },
+        {
+          "id": "bp-6",
+          "kind": "hero",
+          "name": "Hero Band",
+          "layout": "Block container (padding 32px 32px)",
+          "anatomy": [
+            "Display or section heading",
+            "Input + submit action group",
+            "Primary/secondary CTA buttons",
+            "3 structured child slots"
+          ],
+          "tokensUsed": [
+            "bg(#fefcf9)",
+            "radius(4px)",
+            "padding(32px 32px)"
+          ],
+          "responsiveNotes": "Fluid container width with proportional vertical padding across breakpoints.",
+          "sourcePage": "https://tokenlift-lac.vercel.app/login",
+          "sourcePages": [
+            "https://tokenlift-lac.vercel.app/login"
+          ]
+        }
+      ]
+    }
+  ],
+  "responsiveMap": {
+    "viewports": [
+      "desktop"
+    ],
+    "overrides": []
+  },
+  "images": [],
+  "vision": {
+    "layoutSummary": "Tokenlift — Automated Design System Extraction Engine organizes 6 structural sections on a 4px grid with Block container (padding 128px 0px) and 1152px max container width.",
+    "visualStyle": "#fefcf9 base canvas anchored by #514942 accent signals, IBM Plex Sans typography, and layered elevation shadows.",
+    "imageryAndIllustration": "Typographic/vector-led interface featuring 22 clean SVG icons.",
+    "rebuildTips": [
+      "Sticky/scroll bar (sticky, 63px) anchors navigation.",
+      "Reproduce the 3.56x typographic scale with IBM Plex Sans.",
+      "Bind hover/focus states to ease transitions at 150ms."
+    ]
+  },
+  "synthesis": {
+    "designPhilosophy": "Tokenlift — Automated Design System Extraction Engine uses a #fefcf9 canvas, #130e0b foreground ink and #514942 focal accents, structured on a 4px spacing grid with IBM Plex Sans typography and 4px corner geometry.",
+    "keywords": [
+      "4px-grid",
+      "layered-elevation",
+      "solid-surfaces",
+      "micro-interactive",
+      "ibm-plex-sans"
+    ],
+    "colorUsageRules": [
+      "Use #fefcf9 as the primary page surface and reserve #514942 strictly for primary CTAs and active states.",
+      "Keep body copy in #130e0b to preserve legibility; use muted foreground tokens for metadata and secondary labels."
+    ],
+    "typographyRules": [
+      "Primary font stack: IBM Plex Sans, IBM Plex Sans Fallback, IBM Plex Mono, IBM Plex Mono Fallback, ui-monospace, Instrument Serif, Instrument Serif Fallback, Georgia.",
+      "Maintain the observed H1-to-body modular ratio of 3.56x across breakpoints."
+    ],
+    "motionGuidelines": [
+      "Default transition curve: ease at 150ms.",
+      "Header stays pinned (63px) on scroll."
+    ],
+    "aiDirective": "Strictly adhere to the extracted OKLCH/HEX palette (text-primary: #130e0b, accent-primary: #514942, surface-primary: #fefcf9, border-subtle: #130e0b, status-error: #c12000), 4px spacing rhythm, and IBM Plex Sans type scale. Do not fall back to default Tailwind indigo/emerald palettes or generic rounded cards.",
+    "source": "deterministic-fallback",
+    "drift": [
+      {
+        "tokenType": "typography",
+        "tokenName": "nav",
+        "pages": [
+          {
+            "url": "https://tokenlift-lac.vercel.app/",
+            "value": "IBM Plex Sans 16px"
+          },
+          {
+            "url": "https://tokenlift-lac.vercel.app/login",
+            "value": "IBM Plex Sans 16px"
+          }
+        ],
+        "severity": "low",
+        "recommendation": "Align nav typography to IBM Plex Sans at 16px across all pages to keep type hierarchy consistent."
+      },
+      {
+        "tokenType": "typography",
+        "tokenName": "button",
+        "pages": [
+          {
+            "url": "https://tokenlift-lac.vercel.app/",
+            "value": "IBM Plex Mono 12px"
+          },
+          {
+            "url": "https://tokenlift-lac.vercel.app/login",
+            "value": "IBM Plex Mono 12px"
+          }
+        ],
+        "severity": "medium",
+        "recommendation": "Align button typography to IBM Plex Mono at 12px across all pages to keep type hierarchy consistent."
+      },
+      {
+        "tokenType": "typography",
+        "tokenName": "caption",
+        "pages": [
+          {
+            "url": "https://tokenlift-lac.vercel.app/",
+            "value": "IBM Plex Mono 12px"
+          },
+          {
+            "url": "https://tokenlift-lac.vercel.app/login",
+            "value": "IBM Plex Mono 12px"
+          }
+        ],
+        "severity": "low",
+        "recommendation": "Align caption typography to IBM Plex Mono at 12px across all pages to keep type hierarchy consistent."
+      },
+      {
+        "tokenType": "typography",
+        "tokenName": "h1",
+        "pages": [
+          {
+            "url": "https://tokenlift-lac.vercel.app/",
+            "value": "Instrument Serif 64px"
+          },
+          {
+            "url": "https://tokenlift-lac.vercel.app/login",
+            "value": "Instrument Serif 30px"
+          }
+        ],
+        "severity": "high",
+        "recommendation": "Align h1 typography to Instrument Serif at 64px across all pages to keep type hierarchy consistent."
+      },
+      {
+        "tokenType": "typography",
+        "tokenName": "body",
+        "pages": [
+          {
+            "url": "https://tokenlift-lac.vercel.app/",
+            "value": "IBM Plex Sans 18px"
+          },
+          {
+            "url": "https://tokenlift-lac.vercel.app/login",
+            "value": "IBM Plex Mono 12px"
+          }
+        ],
+        "severity": "high",
+        "recommendation": "Align body typography to IBM Plex Sans at 18px across all pages to keep type hierarchy consistent."
+      },
+      {
+        "tokenType": "typography",
+        "tokenName": "code",
+        "pages": [
+          {
+            "url": "https://tokenlift-lac.vercel.app/",
+            "value": "IBM Plex Mono 18px"
+          },
+          {
+            "url": "https://tokenlift-lac.vercel.app/login",
+            "value": "IBM Plex Mono 12px"
+          }
+        ],
+        "severity": "low",
+        "recommendation": "Align code typography to IBM Plex Mono at 18px across all pages to keep type hierarchy consistent."
+      },
+      {
+        "tokenType": "component",
+        "tokenName": "hero",
+        "pages": [
+          {
+            "url": "https://tokenlift-lac.vercel.app/",
+            "value": "Block container (padding 128px 0px)"
+          },
+          {
+            "url": "https://tokenlift-lac.vercel.app/login",
+            "value": "Block container (padding 32px 32px)"
+          }
+        ],
+        "severity": "medium",
+        "recommendation": "Consolidate hero layout variations into a single canonical pattern (Block container (padding 128px 0px))."
+      }
+    ],
+    "styleProfile": {
+      "styleTag": "Daylight Product UI",
+      "confidence": "high",
+      "traits": [
+        "Light Canvas",
+        "Editorial Serif",
+        "Technical Monospace",
+        "Kinetic Choreography"
+      ]
+    }
+  },
+  "visualAudit": {
+    "coveragePct": 100,
+    "gaps": [],
+    "notes": []
+  },
+  "designMdLint": {
+    "score": 100,
+    "passed": true,
+    "issues": [],
+    "checkedTokens": 18
+  },
+  "brand": {
+    "logoUrl": "https://tokenlift-lac.vercel.app/#inline-header-logo",
+    "logoFormat": "svg",
+    "logoScore": 13,
+    "logoReason": "Inline SVG inside site header",
+    "faviconUrl": "https://tokenlift-lac.vercel.app/icon.svg?8e284de486354ed3",
+    "appleTouchIconUrl": "https://tokenlift-lac.vercel.app/apple-icon?f8810b6a07dcbe8e",
+    "ogImageUrl": "https://tokenlift-lac.vercel.app/opengraph-image?b34d5fc9c808f8c5",
+    "iconUrls": [
+      "https://tokenlift-lac.vercel.app/apple-icon?f8810b6a07dcbe8e",
+      "https://tokenlift-lac.vercel.app/icon.svg?8e284de486354ed3"
+    ]
+  },
+  "themeMatrix": {
+    "themes": [
+      "light"
+    ],
+    "viewports": [
+      "desktop"
+    ],
+    "deltas": []
+  },
+  "domStructure": {
+    "version": 1,
+    "pages": [
+      {
+        "url": "https://tokenlift-lac.vercel.app/",
+        "type": "homepage",
+        "sections": [
+          {
+            "name": "Navigation Header",
+            "kind": "header",
+            "layout": "Block container (padding 0px 0px)",
+            "anatomy": [
+              "Primary/secondary CTA buttons",
+              "2 structured child slots"
+            ]
+          },
+          {
+            "name": "Hero Band",
+            "kind": "hero",
+            "layout": "Block container (padding 128px 0px)",
+            "anatomy": [
+              "Display or section heading",
+              "Input + submit action group",
+              "Primary/secondary CTA buttons",
+              "2 structured child slots"
+            ]
+          },
+          {
+            "name": "Content Section",
+            "kind": "section",
+            "layout": "Block container (padding 112px 0px)",
+            "anatomy": [
+              "Display or section heading"
+            ]
+          },
+          {
+            "name": "Pricing Tier Matrix",
+            "kind": "pricing",
+            "layout": "Block container (padding 112px 0px)",
+            "anatomy": [
+              "Display or section heading",
+              "Primary/secondary CTA buttons"
+            ]
+          },
+          {
+            "name": "Site Footer",
+            "kind": "footer",
+            "layout": "Block container (padding 0px 0px)",
+            "anatomy": [
+              "Primary/secondary CTA buttons"
+            ]
+          }
+        ]
+      },
+      {
+        "url": "https://tokenlift-lac.vercel.app/login",
+        "type": "unknown",
+        "sections": [
+          {
+            "name": "Navigation Header",
+            "kind": "header",
+            "layout": "Block container (padding 0px 0px)",
+            "anatomy": [
+              "Primary/secondary CTA buttons",
+              "2 structured child slots"
+            ]
+          },
+          {
+            "name": "Site Footer",
+            "kind": "footer",
+            "layout": "Block container (padding 0px 0px)",
+            "anatomy": [
+              "Primary/secondary CTA buttons"
+            ]
+          },
+          {
+            "name": "Hero Band",
+            "kind": "hero",
+            "layout": "Block container (padding 32px 32px)",
+            "anatomy": [
+              "Display or section heading",
+              "Input + submit action group",
+              "Primary/secondary CTA buttons",
+              "3 structured child slots"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
