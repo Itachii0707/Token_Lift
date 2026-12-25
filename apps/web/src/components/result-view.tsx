@@ -5,7 +5,6 @@ import {
   buildWcagAudit,
   buildWebsiteBundleZip,
   generateDeveloperExports,
-  type FigmaPayload,
   type SvgIcon,
   type TokensPayload,
 } from '@tokenlift/extractor/browser';
@@ -15,14 +14,13 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { triggerTextDownload } from '@/lib/download';
 import { ResultAuditTab } from './result/result-audit-tab';
 import { ResultExportsTab, type ExportFormatKey } from './result/result-exports-tab';
-import { ResultFigmaTab } from './result/result-figma-tab';
 import { ResultOverviewTab } from './result/result-overview-tab';
 import { StyleGuide } from './style-guide';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { useToast } from './ui/toast';
 
-type ResultTab = 'overview' | 'audit' | 'style-guide' | 'exports' | 'markdown' | 'figma';
+type ResultTab = 'overview' | 'audit' | 'style-guide' | 'exports' | 'markdown';
 
 const TABS: ReadonlyArray<readonly [ResultTab, string]> = [
   ['overview', 'Overview'],
@@ -30,14 +28,12 @@ const TABS: ReadonlyArray<readonly [ResultTab, string]> = [
   ['style-guide', 'Style guide'],
   ['exports', 'Exports'],
   ['markdown', 'design.md'],
-  ['figma', 'Figma'],
 ];
 
 export interface ResultViewProps {
   extractionId?: string;
   tokens: TokensPayload;
   markdown: string;
-  figma: FigmaPayload;
   icons: SvgIcon[];
   screenshotUrl?: string | null;
   mobileScreenshotUrl?: string | null;
@@ -54,7 +50,6 @@ export function ResultView({
   extractionId,
   tokens,
   markdown,
-  figma,
   icons,
   screenshotUrl,
   mobileScreenshotUrl,
@@ -268,7 +263,7 @@ export function ResultView({
   };
 
   const exportsBundle = useMemo(
-    () => (tab === 'exports' || tab === 'markdown' || tab === 'figma' ? generateDeveloperExports(tokens) : null),
+    () => (tab === 'exports' || tab === 'markdown' ? generateDeveloperExports(tokens) : null),
     [tokens, tab]
   );
 
@@ -638,7 +633,6 @@ export function ResultView({
           </Card>
         )}
 
-        {tab === 'figma' && <ResultFigmaTab figma={figma} copiedKey={copiedKey} onCopy={copyText} />}
       </motion.div>
     </div>
   );

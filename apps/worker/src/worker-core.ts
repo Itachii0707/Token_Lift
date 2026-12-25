@@ -88,7 +88,6 @@ export interface PipelineResult {
   mobileScreenshot?: Buffer | Uint8Array | null;
   tokens: { meta: { title?: string | null; pagesScanned?: number | null } & Record<string, unknown> } & Record<string, unknown>;
   markdown: string;
-  figma: unknown;
   icons: unknown;
 }
 
@@ -277,7 +276,6 @@ export async function processExtractionJob(job: JobLike, deps: ProcessJobDeps): 
           tablet_screenshot_url: tabletScreenshotPath,
           tokens: result.tokens,
           markdown: result.markdown,
-          figma: result.figma,
           icons: result.icons,
           pages_scanned: result.tokens.meta.pagesScanned,
         })

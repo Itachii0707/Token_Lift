@@ -47,7 +47,7 @@ export function Footer() {
               <p className="max-w-[54ch] text-xs text-muted-foreground leading-relaxed text-pretty">
                 Automated Design System &amp; Motion Extraction Engine. Inspects live DOM styles,
                 OKLCH palettes, variable fonts, bar scroll choreography, and WCAG 2.2 contrast into{' '}
-                <code className="font-mono text-foreground">design.md</code>, Tailwind v4, and Figma.
+                <code className="font-mono text-foreground">design.md</code> and Tailwind v4.
               </p>
             </div>
 
@@ -80,7 +80,7 @@ export function Footer() {
               <span>SSRF DNS Guard · Zero-telemetry local SQLite + Playwright engine</span>
             </div>
             <div className="flex items-center gap-4">
-              <span>OKLCH · W3C DTCG · WCAG 2.2 · Figma Starter</span>
+              <span>OKLCH · W3C DTCG · WCAG 2.2 · MIT</span>
               <span className="hidden sm:inline text-foreground/70">Press ⌘K to jump</span>
             </div>
           </div>

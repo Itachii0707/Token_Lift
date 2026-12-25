@@ -13,7 +13,7 @@ export function CTA() {
               Ready to extract your first design system?
             </h2>
             <p className="text-lg text-accent-foreground/90 mb-8 leading-relaxed">
-              Start with an instant extraction. Open-source, no API keys, and no Figma OAuth required.
+              Start with an instant extraction. Open-source, no API keys required.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link

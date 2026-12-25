@@ -89,7 +89,7 @@ export function WelcomeGreet({ displayName, provider, nextPath = '/dashboard' }:
           >
             Paste any public website URL to extract its OKLCH palette, type scale, bar transitions,
             and component blueprints into <code className="font-mono text-foreground">design.md</code>{' '}
-            and Figma variables.
+            and developer-ready token exports.
           </motion.p>
         </div>
 

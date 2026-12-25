@@ -137,7 +137,6 @@ describe('processExtractionJob', () => {
             tabletScreenshot: Buffer.from('png-tablet'),
             tokens: { meta: { title: 'Example', pagesScanned: 1 } },
             markdown: '# Design',
-            figma: {},
             icons: [],
           };
         },
@@ -304,7 +303,6 @@ describe('processExtractionJob', () => {
           return {
             tokens: { meta: { title: 'HB', pagesScanned: 1 } },
             markdown: '',
-            figma: {},
             icons: [],
           };
         },
@@ -435,7 +433,6 @@ describe('hosted webhook dispatch from worker', () => {
         runPipeline: async () => ({
           tokens: { meta: { title: 'OK', pagesScanned: 1 } },
           markdown: '',
-          figma: {},
           icons: [],
         }),
       }

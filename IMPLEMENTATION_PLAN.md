@@ -183,7 +183,7 @@ These need account access only the repo owner has; listed so nothing is missed:
    `/api/ready` → 200 and `/api/health` modes.
 4. Live smoke test: real extraction (SSE/cancel/rescan/share/bundle),
    real webhook delivery with signature verification, both cron endpoints
-   (401 without secret, 503 when unset), Figma v1.2 import in Figma Desktop.
+   (401 without secret, 503 when unset).
 5. Seed `.tokenlift/baseline.json` from the production URL if drift gating
    on deploys is wanted (workflow now skips gracefully without it).
 
@@ -242,7 +242,7 @@ Implemented and verified locally (typecheck / 134 tests / build / accuracy 7/7 /
 - **F2** ESLint gate ✅ + Vitest v8 coverage thresholds (web, ratchet-up floors) ✅
 - **G** CI green on `a042698`; local live smoke passed (health/ready, manual
   extraction end-to-end, cron 401→200 with backup) ✅; Supabase `0002`+`0003`
-  apply, Vercel secrets, and Figma Desktop import remain owner-gated ⚠️
+  apply and Vercel secrets remain owner-gated ⚠️
 - **Fidelity‑1 (backend)** ✅ scroll‑through settle (16k cap, bottom dwell +
   fonts‑ready wait), `::before/::after` pseudo‑element colour sampling
   (browser‑tested), screenshot palette‑match metric (PNG ΔE≤8 coverage) wired

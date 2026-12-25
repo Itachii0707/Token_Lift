@@ -4,6 +4,5 @@ export * from './color.js';
 export * from './drift.js';
 export * from './svg-safe.js';
 export * from './exports/markdown.js';
-export * from './exports/figma.js';
 export * from './exports/formats.js';
 export * from './design-md-lint.js';

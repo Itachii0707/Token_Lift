@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { FigmaPayload, SvgIcon, TokensPayload } from '@tokenlift/extractor/browser';
+import type { SvgIcon, TokensPayload } from '@tokenlift/extractor/browser';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ResultView } from '@/components/result-view';
@@ -112,7 +112,7 @@ export default async function PublicSharePage({
 
   // 1. Local extraction share page
   const local = getLocalExtraction(id);
-  if (local && local.is_public && local.status === 'done' && local.tokens && local.markdown && local.figma) {
+  if (local && local.is_public && local.status === 'done' && local.tokens && local.markdown) {
     return (
       <div className="min-h-dvh flex flex-col bg-background text-foreground">
         <SiteHeader />
@@ -121,7 +121,6 @@ export default async function PublicSharePage({
             extractionId={local.id}
             tokens={local.tokens}
             markdown={local.markdown}
-            figma={local.figma}
             icons={local.icons ?? []}
             screenshotUrl={local.signed_screenshot_url}
             mobileScreenshotUrl={local.mobile_screenshot_url ?? null}
@@ -145,7 +144,6 @@ export default async function PublicSharePage({
             extractionId={id}
             tokens={preset.tokens}
             markdown={preset.markdown}
-            figma={preset.figma}
             icons={preset.icons}
             screenshotUrl={null}
             isPublic
@@ -169,7 +167,7 @@ export default async function PublicSharePage({
     .eq('status', 'done')
     .single();
 
-  if (error || !data || !data.tokens || !data.markdown || !data.figma) {
+  if (error || !data || !data.tokens || !data.markdown) {
     notFound();
   }
 
@@ -186,7 +184,6 @@ export default async function PublicSharePage({
           extractionId={data.id}
           tokens={data.tokens as TokensPayload}
           markdown={data.markdown}
-          figma={data.figma as FigmaPayload}
           icons={(data.icons ?? []) as SvgIcon[]}
           screenshotUrl={signedScreenshot}
           tabletScreenshotUrl={signedTabletScreenshot}

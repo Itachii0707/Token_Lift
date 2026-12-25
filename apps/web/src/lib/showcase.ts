@@ -1,7 +1,5 @@
 import {
   generateDesignSystemMarkdown,
-  generateFigmaPayload,
-  type FigmaPayload,
   type SvgIcon,
   type TokensPayload,
 } from '@tokenlift/extractor/browser';
@@ -13,7 +11,6 @@ export interface ShowcasePreset {
   tokens: TokensPayload;
   icons: SvgIcon[];
   markdown: string;
-  figma: FigmaPayload;
 }
 
 export const SHOWCASE_TOKENS: TokensPayload = {
@@ -600,7 +597,6 @@ export const SHOWCASE_PRESETS: ShowcasePreset[] = [
     tokens: SHOWCASE_TOKENS,
     icons: SHOWCASE_ICONS,
     markdown: generateDesignSystemMarkdown(SHOWCASE_TOKENS),
-    figma: generateFigmaPayload(SHOWCASE_TOKENS, SHOWCASE_ICONS),
   },
   {
     id: 'stripe',
@@ -609,7 +605,6 @@ export const SHOWCASE_PRESETS: ShowcasePreset[] = [
     tokens: STRIPE_TOKENS,
     icons: SHOWCASE_ICONS,
     markdown: generateDesignSystemMarkdown(STRIPE_TOKENS),
-    figma: generateFigmaPayload(STRIPE_TOKENS, SHOWCASE_ICONS),
   },
   {
     id: 'apple',
@@ -618,9 +613,7 @@ export const SHOWCASE_PRESETS: ShowcasePreset[] = [
     tokens: APPLE_TOKENS,
     icons: SHOWCASE_ICONS,
     markdown: generateDesignSystemMarkdown(APPLE_TOKENS),
-    figma: generateFigmaPayload(APPLE_TOKENS, SHOWCASE_ICONS),
   },
 ];
 
 export const SHOWCASE_MARKDOWN = SHOWCASE_PRESETS[0].markdown;
-export const SHOWCASE_FIGMA = SHOWCASE_PRESETS[0].figma;

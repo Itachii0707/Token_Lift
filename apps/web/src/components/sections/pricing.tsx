@@ -21,15 +21,15 @@ const PLANS = [
     href: '/dashboard',
   },
   {
-    name: 'Figma Starter Bundle',
+    name: 'Developer Exports Bundle',
     price: '$0',
     cadence: 'no OAuth required',
-    description: 'Drop extracted tokens and SVGs into Personal Drafts on free Figma',
+    description: 'Drop extracted tokens into any codebase with standard formats',
     features: [
-      'Single-mode Variable Collection JSON',
-      'Manifest-ready Figma plugin ZIP download',
-      'Text styles, shadow effects & SVG vectors',
-      'Zero Figma Enterprise / Developer seat needed',
+      'W3C DTCG token JSON',
+      'Tailwind v4 theme & shadcn/ui variables',
+      'Style Dictionary JSON & CSS variables',
+      'One-click website bundle (.zip)',
     ],
     popular: false,
     cta: 'Inspect examples',
@@ -64,7 +64,7 @@ export function Pricing() {
           </ScrollReveal>
           <ScrollReveal delay={0.1}>
             <p className="text-lg text-muted-foreground leading-relaxed">
-              Every extraction format, Figma plugin ZIP, and Playwright analyzer works locally or in
+              Every extraction format and the Playwright analyzer work locally or in
               OSS Mode with zero paywalls.
             </p>
           </ScrollReveal>

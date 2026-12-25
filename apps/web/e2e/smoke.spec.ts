@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('TokenLift smoke flows', () => {
-  test('landing page renders the showcase and Figma tab', async ({ page }) => {
+  test('landing page renders the showcase and Exports tab', async ({ page }) => {
     await page.goto('/');
 
     await expect(
@@ -13,8 +13,8 @@ test.describe('TokenLift smoke flows', () => {
     ).toBeVisible();
     await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
 
-    await page.getByRole('tab', { name: 'Figma' }).click();
-    await expect(page.getByText(/Payload summary/)).toBeVisible();
+    await page.getByRole('tab', { name: 'Exports' }).click();
+    await expect(page.getByRole('button', { name: 'W3C DTCG (.json)' })).toBeVisible();
   });
 
   test('dashboard renders the extraction workspace', async ({ page }) => {

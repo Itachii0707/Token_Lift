@@ -10,7 +10,6 @@ export * from './components.js';
 export * from './playwright-runner.js';
 export * from './synthesize.js';
 export * from './exports/markdown.js';
-export * from './exports/figma.js';
 export * from './exports/formats.js';
 export * from './pipeline.js';
 export * from './drift.js';

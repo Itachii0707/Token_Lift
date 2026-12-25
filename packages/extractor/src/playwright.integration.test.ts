@@ -10,7 +10,6 @@ import {
   clusterColors,
   evaluateDomTokens,
   generateDesignSystemMarkdown,
-  generateFigmaPayload,
   observeBarTransitions,
   parseCssText,
   progressiveScrollAndObserve,
@@ -171,8 +170,6 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
 
     const md = generateDesignSystemMarkdown(tokens);
     expect(md).toContain('button (`:hover`)');
-    const figma = generateFigmaPayload(tokens, icons);
-    expect(figma.frames.length).toBeGreaterThan(0);
 
     await page.close();
   });

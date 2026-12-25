@@ -16,7 +16,6 @@ import {
   runExtractionPipeline,
   runManualHtmlPipeline,
   type ExtractionLivePreview,
-  type FigmaPayload,
   type SvgIcon,
   type TokensPayload,
   type ViewportKind,
@@ -44,7 +43,6 @@ export interface LocalExtractionRecord {
   live_preview?: ExtractionLivePreview;
   tokens: TokensPayload | null;
   markdown: string | null;
-  figma: FigmaPayload | null;
   icons: SvgIcon[] | null;
   is_public: boolean;
   pages_scanned?: number;
@@ -492,7 +490,6 @@ export async function runDirectExtraction(
     live_preview: undefined,
     tokens: existing?.tokens ?? null,
     markdown: existing?.markdown ?? null,
-    figma: existing?.figma ?? null,
     icons: existing?.icons ?? [],
     is_public: existing?.is_public ?? false,
     created_at: existing?.created_at || new Date().toISOString(),
@@ -586,7 +583,6 @@ export async function runDirectExtraction(
         title: result.tokens.meta.title || current.title,
         tokens: result.tokens,
         markdown: result.markdown,
-        figma: result.figma,
         icons: result.icons,
         signed_screenshot_url: desktopUrl,
         mobile_screenshot_url: mobileUrl,
@@ -649,7 +645,6 @@ export async function runManualExtraction(
     tablet_screenshot_url: null,
     tokens: result.tokens,
     markdown: result.markdown,
-    figma: result.figma,
     icons: result.icons,
     is_public: false,
     pages_scanned: 1,

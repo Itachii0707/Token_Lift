@@ -2,7 +2,6 @@ import { buildDesignFindings, buildWcagAudit } from './audit.js';
 import { extractBrandIdentity } from './brand.js';
 import { buildVisualAudit } from './visual-audit.js';
 import { classifyPageType } from './crawler.js';
-import { generateFigmaPayload } from './exports/figma.js';
 import { generateDesignSystemMarkdown } from './exports/markdown.js';
 import { generateDeveloperExports } from './exports/formats.js';
 import {
@@ -13,12 +12,11 @@ import {
 } from './playwright-runner.js';
 import { runSynthesisAndVision } from './synthesize.js';
 import { computeScreenshotMatch } from './screenshot-match.js';
-import type { BrowserExtractionOptions, FigmaPayload, SvgIcon, TokensPayload, ViewportKind } from './types.js';
+import type { BrowserExtractionOptions, SvgIcon, TokensPayload, ViewportKind } from './types.js';
 
 export interface ExtractionPipelineResult {
   tokens: TokensPayload;
   markdown: string;
-  figma: FigmaPayload;
   icons: SvgIcon[];
   desktopScreenshot?: Buffer;
   tabletScreenshot?: Buffer;
@@ -271,15 +269,13 @@ async function assemblePipelineResult(
     })),
   };
 
-  await onProgress?.('Generating Markdown & Figma artifacts', 92);
+  await onProgress?.('Generating Markdown artifacts', 92);
   const markdown = generateDesignSystemMarkdown(tokens);
-  const figma = generateFigmaPayload(tokens, capture.icons);
 
   await onProgress?.('Completed', 100);
   return {
     tokens,
     markdown,
-    figma,
     icons: capture.icons,
     desktopScreenshot: capture.desktopScreenshot,
     tabletScreenshot: capture.tabletScreenshot,
@@ -288,7 +284,7 @@ async function assemblePipelineResult(
 }
 
 /**
- * Orchestrates the complete 6-phase extraction pipeline from public URL to AI & Figma artifacts.
+ * Orchestrates the complete 6-phase extraction pipeline from public URL to AI artifacts.
  */
 export async function runExtractionPipeline(
   url: string,

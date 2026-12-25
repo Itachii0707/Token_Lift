@@ -130,7 +130,7 @@ Honest ceiling: literal 100% pixel‑identical rebuilds of dynamic sites are imp
       `signScreenshotUrl` and the Overview tablet toggle surfaces hosted captures.
       (Local direct path already supports tablet.)
 - [ ] Owner actions (from CONNECTOR_DEPLOYMENT_PLAN.md): Sentry DSN, custom SMTP/domain,
-      backup lifecycle rule, signed‑in B1 live check, Figma Desktop import check.
+      backup lifecycle rule, signed‑in B1 live check.
       **These still require the owner's accounts/dashboards — see checklist below.**
 - [x] Coverage ratchet (step): web thresholds 35/33/37/35 → **36/36/39/37**
       (measured 37.7/37.9/40.6/38.4 on 2026‑12‑25). Target 45/40/45/45 remains
@@ -144,9 +144,8 @@ Honest ceiling: literal 100% pixel‑identical rebuilds of dynamic sites are imp
 1. Supabase SQL Editor: run `drizzle/migrations/0006_tablet_screenshot.sql`.
 2. Redeploy/confirm worker picks up `tablet_screenshot_url` writes (CI green).
 3. Signed‑in B1 check: create a schedule + webhook on a hosted extraction (Phase 8 acceptance in CONNECTOR plan).
-4. Figma Desktop: import a fresh `figma-payload.json` (v1.2.0) and confirm collections/component sets render.
-5. Optional: Sentry project → `SENTRY_DSN` on Vercel + Railway; custom SMTP/domain; R2 bucket lifecycle expiry 60d.
-6. Tomorrow: Vercel Cron Jobs → confirm 03:00 `/api/cron/cleanup` succeeded.
+4. Optional: Sentry project → `SENTRY_DSN` on Vercel + Railway; custom SMTP/domain; R2 bucket lifecycle expiry 60d.
+5. Tomorrow: Vercel Cron Jobs → confirm 03:00 `/api/cron/cleanup` succeeded.
 
 ## Explicitly out of scope
 

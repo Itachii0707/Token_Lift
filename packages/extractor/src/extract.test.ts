@@ -17,7 +17,6 @@ import {
   generateComponentJsxSnippet,
   generateDesignSystemMarkdown,
   generateDeveloperExports,
-  generateFigmaPayload,
   generateOfficialDesignMd,
   generatePageSpecMarkdown,
   HEAVY_MEDIA_OR_3D_RE,
@@ -278,12 +277,6 @@ describe('Component parsing, SVG sanitization & exporters', () => {
     expect(md).toContain('AI 1-to-1 Rebuild Directive');
     expect(md).toContain('## 10. Per-Page Token Attribution');
     expect(md).toContain('### https://example.com/');
-
-    const figma = generateFigmaPayload(mockTokens, icons);
-    expect(figma.variables.filter((v) => v.type === 'COLOR')).toHaveLength(3);
-    expect(figma.variables.length).toBeGreaterThanOrEqual(3);
-    expect(figma.frames).toHaveLength(1);
-    expect(figma.icons).toHaveLength(1);
 
     const devExports = generateDeveloperExports(mockTokens);
     expect(devExports.tailwindV4Theme).toContain('@theme');
@@ -630,7 +623,7 @@ describe('Component parsing, SVG sanitization & exporters', () => {
     expect(md).toContain('[VARIABLE FONT]');
   });
 
-  it('computes WCAG contrast audit, CSS telemetry, linter findings, DTCG JSON, SKILL.md, and Figma v1.1 payload', () => {
+  it('computes WCAG contrast audit, CSS telemetry, linter findings, DTCG JSON, and SKILL.md', () => {
     const colors = clusterColors([
       { raw: '#faf9f5', context: 'background', weight: 10, sourcePage: 'https://example.com/' },
       { raw: '#171614', context: 'text', weight: 10, sourcePage: 'https://example.com/' },
@@ -728,11 +721,6 @@ describe('Component parsing, SVG sanitization & exporters', () => {
     expect(dtcg.motion['ease-1']?.$type).toBe('cubicBezier');
     expect(exports.agentSkillMarkdown).toContain('name: studio-test-design-system');
     expect(exports.evidenceJson).toContain('"wcagAudit"');
-
-    const figma = generateFigmaPayload(tokens, []);
-    expect(figma.schemaVersion).toBe('1.2.0');
-    expect(figma.variables.some((v) => v.type === 'FLOAT' && v.role === 'spacing')).toBe(true);
-    expect(figma.effectStyles?.[0]?.name).toBe('shadow-1');
 
     const md = generateDesignSystemMarkdown(tokens);
     expect(md).toContain('WCAG 2.2 Contrast Audit');

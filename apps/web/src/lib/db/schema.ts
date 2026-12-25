@@ -1,4 +1,4 @@
-import type { FigmaPayload, SvgIcon, TokensPayload, ViewportKind } from '@tokenlift/extractor/browser';
+import type { SvgIcon, TokensPayload, ViewportKind } from '@tokenlift/extractor/browser';
 import { boolean, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const profiles = pgTable('profiles', {
@@ -21,7 +21,6 @@ export const extractions = pgTable('extractions', {
   screenshotUrl: text('screenshot_url'),
   tokens: jsonb('tokens').$type<TokensPayload | null>(),
   markdown: text('markdown'),
-  figma: jsonb('figma').$type<FigmaPayload | null>(),
   icons: jsonb('icons').$type<SvgIcon[] | null>(),
   pagesScanned: jsonb('pages_scanned').$type<string[]>().notNull().default([]),
   isPublic: boolean('is_public').notNull().default(false),

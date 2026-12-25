@@ -43,7 +43,7 @@ export default function OpenGraphImage() {
             Reverse-engineer any live website into design.md
           </div>
           <div style={{ fontSize: '26px', lineHeight: 1.4, fontFamily: 'sans-serif', color: '#57534e' }}>
-            OKLCH palettes · Typography scales · Scroll &amp; WAAPI telemetry · Tailwind v4 · Figma Starter
+            OKLCH palettes · Typography scales · Scroll &amp; WAAPI telemetry · Tailwind v4 · Developer exports
           </div>
         </div>
 

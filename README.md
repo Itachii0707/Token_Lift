@@ -1,6 +1,6 @@
 # Tokenlift
 
-Automated Design System & Motion Reverse-Engineering Engine. Extracts OKLCH palettes, WCAG 2.2 AA/AAA contrast audits, Project Wallace CSS telemetry, typography scales, spacing grids, `:hover`/`:focus` deltas, Top/Bottom Bar scroll transitions, SVGs, and component blueprints from any live website into AI-ready `design.md`, `SKILL.md`, W3C DTCG (`tokens.dtcg.json`), Tailwind v4, shadcn/ui, Style Dictionary, and Figma variables.
+Automated Design System & Motion Reverse-Engineering Engine. Extracts OKLCH palettes, WCAG 2.2 AA/AAA contrast audits, Project Wallace CSS telemetry, typography scales, spacing grids, `:hover`/`:focus` deltas, Top/Bottom Bar scroll transitions, SVGs, and component blueprints from any live website into AI-ready `design.md`, `SKILL.md`, W3C DTCG (`tokens.dtcg.json`), Tailwind v4, shadcn/ui, Style Dictionary.
 
 ---
 
@@ -18,18 +18,6 @@ npm run dev       # Starts web app on http://localhost:3000
 - **Database:** Built-in SQLite (`.data/tokenlift.db`, WAL mode) + JSON mirror cache. Override the data directory with `TOKENLIFT_DATA_DIR`.
 - **LLM Synthesis:** Deterministic by default. Optional tiers are `GEMINI_API_KEY` / `OPENAI_API_KEY` (explicit keys), local Ollama (auto-discovered on your machine), and the free Pollinations endpoint **only when `FREE_LLM_ENABLED=true`** is set explicitly. Scraped data never goes to a third-party LLM without that opt-in.
 - **UI language:** English only for now (i18n is a deliberate future decision; extraction `locale` controls the *target browser* locale, not the UI language).
-
----
-
-## Figma Free Starter Tier Workflow (No Figma OAuth Required)
-
-Users import directly into their **own Figma Starter (Free) Drafts** without granting Tokenlift OAuth access:
-
-1. Extract any website and open the **Figma** tab -> click **Download Figma Plugin (.zip)** and **Download figma-payload.json**.
-2. In Figma Desktop (free app), open any Drafts file -> **Plugins -> Development -> Import plugin from manifest...** -> pick `manifest.json`.
-3. Upload or paste `figma-payload.json` into **Tokenlift Importer** to create variables, Swatch Boards, Text Styles, Shadow Effect Styles, Auto-Layout frames, component state sets, and SVG Vector Icons.
-
-Figma payload schema `1.2.0` adds optional `variableCollections` (Light + Dark when dark-mode overrides were observed) and `componentSets` (from the component state matrix). Older `1.0.0` / `1.1.0` payloads still import unchanged.
 
 ---
 

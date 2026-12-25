@@ -1,5 +1,5 @@
 
-import { Code2, Layers, MonitorSmartphone, ShieldCheck, Wind, Figma } from 'lucide-react';
+import { Braces, Code2, Layers, MonitorSmartphone, ShieldCheck, Wind } from 'lucide-react';
 import { CardFeature } from '@/components/ui/card-feature';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 
@@ -30,9 +30,9 @@ const FEATURES = [
     description: 'AA/AAA contrast ratio checking for every color pair with actionable remediation suggestions.',
   },
   {
-    icon: <Figma className="size-5" aria-hidden="true" />,
-    title: 'Figma Starter Ready',
-    description: 'Export variables, text styles, shadow styles, and SVG vectors — no Figma OAuth required, works on free Starter tier.',
+    icon: <Braces className="size-5" aria-hidden="true" />,
+    title: 'Developer Exports Ready',
+    description: 'W3C DTCG, Tailwind v4, shadcn/ui, and Style Dictionary exports — ready to drop into any codebase.',
   },
 ];
 

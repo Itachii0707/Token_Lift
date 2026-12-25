@@ -57,7 +57,6 @@ export function ShowcaseSwitcher() {
               headingLevel="h2"
               tokens={current.tokens}
               markdown={current.markdown}
-              figma={current.figma}
               icons={current.icons}
               canShare={false}
             />

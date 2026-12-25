@@ -10,10 +10,10 @@ const GUARANTEES = [
     scope: 'packages/extractor/src/audit.ts',
   },
   {
-    title: 'Free Figma Starter Drafts Bridge',
-    detail: 'Generates single-mode Variable collections, Text Styles, Shadow Effects, and SVG layers with zero Figma OAuth or paid seats required.',
-    tag: 'Figma Plugin ZIP',
-    scope: 'apps/web/public/figma-plugin',
+    title: 'Scheduled Drift Watch & Webhooks',
+    detail: 'Recurring re-scans with drift scores and version snapshots, plus HMAC-signed webhook notifications on completion or failure.',
+    tag: 'Automation',
+    scope: 'apps/web/src/lib/automation-store.ts',
   },
   {
     title: 'Scroll Bar & Interaction Choreography',

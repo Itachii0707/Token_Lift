@@ -3,7 +3,6 @@
 import type {
   ExtractionLivePreview,
   ExtractionProgressEvent,
-  FigmaPayload,
   SvgIcon,
   TokensPayload,
 } from '@tokenlift/extractor/browser';
@@ -42,7 +41,6 @@ export interface ExtractionRecord {
   live_preview?: ExtractionLivePreview;
   tokens: TokensPayload | null;
   markdown: string | null;
-  figma: FigmaPayload | null;
   icons: SvgIcon[] | null;
   is_public: boolean;
 }
@@ -55,7 +53,7 @@ const PIPELINE_STEPS = [
   { label: 'Extracting computed tokens & interactions', threshold: 62 },
   { label: 'Inspecting mobile viewport & responsive layout', threshold: 76 },
   { label: 'Synthesizing design rules & screenshot analysis', threshold: 88 },
-  { label: 'Generating Markdown & Figma artifacts', threshold: 96 },
+  { label: 'Generating Markdown artifacts', threshold: 96 },
 ];
 
 export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord }) {
@@ -163,7 +161,7 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
   };
 
   const isTerminal =
-    (record.status === 'done' && Boolean(record.tokens && record.markdown && record.figma)) ||
+    (record.status === 'done' && Boolean(record.tokens && record.markdown)) ||
     record.status === 'failed';
 
   useEffect(() => {
@@ -275,7 +273,7 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
     };
   }, [record.id, record.status, isTerminal, router]);
 
-  if (record.status === 'done' && record.tokens && record.markdown && record.figma) {
+  if (record.status === 'done' && record.tokens && record.markdown) {
     const canRescan = !record.id.startsWith('ext_demo_') && !record.id.startsWith('preset-');
     return (
       <div className="space-y-4">
@@ -289,7 +287,6 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
           extractionId={record.id}
           tokens={record.tokens}
           markdown={record.markdown}
-          figma={record.figma}
           icons={record.icons ?? []}
           screenshotUrl={record.signed_screenshot_url}
           mobileScreenshotUrl={record.mobile_screenshot_url ?? null}

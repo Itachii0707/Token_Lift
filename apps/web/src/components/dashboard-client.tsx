@@ -560,7 +560,7 @@ export function DashboardClient({
               <p className="font-display text-2xl text-foreground">No extractions yet</p>
               <p className="text-sm text-muted-foreground text-pretty max-w-md mx-auto">
                 Paste any public website URL above—or prefill a reference site below—to generate your
-                first <code className="font-mono text-foreground">design.md</code> and Figma bundle.
+                first <code className="font-mono text-foreground">design.md</code> and token bundle.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">

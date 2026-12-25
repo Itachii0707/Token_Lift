@@ -19,7 +19,7 @@ const FAQS = [
   {
     question: 'What outputs do I get from an extraction?',
     answer:
-      'A complete design-system bundle: design.md (with a grounding lint against measured tokens), W3C DTCG tokens, Tailwind v4 and shadcn/ui themes, Style Dictionary JSON, a Figma variables payload (schema 1.2.0) with component state sets, WCAG audit, motion specs, and up to five downloadable formats.',
+      'A complete design-system bundle: design.md (with a grounding lint against measured tokens), W3C DTCG tokens, Tailwind v4 and shadcn/ui themes, Style Dictionary JSON, WCAG audit, motion specs, and up to five downloadable formats.',
   },
   {
     question: 'Which websites can TokenLift extract?',

@@ -3,7 +3,6 @@ import { computeDriftScore, checkOffTokens } from './drift.js';
 import { lintDesignMd } from './design-md-lint.js';
 import { generateOfficialDesignMd } from './exports/markdown.js';
 import { generateDeveloperExports } from './exports/formats.js';
-import { generateFigmaPayload } from './exports/figma.js';
 import type { TokensPayload } from './types.js';
 
 function makeTokens(overrides: Partial<TokensPayload> = {}): TokensPayload {
@@ -138,45 +137,5 @@ describe('token drift + CIEDE2000 off-token checks', () => {
     const accentMiss = off.find((o) => o.hex.toLowerCase() === '#171614');
     expect(accentMiss?.nearestHex).toBe('#e85527');
     expect(accentMiss?.deltaE).toBeGreaterThan(0);
-  });
-});
-
-describe('Figma payload v1.2 additions', () => {
-  it('publishes light + dark variable collections and component state sets', () => {
-    const tokens = makeTokens({
-      darkModeColors: [
-        { name: 'surface-primary', role: 'surface-primary', hex: '#171614', hsl: '', oklch: '', usageCount: 1, contexts: ['background'], confidence: 0.9, evidenceKind: 'computed' },
-      ],
-      componentStateMatrix: [
-        {
-          elementType: 'button',
-          selectorHint: 'button.cta',
-          states: {
-            default: { color: '#171614' },
-            hover: { color: '#e85527' },
-            active: { color: '#171614' },
-            focus: { color: '#e85527' },
-          },
-        },
-      ],
-      synthesis: { ...makeTokens().synthesis },
-    });
-    const figma = generateFigmaPayload(tokens, []);
-    expect(figma.schemaVersion).toBe('1.2.0');
-    expect(figma.variables.length).toBeGreaterThan(0);
-    expect(figma.variableCollections).toHaveLength(2);
-    expect(figma.variableCollections?.map((c) => c.mode)).toEqual(['light', 'dark']);
-    expect(figma.variableCollections?.[1]?.variables[0]?.hex).toBe('#171614');
-    expect(figma.componentSets).toHaveLength(1);
-    expect(figma.componentSets?.[0]?.states).toEqual(['default', 'hover', 'active', 'focus']);
-    expect(figma.capabilities?.darkMode).toBe(true);
-    expect(figma.capabilities?.componentStates).toBe(true);
-  });
-
-  it('keeps a single light collection when no dark overrides are observed', () => {
-    const figma = generateFigmaPayload(makeTokens(), []);
-    expect(figma.variableCollections).toHaveLength(1);
-    expect(figma.componentSets).toHaveLength(0);
-    expect(figma.capabilities?.darkMode).toBe(false);
   });
 });

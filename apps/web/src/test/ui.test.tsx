@@ -21,7 +21,7 @@ import {
   verifySessionCookie,
   verifyWorkspaceRestoreToken,
 } from '@/lib/session-crypto';
-import { SHOWCASE_FIGMA, SHOWCASE_ICONS, SHOWCASE_MARKDOWN, SHOWCASE_TOKENS } from '@/lib/showcase';
+import { SHOWCASE_ICONS, SHOWCASE_MARKDOWN, SHOWCASE_TOKENS } from '@/lib/showcase';
 
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
@@ -85,12 +85,11 @@ describe('Tokenlift UI components', () => {
     expect(screen.getByRole('link', { name: /Extract a website/i }).getAttribute('href')).toBe('/dashboard');
   });
 
-  it('switches tabs in ResultView across Overview, Telemetry & Audit, Style guide, Exports, Markdown, and Figma', () => {
+  it('switches tabs in ResultView across Overview, Telemetry & Audit, Style guide, Exports, and Markdown', () => {
     render(
       <ResultView
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
       />
     );
@@ -104,8 +103,8 @@ describe('Tokenlift UI components', () => {
     expect(screen.getByText('Quality Findings & Linter')).toBeTruthy();
 
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Telemetry & Audit' }), { key: 'End' });
-    expect(screen.getByText('Tokenlift Figma Plugin')).toBeTruthy();
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Figma' }), { key: 'Home' });
+    expect(screen.getByText(/design\.md \(AI Website Rebuild Spec\)/)).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'design.md' }), { key: 'Home' });
     expect(screen.getByText('Design Philosophy')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Style guide' }));
@@ -119,10 +118,6 @@ describe('Tokenlift UI components', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'design.md' }));
     expect(screen.getByText(/design\.md \(AI Website Rebuild Spec\)/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Figma' }));
-    expect(screen.getByText('Tokenlift Figma Plugin')).toBeTruthy();
-    expect(screen.getByText('Free Starter Plan Ready · No Login')).toBeTruthy();
-    expect(screen.getByText('Download Figma Plugin (.zip)')).toBeTruthy();
   });
 
   it('filters colors and components by source page in ResultView', () => {
@@ -130,7 +125,6 @@ describe('Tokenlift UI components', () => {
       <ResultView
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
       />
     );
@@ -256,7 +250,6 @@ describe('Tokenlift UI components', () => {
       <ResultView
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
       />
     );
@@ -350,7 +343,6 @@ describe('Tokenlift UI components', () => {
             signed_screenshot_url: null,
             tokens: SHOWCASE_TOKENS,
             markdown: SHOWCASE_MARKDOWN,
-            figma: SHOWCASE_FIGMA,
             icons: SHOWCASE_ICONS,
             is_public: true,
           },
@@ -372,7 +364,6 @@ describe('Tokenlift UI components', () => {
           signed_screenshot_url: null,
           tokens: null,
           markdown: null,
-          figma: null,
           icons: null,
           is_public: true,
         }}
@@ -475,7 +466,6 @@ describe('Tokenlift UI components', () => {
           },
           tokens: null,
           markdown: null,
-          figma: null,
           icons: null,
           is_public: false,
         }}
@@ -501,7 +491,6 @@ describe('Tokenlift UI components', () => {
           signed_screenshot_url: null,
           tokens: null,
           markdown: null,
-          figma: null,
           icons: null,
           is_public: false,
         }}
@@ -550,7 +539,6 @@ describe('Tokenlift UI components', () => {
         extractionId="ext_demo_linear"
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
         isPublic
         onRescan={onRescan}
@@ -570,7 +558,7 @@ describe('Tokenlift UI components', () => {
     expect(screen.getByRole('button', { name: 'skill.md' })).toBeTruthy();
   });
 
-  it('surfaces DESIGN.md grounding lint results and Figma v1.2 payload additions', () => {
+  it('surfaces DESIGN.md grounding lint results', () => {
     const lintedTokens = {
       ...SHOWCASE_TOKENS,
       designMdLint: {
@@ -586,20 +574,10 @@ describe('Tokenlift UI components', () => {
         ],
       },
     };
-    const figmaV2 = {
-      ...SHOWCASE_FIGMA,
-      schemaVersion: '1.2.0' as const,
-      variableCollections: [
-        { name: 'Fixture / Light', mode: 'light' as const, variables: SHOWCASE_FIGMA.variables },
-        { name: 'Fixture / Dark', mode: 'dark' as const, variables: [] },
-      ],
-      componentSets: [{ name: 'button · .cta', kind: 'button', states: ['default', 'hover', 'focus'] }],
-    };
     render(
       <ResultView
         tokens={lintedTokens}
         markdown={SHOWCASE_MARKDOWN}
-        figma={figmaV2}
         icons={SHOWCASE_ICONS}
       />
     );
@@ -610,10 +588,6 @@ describe('Tokenlift UI components', () => {
     expect(screen.getAllByText(/95\/100/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/not present in measured typography scale/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Figma' }));
-    expect(screen.getByText(/Payload summary \(1\.2\.0\)/)).toBeTruthy();
-    expect(screen.getByText(/2 variable collections \(light \+ dark\)/)).toBeTruthy();
-    expect(screen.getByText(/1 component state sets/)).toBeTruthy();
   });
 
   it('Fidelity-2: confidence strip shows palette match, measured pairs, and lint score', () => {
@@ -634,7 +608,6 @@ describe('Tokenlift UI components', () => {
       <ResultView
         tokens={confidentTokens}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
       />
     );
@@ -650,7 +623,6 @@ describe('Tokenlift UI components', () => {
       <ResultView
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
         screenshotUrl="/api/extractions/ext_test/screenshot"
       />
@@ -677,7 +649,6 @@ describe('Tokenlift UI components', () => {
       <ResultView
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
         screenshotUrl="/api/extractions/ext_test/screenshot"
         tabletScreenshotUrl="/api/extractions/ext_test/screenshot?kind=tablet"
@@ -693,7 +664,6 @@ describe('Tokenlift UI components', () => {
       <ResultView
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
       />
     );
@@ -720,7 +690,6 @@ describe('Tokenlift UI components', () => {
       <ResultView
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
       />
     );
@@ -769,7 +738,6 @@ describe('Tokenlift UI components', () => {
       <ResultView
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
       />
     );
@@ -787,7 +755,6 @@ describe('Tokenlift UI components', () => {
       <ResultView
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
       />
     );

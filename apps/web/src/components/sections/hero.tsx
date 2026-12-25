@@ -198,7 +198,7 @@ export function Hero({
               Tokenlift inspects live DOM styles, OKLCH palettes, typography scales, Top &
               Bottom bar scroll transitions, and component anatomy — outputting an AI-ready{' '}
               <code className="font-mono text-foreground">design.md</code>, Tailwind v4 theme,
-              shadcn/ui variables, and a free-tier Figma payload.
+              shadcn/ui variables.
             </motion.p>
 
             <motion.div
@@ -513,7 +513,7 @@ export function Hero({
                   <span className="truncate">
                     <span className="text-foreground font-medium">Type:</span> {specimen.typeSummary}
                   </span>
-                  <span className="text-accent shrink-0 tabular-nums">DTCG · Figma</span>
+                  <span className="text-accent shrink-0 tabular-nums">DTCG · WCAG</span>
                 </motion.div>
               </div>
             </div>

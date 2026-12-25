@@ -16,18 +16,18 @@ export const metadata: Metadata = {
     template: '%s · Tokenlift',
   },
   description:
-    'Extract OKLCH color palettes, typography scales, scroll bar transitions, WCAG contrast audits, and component blueprints from any live website into design.md, Tailwind v4, shadcn, and Figma.',
+    'Extract OKLCH color palettes, typography scales, scroll bar transitions, WCAG contrast audits, and component blueprints from any live website into design.md, Tailwind v4, and shadcn/ui.',
   openGraph: {
     title: 'Tokenlift — Automated Design System Extraction Engine',
     description:
-      'Reverse-engineer any live website into AI-ready design.md, Tailwind v4 @theme, W3C DTCG tokens, and Figma variables.',
+      'Reverse-engineer any live website into AI-ready design.md, Tailwind v4 @theme, and W3C DTCG tokens.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Tokenlift — Design & Motion Spec Engine',
     description:
-      'Inspect live DOM styles, OKLCH palettes, typography scales, and motion curves into design.md & Figma.',
+      'Inspect live DOM styles, OKLCH palettes, typography scales, and motion curves into design.md.',
   },
 };
 

@@ -211,7 +211,7 @@ Set **exactly** these names (generate secrets locally, never reuse across enviro
 - [x] `GET /api/health` → 200, `status:"ok"`, `authMode:"supabase"`, `storage:"supabase+sqlite"`, `queueMode:"bullmq-redis"`, `llmMode:"deterministic"`
 - [x] `GET /api/ready` → 200 `ready:true`; `GET /api/openapi` → `openapi:"3.1.0"`
 - [x] Unauthenticated `POST /api/extractions` (Supabase mode) → **401**
-- [x] Signed-up user: live extraction of `https://example.com` → `done`, tokens + `design.md` + Figma `1.2.0` payload + signed screenshot present
+- [x] Signed-up user: live extraction of `https://example.com` → `done`, tokens + `design.md` + signed screenshot present
 - [x] SSE progress streams (`200 text/event-stream`, live events from Railway worker via Redis pub/sub)
 - [x] Share toggle → public `/s/<id>` renders spec (`200`), private `/s/<id>` renders not-found (`notFound()`) without leaking data
 - [x] Webhook/SSRF: `GET /api/webhooks` & `GET /api/schedules` `200`, `POST /api/webhooks` with `127.0.0.1` rejected `400` (HMAC signing verified in unit tests)

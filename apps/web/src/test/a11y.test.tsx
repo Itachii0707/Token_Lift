@@ -3,7 +3,7 @@ import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Hero } from '@/components/sections/hero';
 import { ResultView } from '@/components/result-view';
-import { SHOWCASE_FIGMA, SHOWCASE_ICONS, SHOWCASE_MARKDOWN, SHOWCASE_TOKENS } from '@/lib/showcase';
+import { SHOWCASE_ICONS, SHOWCASE_MARKDOWN, SHOWCASE_TOKENS } from '@/lib/showcase';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -50,13 +50,12 @@ describe('accessibility regression gate', () => {
       <ResultView
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
       />
     );
     const tablist = screen.getByRole('tablist', { name: 'Extraction views' });
     const tabs = within(tablist).getAllByRole('tab');
-    expect(tabs.length).toBeGreaterThanOrEqual(6);
+    expect(tabs.length).toBeGreaterThanOrEqual(5);
 
     const selected = tabs.find((t) => t.getAttribute('aria-selected') === 'true');
     expect(selected).toBeTruthy();
@@ -82,7 +81,6 @@ describe('accessibility regression gate', () => {
       <ResultView
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
       />
     );
@@ -105,7 +103,6 @@ describe('accessibility regression gate', () => {
         extractionId="ext_demo_linear"
         tokens={SHOWCASE_TOKENS}
         markdown={SHOWCASE_MARKDOWN}
-        figma={SHOWCASE_FIGMA}
         icons={SHOWCASE_ICONS}
         onRescan={vi.fn()}
       />

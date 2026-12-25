@@ -200,13 +200,6 @@ export function getOpenApiDocument() {
           responses: { 200: { description: 'application/zip' } },
         },
       },
-      '/api/figma-plugin': {
-        get: {
-          tags: ['Exports'],
-          summary: 'Download the Figma importer plugin (.zip)',
-          responses: { 200: { description: 'application/zip' } },
-        },
-      },
       '/api/schedules': {
         get: {
           tags: ['Automation'],
