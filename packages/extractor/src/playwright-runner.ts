@@ -291,7 +291,7 @@ export async function stripNoiseElements(page: Page): Promise<void> {
 
 export async function progressiveScrollAndObserve(page: Page): Promise<ScrollBehaviorToken> {
   return page.evaluate(async () => {
-    const docHeight = Math.min(document.documentElement.scrollHeight, 12000);
+    const docHeight = Math.min(document.documentElement.scrollHeight, 16000);
     const step = Math.max(400, Math.floor(window.innerHeight * 0.75));
     const observedProperties = new Set<string>();
     let scrollRevealCount = 0;
@@ -327,6 +327,14 @@ export async function progressiveScrollAndObserve(page: Page): Promise<ScrollBeh
       }
       prevStyles = nextStyles;
     }
+
+    // Dwell at the bottom so scroll-triggered lazy content can load/paint, then
+    // wait for late webfonts before the caller screenshots or evaluates tokens.
+    await new Promise((r) => setTimeout(r, 250));
+    await Promise.race([
+      document.fonts?.ready ?? Promise.resolve(),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]);
 
     const postHeaderPos = header ? getComputedStyle(header).position : '';
     const stickyHeader =
@@ -633,6 +641,21 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       if (tag === 'svg') {
         if (cs.fill && cs.fill !== 'none') colorSamples.push({ raw: cs.fill, context: 'svg', weight: 1, selectorHint: hint, evidenceKind: 'computed' });
         if (cs.stroke && cs.stroke !== 'none') colorSamples.push({ raw: cs.stroke, context: 'svg', weight: 1, selectorHint: hint, evidenceKind: 'computed' });
+      }
+
+      // Pseudo-element colours (generated icon glyphs, decorative bars, bullets):
+      // ::before/::after with real content contribute their computed colours.
+      for (const pseudo of ['::before', '::after'] as const) {
+        const pcs = getComputedStyle(el, pseudo);
+        const content = pcs.content;
+        if (!content || content === 'none' || content === 'normal') continue;
+        if (pcs.color) {
+          colorSamples.push({ raw: pcs.color, context: 'text', weight: 1, selectorHint: `${hint}${pseudo}`, evidenceKind: 'computed' });
+        }
+        const pseudoBg = resolveCssColor(pcs.backgroundColor);
+        if (pseudoBg && pseudoBg.alpha > 0) {
+          colorSamples.push({ raw: pcs.backgroundColor, context: 'background', weight: 1, selectorHint: `${hint}${pseudo}`, evidenceKind: 'computed' });
+        }
       }
 
       // Real rendered foreground/background contrast pair for text-bearing elements.

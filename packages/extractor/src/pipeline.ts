@@ -12,6 +12,7 @@ import {
   type ProgressCallback,
 } from './playwright-runner.js';
 import { runSynthesisAndVision } from './synthesize.js';
+import { computeScreenshotMatch } from './screenshot-match.js';
 import type { BrowserExtractionOptions, FigmaPayload, SvgIcon, TokensPayload, ViewportKind } from './types.js';
 
 export interface ExtractionPipelineResult {
@@ -182,7 +183,14 @@ async function assemblePipelineResult(
     synthesis,
   };
 
-  tokens.visualAudit = buildVisualAudit(tokens, Boolean(capture.desktopScreenshot || capture.mobileScreenshot));
+  const screenshotMatch = capture.desktopScreenshot
+    ? computeScreenshotMatch(capture.desktopScreenshot, tokens.colors.map((c) => c.hex))
+    : null;
+  tokens.visualAudit = buildVisualAudit(
+    tokens,
+    Boolean(capture.desktopScreenshot || capture.mobileScreenshot),
+    screenshotMatch
+  );
   tokens.designMdLint = generateDeveloperExports(tokens).designMdLint;
   tokens.brand = extractBrandIdentity(capture.html ?? '', capture.finalUrl, tokens.colors);
 

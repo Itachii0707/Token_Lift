@@ -199,7 +199,7 @@ These need account access only the repo owner has; listed so nothing is missed:
 
 ## Implementation status — 2026-12-24
 
-Implemented and verified locally (typecheck / 118 tests / build / accuracy 7/7 / lint / coverage / Playwright 3/3 / live API smoke):
+Implemented and verified locally (typecheck / 129 tests / build / accuracy 7/7 / lint / coverage / Playwright 3/3 / live API smoke):
 
 - **A1** worker `node:test` suite (10 tests) ✅
 - **A2** worker JSON logger + Sentry-envelope `reportError`; web logger wired
@@ -243,3 +243,10 @@ Implemented and verified locally (typecheck / 118 tests / build / accuracy 7/7 /
 - **G** CI green on `a042698`; local live smoke passed (health/ready, manual
   extraction end-to-end, cron 401→200 with backup) ✅; Supabase `0002`+`0003`
   apply, Vercel secrets, and Figma Desktop import remain owner-gated ⚠️
+- **Fidelity‑1 (backend)** ✅ scroll‑through settle (16k cap, bottom dwell +
+  fonts‑ready wait), `::before/::after` pseudo‑element colour sampling
+  (browser‑tested), screenshot palette‑match metric (PNG ΔE≤8 coverage) wired
+  into `visualAudit` (`screenshotMatchPct`), depth guard on all cheerio parses.
+  Folder cleanup: deleted 6 unreferenced one‑off QA scripts, the superseded
+  `WHOLE_WEBSITE_EXTRACTION_ENHANCEMENTS.md`, stale test‑results/coverage/
+  tsbuildinfo, and the older of two local backup snapshots.

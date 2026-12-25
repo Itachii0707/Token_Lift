@@ -109,7 +109,7 @@ npm run accuracy-report   # 7 deterministic fixtures: observed %, determinism, W
 
 ```bash
 npm run typecheck   # builds the extractor first so fresh clones work
-npm test            # web + worker + extractor + cli + mcp (118 tests incl. axe-core a11y gate)
+npm test            # web + worker + extractor + cli + mcp (129 tests incl. axe-core a11y gate)
 npm run build
 npm run accuracy-report
 npm run lint --workspace=@tokenlift/web   # ESLint (Next core-web-vitals + typescript)

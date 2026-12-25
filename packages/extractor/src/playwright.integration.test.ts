@@ -304,4 +304,19 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
     expect(contrastSamples.some((s) => s.state === 'hover')).toBe(true);
     await page.close();
   });
+
+  it('samples ::before/::after pseudo-element colours as computed tokens', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.setContent(`<!doctype html><html><head><style>
+      body { background: #ffffff; color: #111111; }
+      .cta::before { content: ""; display: inline-block; width: 10px; height: 10px; background-color: rgb(34, 197, 94); }
+      .note::after { content: "!"; color: rgb(18, 52, 86); }
+    </style></head><body><button class="cta">Go</button><p class="note">Read</p></body></html>`, { waitUntil: 'load' });
+    const dom = await evaluateDomTokens(page);
+    const raws = dom.colorSamples.map((s) => s.raw.replace(/\s+/g, '')).join(' ');
+    expect(raws).toContain('34,197,94');
+    expect(raws).toContain('18,52,86');
+    expect(dom.colorSamples.some((s) => /::before|::after/.test(s.selectorHint))).toBe(true);
+    await page.close();
+  });
 });

@@ -11,6 +11,9 @@ export interface VisualAuditResult {
   coveragePct: number;
   gaps: VisualAuditGap[];
   notes: string[];
+  /** Screenshot palette fidelity (% sampled pixels within ΔE≤8 of a captured token). */
+  screenshotMatchPct?: number;
+  screenshotSamples?: number;
 }
 
 /**
@@ -19,7 +22,8 @@ export interface VisualAuditResult {
  */
 export function buildVisualAudit(
   tokens: TokensPayload,
-  screenshotAvailable = false
+  screenshotAvailable = false,
+  screenshotMatch?: { matchPct: number; samples: number } | null
 ): VisualAuditResult {
   const gaps: VisualAuditGap[] = [];
   const notes: string[] = [];
@@ -115,9 +119,18 @@ export function buildVisualAudit(
     }
   }
 
+  if (screenshotMatch) {
+    notes.push(
+      `Screenshot palette match: ${screenshotMatch.matchPct}% of ${screenshotMatch.samples} sampled pixels within ΔE≤8 of a captured token.`
+    );
+  }
+
   return {
     coveragePct: checks > 0 ? Math.round((corroborated / checks) * 100) : 100,
     gaps,
     notes,
+    ...(screenshotMatch
+      ? { screenshotMatchPct: screenshotMatch.matchPct, screenshotSamples: screenshotMatch.samples }
+      : {}),
   };
 }

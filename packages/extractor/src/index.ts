@@ -16,4 +16,5 @@ export * from './pipeline.js';
 export * from './drift.js';
 export * from './brand.js';
 export * from './visual-audit.js';
+export * from './screenshot-match.js';
 export * from './design-md-lint.js';
