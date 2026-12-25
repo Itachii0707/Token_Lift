@@ -42,6 +42,7 @@ export function DashboardClient({
   const [batchText, setBatchText] = useState('');
   const [desktop, setDesktop] = useState(true);
   const [mobile, setMobile] = useState(false);
+  const [tablet, setTablet] = useState(false);
   const [maxPages, setMaxPages] = useState<1 | 2 | 5 | 10>(5);
   const [safeMode, setSafeMode] = useState(false);
   const [sitemap, setSitemap] = useState(false);
@@ -91,9 +92,10 @@ export function DashboardClient({
     setError(null);
     const viewports: ViewportKind[] = [];
     if (desktop) viewports.push('desktop');
+    if (tablet) viewports.push('tablet');
     if (mobile) viewports.push('mobile');
     if (viewports.length === 0) {
-      setError('Select at least one viewport (Desktop or Mobile).');
+      setError('Select at least one viewport (Desktop, Tablet, or Mobile).');
       return;
     }
 
@@ -345,6 +347,15 @@ export function DashboardClient({
                   className="accent-[var(--accent)]"
                 />
                 Mobile (390×844)
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={tablet}
+                  onChange={(e) => setTablet(e.target.checked)}
+                  className="accent-[var(--accent)]"
+                />
+                Tablet (768×1024)
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer" title="Skip heavy third-party media & force fast settle">
                 <input

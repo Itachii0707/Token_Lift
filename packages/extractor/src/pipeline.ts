@@ -21,6 +21,7 @@ export interface ExtractionPipelineResult {
   figma: FigmaPayload;
   icons: SvgIcon[];
   desktopScreenshot?: Buffer;
+  tabletScreenshot?: Buffer;
   mobileScreenshot?: Buffer;
 }
 
@@ -171,12 +172,17 @@ async function assemblePipelineResult(
     responsiveMap: {
       viewports,
       overrides: capture.typeScale
-        .filter((t) => t.mobileFontSizePx && t.mobileFontSizePx !== t.fontSizePx)
+        .filter(
+          (t) =>
+            (t.mobileFontSizePx && t.mobileFontSizePx !== t.fontSizePx) ||
+            (t.tabletFontSizePx && t.tabletFontSizePx !== t.fontSizePx)
+        )
         .map((t) => ({
           role: t.role,
           property: 'fontSize',
           desktop: `${t.fontSizePx}px`,
-          mobile: `${t.mobileFontSizePx}px`,
+          mobile: `${t.mobileFontSizePx ?? t.fontSizePx}px`,
+          ...(t.tabletFontSizePx ? { tablet: `${t.tabletFontSizePx}px` } : {}),
         })),
     },
     images: capture.images,
@@ -185,9 +191,17 @@ async function assemblePipelineResult(
   };
 
   const matchSource = capture.desktopFullPageScreenshot ?? capture.desktopScreenshot;
-  const screenshotMatch = matchSource
+  const baseMatch = matchSource
     ? computeScreenshotMatch(matchSource, tokens.colors.map((c) => c.hex))
     : null;
+  const screenshotMatch =
+    baseMatch || capture.previewSimilarityPct != null
+      ? {
+          matchPct: baseMatch?.matchPct ?? 0,
+          samples: baseMatch?.samples ?? 0,
+          previewSimilarityPct: capture.previewSimilarityPct,
+        }
+      : null;
   tokens.visualAudit = buildVisualAudit(
     tokens,
     Boolean(capture.desktopScreenshot || capture.mobileScreenshot),
@@ -246,6 +260,7 @@ async function assemblePipelineResult(
     figma,
     icons: capture.icons,
     desktopScreenshot: capture.desktopScreenshot,
+    tabletScreenshot: capture.tabletScreenshot,
     mobileScreenshot: capture.mobileScreenshot,
   };
 }

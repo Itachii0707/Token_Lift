@@ -66,3 +66,41 @@ export function computeScreenshotMatch(
     return null;
   }
 }
+
+/**
+ * Pixel similarity between two same-dimension screenshots: percentage of
+ * sampled pixel pairs within ΔE≤8. Used for preview-vs-original similarity.
+ * Returns null when dimensions differ or either buffer is undecodable.
+ */
+export function computeImageSimilarity(a: Buffer, b: Buffer): number | null {
+  try {
+    if (!a?.length || !b?.length) return null;
+    const pngA = PNG.sync.read(Buffer.from(a));
+    const pngB = PNG.sync.read(Buffer.from(b));
+    if (pngA.width !== pngB.width || pngA.height !== pngB.height) return null;
+    const totalPixels = pngA.width * pngA.height;
+    if (!totalPixels) return null;
+    const step = Math.max(1, Math.floor(totalPixels / MAX_SAMPLES));
+    let samples = 0;
+    let covered = 0;
+    for (let i = 0; i < totalPixels; i += step) {
+      const offset = i * 4;
+      if (pngA.data[offset + 3] < 10 || pngB.data[offset + 3] < 10) continue;
+      samples += 1;
+      const hexA = `#${pngA.data[offset].toString(16).padStart(2, '0')}${pngA.data[offset + 1]
+        .toString(16)
+        .padStart(2, '0')}${pngA.data[offset + 2].toString(16).padStart(2, '0')}`;
+      const hexB = `#${pngB.data[offset].toString(16).padStart(2, '0')}${pngB.data[offset + 1]
+        .toString(16)
+        .padStart(2, '0')}${pngB.data[offset + 2].toString(16).padStart(2, '0')}`;
+      const na = normalizeColor(hexA);
+      const nb = normalizeColor(hexB);
+      if (!na || !nb) continue;
+      if (colorDifference(na, nb) <= MATCH_DELTA_E) covered += 1;
+    }
+    if (samples === 0) return null;
+    return Math.round((covered / samples) * 1000) / 10;
+  } catch {
+    return null;
+  }
+}

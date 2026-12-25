@@ -41,6 +41,7 @@ export interface ResultViewProps {
   icons: SvgIcon[];
   screenshotUrl?: string | null;
   mobileScreenshotUrl?: string | null;
+  tabletScreenshotUrl?: string | null;
   isPublic?: boolean;
   canShare?: boolean;
   headingLevel?: 'h1' | 'h2';
@@ -57,6 +58,7 @@ export function ResultView({
   icons,
   screenshotUrl,
   mobileScreenshotUrl,
+  tabletScreenshotUrl,
   isPublic: initialPublic = false,
   canShare = false,
   headingLevel = 'h1',
@@ -505,6 +507,7 @@ export function ResultView({
             icons={icons}
             screenshotUrl={screenshotUrl}
             mobileScreenshotUrl={mobileScreenshotUrl}
+            tabletScreenshotUrl={tabletScreenshotUrl}
             copiedKey={copiedKey}
             onCopy={copyText}
             versions={versions}

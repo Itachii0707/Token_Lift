@@ -14,6 +14,8 @@ export interface VisualAuditResult {
   /** Screenshot palette fidelity (% sampled pixels within ΔE≤8 of a captured token). */
   screenshotMatchPct?: number;
   screenshotSamples?: number;
+  /** Re-render preview similarity (% sampled pixels within ΔE≤8 of the original screenshot). */
+  previewSimilarityPct?: number;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface VisualAuditResult {
 export function buildVisualAudit(
   tokens: TokensPayload,
   screenshotAvailable = false,
-  screenshotMatch?: { matchPct: number; samples: number } | null
+  screenshotMatch?: { matchPct: number; samples: number; previewSimilarityPct?: number } | null
 ): VisualAuditResult {
   const gaps: VisualAuditGap[] = [];
   const notes: string[] = [];
@@ -123,6 +125,11 @@ export function buildVisualAudit(
     notes.push(
       `Screenshot palette match: ${screenshotMatch.matchPct}% of ${screenshotMatch.samples} sampled pixels within ΔE≤8 of a captured token.`
     );
+    if (screenshotMatch.previewSimilarityPct != null) {
+      notes.push(
+        `Preview similarity: ${screenshotMatch.previewSimilarityPct}% of sampled pixels match a token-built preview render.`
+      );
+    }
   }
 
   return {
@@ -130,7 +137,13 @@ export function buildVisualAudit(
     gaps,
     notes,
     ...(screenshotMatch
-      ? { screenshotMatchPct: screenshotMatch.matchPct, screenshotSamples: screenshotMatch.samples }
+      ? {
+          screenshotMatchPct: screenshotMatch.matchPct,
+          screenshotSamples: screenshotMatch.samples,
+          ...(screenshotMatch.previewSimilarityPct != null
+            ? { previewSimilarityPct: screenshotMatch.previewSimilarityPct }
+            : {}),
+        }
       : {}),
   };
 }

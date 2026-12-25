@@ -27,6 +27,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         url: { type: 'string' },
         pages: { type: 'integer', minimum: 1, maximum: 10, default: 4 },
         mobile: { type: 'boolean' },
+        tablet: { type: 'boolean' },
         sitemap: { type: 'boolean' },
         slow: { type: 'boolean' },
         locale: { type: 'string' },
@@ -105,7 +106,9 @@ export function createMcpHandler(
           const args = (req.params?.arguments ?? {}) as Record<string, unknown>;
           if (name === 'extract_site') {
             if (typeof args.url !== 'string' || !args.url) throw new Error('url is required');
-            const viewports: ViewportKind[] = args.mobile ? ['desktop', 'mobile'] : ['desktop'];
+            const viewports: ViewportKind[] = ['desktop'];
+            if (args.mobile) viewports.push('mobile');
+            if (args.tablet) viewports.push('tablet');
             const { tokens } = await runPipeline(args.url, viewports, undefined, Number(args.pages ?? 4), {
               browserOptions: {
                 sitemap: Boolean(args.sitemap),

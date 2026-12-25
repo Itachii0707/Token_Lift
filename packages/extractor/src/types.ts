@@ -3,7 +3,7 @@ import type { BrandIdentity } from './brand.js';
 import type { VisualAuditResult } from './visual-audit.js';
 import type { DesignMdLintResult } from './design-md-lint.js';
 
-export const ViewportKindSchema = z.enum(['desktop', 'mobile']);
+export const ViewportKindSchema = z.enum(['desktop', 'tablet', 'mobile']);
 export type ViewportKind = z.infer<typeof ViewportKindSchema>;
 
 export interface BrowserExtractionOptions {
@@ -93,6 +93,7 @@ export interface TypographyToken {
   fontSize: string;
   fontSizePx: number;
   mobileFontSizePx?: number;
+  tabletFontSizePx?: number;
   fontWeight: number;
   lineHeight: string;
   letterSpacing: string;
@@ -431,6 +432,7 @@ export interface ResponsiveBreakpointOverride {
   property: string;
   desktop: string;
   mobile: string;
+  tablet?: string;
 }
 
 export interface ResponsiveMap {

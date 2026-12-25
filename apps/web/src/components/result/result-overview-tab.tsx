@@ -8,7 +8,7 @@ import {
   type SvgIcon,
   type TokensPayload,
 } from '@tokenlift/extractor/browser';
-import { Check, Code2, Copy, Monitor, Play, Search, Smartphone, X } from 'lucide-react';
+import { Check, Code2, Copy, Monitor, Play, Search, Smartphone, Tablet, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -29,6 +29,7 @@ interface ResultOverviewTabProps {
   icons: SvgIcon[];
   screenshotUrl?: string | null;
   mobileScreenshotUrl?: string | null;
+  tabletScreenshotUrl?: string | null;
   copiedKey: string | null;
   onCopy: (key: string, value: string, label?: string) => void;
   versions: VersionItem[];
@@ -52,6 +53,7 @@ export function ResultOverviewTab({
   icons,
   screenshotUrl,
   mobileScreenshotUrl,
+  tabletScreenshotUrl,
   copiedKey,
   onCopy,
   versions,
@@ -69,12 +71,26 @@ export function ResultOverviewTab({
   const [motionReplayTick, setMotionReplayTick] = useState(0);
   const [svgBg, setSvgBg] = useState<'checker' | 'light' | 'dark'>('checker');
   const [svgCopyMode, setSvgCopyMode] = useState<'svg' | 'jsx'>('svg');
-  const [viewportShot, setViewportShot] = useState<'desktop' | 'mobile'>('desktop');
+  const [viewportShot, setViewportShot] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const lightboxCloseRef = useRef<HTMLButtonElement>(null);
-  const activeScreenshotUrl =
-    viewportShot === 'mobile' && mobileScreenshotUrl ? mobileScreenshotUrl : screenshotUrl;
-  const activeScreenshotAlt = `${viewportShot === 'mobile' ? 'Mobile' : 'Desktop'} screenshot of ${tokens.meta.title}`;
+  const useTablet = viewportShot === 'tablet' && Boolean(tabletScreenshotUrl);
+  const useMobile = viewportShot === 'mobile' && Boolean(mobileScreenshotUrl);
+  const activeScreenshotUrl = useTablet ? tabletScreenshotUrl : useMobile ? mobileScreenshotUrl : screenshotUrl;
+  const activeLabel = useTablet ? 'Tablet' : useMobile ? 'Mobile' : 'Desktop';
+  const activeScreenshotAlt = `${activeLabel} screenshot of ${tokens.meta.title}`;
+  const activeWidth = useTablet ? 768 : useMobile ? 320 : 1280;
+  const activeHeight = useTablet ? 1024 : useMobile ? 560 : 540;
+  const activeSizes = useTablet
+    ? '(max-width: 640px) 100vw, 768px'
+    : useMobile
+      ? '(max-width: 640px) 100vw, 320px'
+      : '(max-width: 1024px) 100vw, 1024px';
+  const activeClassName = useTablet
+    ? 'mx-auto w-full max-w-[520px] max-h-[680px] rounded-sm border border-border object-cover object-top'
+    : useMobile
+      ? 'mx-auto w-full max-w-[320px] max-h-[560px] rounded-sm border border-border object-cover object-top'
+      : 'w-full max-h-[540px] rounded-sm border border-border object-cover object-top';
 
   useEffect(() => {
     if (!lightboxOpen) return;
@@ -240,7 +256,7 @@ export function ResultOverviewTab({
                 <SectionHeading className="font-mono text-xs uppercase text-accent">
                   Captured Viewport
                 </SectionHeading>
-                {mobileScreenshotUrl && (
+                {(mobileScreenshotUrl || tabletScreenshotUrl) && (
                   <div
                     className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted/50 p-0.5"
                     role="group"
@@ -272,6 +288,21 @@ export function ResultOverviewTab({
                       <Smartphone className="size-3" aria-hidden="true" />
                       Mobile
                     </button>
+                    {tabletScreenshotUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setViewportShot('tablet')}
+                        aria-pressed={viewportShot === 'tablet'}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-sm font-mono text-xs transition-colors cursor-pointer ${
+                          viewportShot === 'tablet'
+                            ? 'bg-card text-foreground shadow-xs font-semibold'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        <Tablet className="size-3" aria-hidden="true" />
+                        Tablet
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -284,18 +315,10 @@ export function ResultOverviewTab({
                 <Image
                   src={activeScreenshotUrl ?? ''}
                   alt={activeScreenshotAlt}
-                  width={viewportShot === 'mobile' && mobileScreenshotUrl ? 320 : 1280}
-                  height={viewportShot === 'mobile' && mobileScreenshotUrl ? 560 : 540}
-                  sizes={
-                    viewportShot === 'mobile' && mobileScreenshotUrl
-                      ? '(max-width: 640px) 100vw, 320px'
-                      : '(max-width: 1024px) 100vw, 1024px'
-                  }
-                  className={
-                    viewportShot === 'mobile' && mobileScreenshotUrl
-                      ? 'mx-auto w-full max-w-[320px] max-h-[560px] rounded-sm border border-border object-cover object-top'
-                      : 'w-full max-h-[540px] rounded-sm border border-border object-cover object-top'
-                  }
+                  width={activeWidth}
+                  height={activeHeight}
+                  sizes={activeSizes}
+                  className={activeClassName}
                 />
               </button>
               {lightboxOpen && activeScreenshotUrl && (

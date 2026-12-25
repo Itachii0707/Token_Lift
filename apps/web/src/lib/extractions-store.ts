@@ -40,6 +40,7 @@ export interface LocalExtractionRecord {
   title: string | null;
   signed_screenshot_url: string | null;
   mobile_screenshot_url?: string | null;
+  tablet_screenshot_url?: string | null;
   live_preview?: ExtractionLivePreview;
   tokens: TokensPayload | null;
   markdown: string | null;
@@ -126,7 +127,7 @@ function safeFileSegment(id: string): string {
   return id.replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
-function saveExtractionScreenshot(id: string, kind: 'desktop' | 'mobile', buf?: Buffer): string | null {
+function saveExtractionScreenshot(id: string, kind: 'desktop' | 'tablet' | 'mobile', buf?: Buffer): string | null {
   if (!buf || buf.byteLength === 0) return null;
   const safeId = safeFileSegment(id);
   if (!safeId) return null;
@@ -141,7 +142,7 @@ function saveExtractionScreenshot(id: string, kind: 'desktop' | 'mobile', buf?: 
   }
 }
 
-export function readExtractionScreenshot(id: string, kind: 'desktop' | 'mobile'): Buffer | null {
+export function readExtractionScreenshot(id: string, kind: 'desktop' | 'tablet' | 'mobile'): Buffer | null {
   const safeId = safeFileSegment(id);
   if (!safeId) return null;
   const filePath = path.join(SCREENSHOTS_DIR, `${safeId}-${kind}.png`);
@@ -180,7 +181,7 @@ export function cleanupExpiredScreenshots(
         if (now - stat.mtimeMs < maxAgeMs) continue;
         fs.unlinkSync(fullPath);
         deletedFiles += 1;
-        deletedIds.add(file.replace(/-(desktop|mobile)\.png$/, ''));
+        deletedIds.add(file.replace(/-(desktop|tablet|mobile)\.png$/, ''));
       } catch {
         // Skip files that vanished or cannot be stat'd
       }
@@ -201,6 +202,9 @@ export function cleanupExpiredScreenshots(
       if (record.mobile_screenshot_url?.includes(`/api/extractions/${encodeURIComponent(safeId)}/screenshot`)) {
         patch.mobile_screenshot_url = null;
       }
+      if (record.tablet_screenshot_url?.includes(`/api/extractions/${encodeURIComponent(safeId)}/screenshot`)) {
+        patch.tablet_screenshot_url = null;
+      }
       if (Object.keys(patch).length > 0) {
         saveLocalExtraction({ ...record, ...patch });
         clearedRecords += 1;
@@ -213,7 +217,7 @@ export function cleanupExpiredScreenshots(
 function deleteScreenshotFiles(id: string): void {
   const safeId = safeFileSegment(id);
   if (!safeId) return;
-  for (const kind of ['desktop', 'mobile'] as const) {
+  for (const kind of ['desktop', 'tablet', 'mobile'] as const) {
     try {
       const p = path.join(SCREENSHOTS_DIR, `${safeId}-${kind}.png`);
       if (fs.existsSync(p)) fs.unlinkSync(p);
@@ -484,6 +488,7 @@ export async function runDirectExtraction(
     title: existing?.title || url.replace(/^https?:\/\//, '').replace(/\/$/, ''),
     signed_screenshot_url: existing?.signed_screenshot_url ?? null,
     mobile_screenshot_url: existing?.mobile_screenshot_url ?? null,
+    tablet_screenshot_url: existing?.tablet_screenshot_url ?? null,
     live_preview: undefined,
     tokens: existing?.tokens ?? null,
     markdown: existing?.markdown ?? null,
@@ -568,6 +573,7 @@ export async function runDirectExtraction(
       ]);
 
       const desktopUrl = saveExtractionScreenshot(id, 'desktop', result.desktopScreenshot);
+      const tabletUrl = saveExtractionScreenshot(id, 'tablet', result.tabletScreenshot);
       const mobileUrl = saveExtractionScreenshot(id, 'mobile', result.mobileScreenshot);
 
       const current = getLocalExtraction(id) || initialRecord;
@@ -584,6 +590,7 @@ export async function runDirectExtraction(
         icons: result.icons,
         signed_screenshot_url: desktopUrl,
         mobile_screenshot_url: mobileUrl,
+        tablet_screenshot_url: tabletUrl,
         live_preview: undefined,
         pages_scanned: result.tokens.meta.pagesScanned.length,
         error: null,
@@ -639,6 +646,7 @@ export async function runManualExtraction(
     title: result.tokens.meta.title || url,
     signed_screenshot_url: null,
     mobile_screenshot_url: null,
+    tablet_screenshot_url: null,
     tokens: result.tokens,
     markdown: result.markdown,
     figma: result.figma,

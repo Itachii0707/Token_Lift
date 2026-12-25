@@ -652,6 +652,22 @@ describe('Tokenlift UI components', () => {
     expect(screen.queryByRole('dialog', { name: /Desktop screenshot of/i })).toBeNull();
   });
 
+  it('Fidelity-2: tablet screenshot toggle appears when a tablet capture exists', () => {
+    render(
+      <ResultView
+        tokens={SHOWCASE_TOKENS}
+        markdown={SHOWCASE_MARKDOWN}
+        figma={SHOWCASE_FIGMA}
+        icons={SHOWCASE_ICONS}
+        screenshotUrl="/api/extractions/ext_test/screenshot"
+        tabletScreenshotUrl="/api/extractions/ext_test/screenshot?kind=tablet"
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Tablet' }));
+    expect(screen.getByAltText(/Tablet screenshot of/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tablet' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('Fidelity-2: CompareView shows side-by-side screenshots with palette-match badges', () => {
     const withMatch = (pct: number) => ({
       ...SHOWCASE_TOKENS,

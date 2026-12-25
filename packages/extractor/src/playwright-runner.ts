@@ -41,6 +41,7 @@ import type {
 } from './types.js';
 import { assertSafePublicDestination, fetchPublicPinned, isBlockedIp } from './url.js';
 import { exceedsHtmlDepthLimit } from './html-guard.js';
+import { computeImageSimilarity } from './screenshot-match.js';
 
 const TRACKER_OR_NOISE_RE =
   /doubleclick\.net|googletagmanager\.com|google-analytics\.com|facebook\.net|hotjar\.com|intercom\.io|crisp\.chat|drift\.com|hubspot\.com|zendesk\.com|tawk\.to|ads\.|adservice\./i;
@@ -120,6 +121,8 @@ export interface BrowserCaptureOutput {
   images: ImageMetric[];
   desktopScreenshot?: Buffer;
   desktopFullPageScreenshot?: Buffer;
+  tabletScreenshot?: Buffer;
+  previewSimilarityPct?: number;
   mobileScreenshot?: Buffer;
 }
 
@@ -2126,7 +2129,9 @@ async function runPlaywrightCaptureAttempt(
 
     // Mobile pass (if requested) for responsive typography deltas & mobile screenshot
     const mobileFontMap = new Map<string, number>();
+    const tabletFontMap = new Map<string, number>();
     let mobileScreenshot: Buffer | undefined;
+    let tabletScreenshot: Buffer | undefined;
     if (viewports.includes('mobile')) {
       try {
         await onProgress?.('Inspecting mobile viewport (390x844)', 72);
@@ -2161,6 +2166,42 @@ async function runPlaywrightCaptureAttempt(
         await mobileContext.close().catch(() => {});
       } catch {
         // Mobile viewport failure must not fail the whole extraction; desktop data is sufficient
+      }
+    }
+
+    // Tablet pass (if requested) for mid-breakpoint typography deltas & screenshot
+    if (viewports.includes('tablet')) {
+      try {
+        await onProgress?.('Inspecting tablet viewport (768x1024)', 76);
+        const tabletContext = await browser.newContext({
+          viewport: { width: 768, height: 1024 },
+          hasTouch: true,
+          reducedMotion: safeMode ? 'reduce' : 'no-preference',
+        });
+        await installSsrfRouteGuard(tabletContext, { blockImages: safeMode });
+        const tabletPage = await tabletContext.newPage();
+        await tabletPage.goto(primaryUrl, { waitUntil: 'domcontentloaded', timeout: 25_000 });
+        try {
+          await tabletPage.waitForLoadState('networkidle', { timeout: 5_000 });
+        } catch {
+          // Proceed
+        }
+        await stripNoiseElements(tabletPage).catch(() => {});
+        if (!safeMode) {
+          tabletScreenshot = await tabletPage
+            .screenshot({ type: 'png', fullPage: false, timeout: 10_000 })
+            .catch(() => undefined);
+        }
+        await tabletPage.evaluate(() => document.fonts?.ready).catch(() => {});
+        const tabletEval = await evaluateDomTokens(tabletPage);
+        for (const t of tabletEval.typography) {
+          const key = `${t.role}:${t.fontFamily}:${t.fontWeight}`;
+          if (!tabletFontMap.has(key)) tabletFontMap.set(key, t.fontSizePx);
+          tabletFontMap.set(`role:${t.role}`, t.fontSizePx);
+        }
+        await tabletContext.close().catch(() => {});
+      } catch {
+        // Tablet viewport failure must not fail the whole extraction
       }
     }
 
@@ -2279,6 +2320,9 @@ async function runPlaywrightCaptureAttempt(
             mobileFontSizePx:
               mobileFontMap.get(`${t.role}:${t.fontFamily}:${t.fontWeight}`) ??
               mobileFontMap.get(`role:${t.role}`),
+            tabletFontSizePx:
+              tabletFontMap.get(`${t.role}:${t.fontFamily}:${t.fontWeight}`) ??
+              tabletFontMap.get(`role:${t.role}`),
             fontWeight: t.fontWeight,
             lineHeight: t.lineHeight,
             letterSpacing: t.letterSpacing,
@@ -2502,6 +2546,48 @@ async function runPlaywrightCaptureAttempt(
       declaredAnimationCount: keyframes.length,
     };
 
+    // Preview similarity: render a token-built preview page at the desktop
+    // viewport and pixel-compare it with the original screenshot (same dims).
+    let previewSimilarityPct: number | undefined;
+    if (desktopScreenshot && !safeMode) {
+      try {
+        const escapeHtml = (s: string) =>
+          s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const byRole = (role: string) => clusteredColors.find((c) => c.role === role)?.hex;
+        const surface = byRole('surface-primary') ?? clusteredColors[0]?.hex ?? '#ffffff';
+        const text = byRole('text-primary') ?? '#171614';
+        const accent = byRole('accent-primary') ?? text;
+        const h1Token = typeScale.find((t) => t.role === 'h1');
+        const bodyToken = typeScale.find((t) => t.role === 'body');
+        const fontFamily = (h1Token?.fontFamily ?? fontFamilies[0] ?? 'system-ui').split(',')[0].trim();
+        const previewHtml = `<!doctype html><html><head><meta charset="utf-8"><style>
+          * { margin: 0; box-sizing: border-box; }
+          body { background: ${surface}; color: ${text}; font-family: ${escapeHtml(fontFamily)}, system-ui, sans-serif; padding: 64px 48px; }
+          h1 { font-size: ${Math.min(72, Math.max(24, h1Token?.fontSizePx ?? 40))}px; line-height: 1.1; margin-bottom: 24px; }
+          p { font-size: ${Math.min(24, Math.max(13, bodyToken?.fontSizePx ?? 16))}px; line-height: 1.6; max-width: 640px; margin-bottom: 32px; }
+          button { background: ${accent}; color: #ffffff; border: 0; border-radius: ${radii[0]?.value ?? '6px'}; padding: 14px 28px; font-size: 16px; font-weight: 600; }
+          .card { margin-top: 40px; border: 1px solid ${text}; border-radius: ${radii[0]?.value ?? '6px'}; padding: 24px; max-width: 640px; }
+        </style></head><body>
+          <h1>${escapeHtml(h1Token?.sampleText || desktopEval.title || 'Heading')}</h1>
+          <p>${escapeHtml(bodyToken?.sampleText || 'Body text captured from the source page.')}</p>
+          <button type="button">Get started</button>
+          <div class="card"><p style="margin:0">${escapeHtml(desktopEval.title || '')}</p></div>
+        </body></html>`;
+        const previewContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+        try {
+          const previewPage = await previewContext.newPage();
+          await previewPage.setContent(previewHtml, { waitUntil: 'load', timeout: 10_000 });
+          await previewPage.evaluate(() => document.fonts?.ready).catch(() => {});
+          const previewShot = await previewPage.screenshot({ type: 'png', fullPage: false, timeout: 10_000 });
+          previewSimilarityPct = computeImageSimilarity(desktopScreenshot, previewShot) ?? undefined;
+        } finally {
+          await previewContext.close().catch(() => {});
+        }
+      } catch {
+        previewSimilarityPct = undefined;
+      }
+    }
+
     return {
       finalUrl: pagesScanned[0],
       title: desktopEval.title,
@@ -2556,6 +2642,8 @@ async function runPlaywrightCaptureAttempt(
       images,
       desktopScreenshot,
       desktopFullPageScreenshot,
+      tabletScreenshot,
+      previewSimilarityPct,
       mobileScreenshot,
     };
   } finally {

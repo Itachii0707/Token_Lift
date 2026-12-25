@@ -38,6 +38,7 @@ export interface ExtractionRecord {
   title: string | null;
   signed_screenshot_url: string | null;
   mobile_screenshot_url?: string | null;
+  tablet_screenshot_url?: string | null;
   live_preview?: ExtractionLivePreview;
   tokens: TokensPayload | null;
   markdown: string | null;
@@ -292,6 +293,7 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
           icons={record.icons ?? []}
           screenshotUrl={record.signed_screenshot_url}
           mobileScreenshotUrl={record.mobile_screenshot_url ?? null}
+          tabletScreenshotUrl={record.tablet_screenshot_url ?? null}
           isPublic={record.is_public}
           canShare
           onRescan={canRescan ? rescanExtraction : undefined}

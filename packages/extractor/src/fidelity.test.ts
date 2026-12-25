@@ -1,7 +1,8 @@
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { exceedsHtmlDepthLimit, maxHtmlDepth } from './html-guard.js';
-import { computeScreenshotMatch } from './screenshot-match.js';
+import { computeImageSimilarity, computeScreenshotMatch } from './screenshot-match.js';
+import { ViewportKindSchema } from './types.js';
 
 function solidPng(width: number, height: number, pixel: (x: number, y: number) => [number, number, number]): Buffer {
   const png = new PNG({ width, height });
@@ -39,6 +40,29 @@ describe('screenshot palette match', () => {
     expect(computeScreenshotMatch(Buffer.from('not-a-png'), ['#ff0000'])).toBeNull();
     const buffer = solidPng(4, 4, () => [0, 0, 0]);
     expect(computeScreenshotMatch(buffer, [])).toBeNull();
+  });
+});
+
+describe('image similarity + tablet viewport', () => {
+  it('scores identical images 100 and half-different images ~50', () => {
+    const red = solidPng(20, 20, () => [255, 0, 0]);
+    const halfBlue = solidPng(20, 20, (x) => (x < 10 ? [255, 0, 0] : [0, 0, 255]));
+    expect(computeImageSimilarity(red, red)).toBe(100);
+    const half = computeImageSimilarity(red, halfBlue);
+    expect(half).not.toBeNull();
+    expect(half!).toBeGreaterThanOrEqual(45);
+    expect(half!).toBeLessThanOrEqual(55);
+  });
+
+  it('returns null for dimension mismatch', () => {
+    const a = solidPng(10, 10, () => [0, 0, 0]);
+    const b = solidPng(20, 10, () => [0, 0, 0]);
+    expect(computeImageSimilarity(a, b)).toBeNull();
+  });
+
+  it('accepts tablet as a viewport kind', () => {
+    expect(ViewportKindSchema.parse('tablet')).toBe('tablet');
+    expect(() => ViewportKindSchema.parse('watch')).toThrow();
   });
 });
 

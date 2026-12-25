@@ -26,6 +26,7 @@ export interface CliArgs {
   sitemap: boolean;
   slow: boolean;
   mobile: boolean;
+  tablet: boolean;
   safeMode: boolean;
   browser?: 'chromium' | 'firefox';
   locale?: string;
@@ -69,6 +70,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     sitemap: flags.has('--sitemap'),
     slow: flags.has('--slow'),
     mobile: flags.has('--mobile'),
+    tablet: flags.has('--tablet'),
     safeMode: flags.has('--safe-mode'),
     ...(browser === 'chromium' || browser === 'firefox' ? { browser } : {}),
     locale: values.get('--locale'),
@@ -122,7 +124,9 @@ export async function runCli(argv: string[]): Promise<number> {
     return 1;
   }
 
-  const viewports: ViewportKind[] = args.mobile ? ['desktop', 'mobile'] : ['desktop'];
+  const viewports: ViewportKind[] = ['desktop'];
+  if (args.mobile) viewports.push('mobile');
+  if (args.tablet) viewports.push('tablet');
   const browserOptions: BrowserExtractionOptions = {
     sitemap: args.sitemap,
     slow: args.slow,

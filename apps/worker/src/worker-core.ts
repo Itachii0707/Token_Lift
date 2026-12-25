@@ -84,6 +84,7 @@ export interface WorkerLogger {
 
 export interface PipelineResult {
   desktopScreenshot?: Buffer | Uint8Array | null;
+  tabletScreenshot?: Buffer | Uint8Array | null;
   mobileScreenshot?: Buffer | Uint8Array | null;
   tokens: { meta: { title?: string | null; pagesScanned?: number | null } & Record<string, unknown> } & Record<string, unknown>;
   markdown: string;
@@ -232,6 +233,18 @@ export async function processExtractionJob(job: JobLike, deps: ProcessJobDeps): 
         });
       if (!uploadError) {
         screenshotPath = storagePath;
+      }
+    }
+    if (deps.supabase && result.tabletScreenshot) {
+      try {
+        await deps.supabase.storage
+          .from('screenshots')
+          .upload(`${userId}/${extractionId}/tablet.png`, result.tabletScreenshot, {
+            contentType: 'image/png',
+            upsert: true,
+          });
+      } catch {
+        // Tablet screenshot upload is best-effort
       }
     }
     if (deps.supabase && result.mobileScreenshot) {

@@ -32,7 +32,7 @@ function browserOptionsFromBody(body: z.infer<typeof StartExtractionSchema>): Br
 const StartExtractionSchema = z.object({
   url: z.string().min(1).optional(),
   urls: z.array(z.string().min(1)).min(1).max(4).optional(),
-  viewports: z.array(ViewportKindSchema).min(1).max(2).default(['desktop']),
+  viewports: z.array(ViewportKindSchema).min(1).max(3).default(['desktop']),
   force: z.boolean().optional().default(false),
   maxPages: z.number().int().min(1).max(10).optional().default(4),
   safeMode: z.boolean().optional().default(false),
