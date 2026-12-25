@@ -99,6 +99,46 @@ export function PrimaryNav({
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
 
+  // The landing page renders this header with isAuthenticated=false (static page),
+  // so detect the real Supabase session client-side. Without this, reloading via
+  // the logo on the home page made logged-in users look logged out.
+  const [detectedUserLabel, setDetectedUserLabel] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (openAccess) return;
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+    let cancelled = false;
+    const labelFromUser = (user: { user_metadata?: Record<string, unknown>; email?: string } | null) => {
+      if (!user) return null;
+      const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+      const fromMeta =
+        (typeof meta.full_name === 'string' && meta.full_name) ||
+        (typeof meta.user_name === 'string' && meta.user_name) ||
+        (typeof meta.name === 'string' && meta.name) ||
+        null;
+      return fromMeta || (user.email ? user.email.split('@')[0] : 'Account');
+    };
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (!cancelled) setDetectedUserLabel(labelFromUser(data.user));
+      })
+      .catch(() => {
+        if (!cancelled) setDetectedUserLabel((prev) => prev ?? null);
+      });
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!cancelled) setDetectedUserLabel(labelFromUser(session?.user ?? null));
+    });
+    return () => {
+      cancelled = true;
+      subscription.subscription.unsubscribe();
+    };
+  }, [openAccess]);
+
+  const effectiveUserLabel = detectedUserLabel !== undefined ? detectedUserLabel : (userLabel ?? null);
+  const effectiveAuthenticated =
+    detectedUserLabel !== undefined ? detectedUserLabel !== null : isAuthenticated;
+
   // Escape closes the mobile menu and returns focus to its toggle.
   useEffect(() => {
     if (!mobileOpen) return;
@@ -218,7 +258,7 @@ export function PrimaryNav({
             </AnimatePresence>
           </Button>
 
-          {!openAccess && !isAuthenticated && (
+          {!openAccess && !effectiveAuthenticated && (
             <Link
               href="/login"
               className="ml-1 inline-flex h-8 items-center justify-center rounded-sm border border-border bg-card px-3 font-mono text-xs font-medium text-foreground shadow-sm hover:bg-muted/70 transition-colors"
@@ -227,11 +267,11 @@ export function PrimaryNav({
             </Link>
           )}
 
-          {!openAccess && isAuthenticated && (
+          {!openAccess && effectiveAuthenticated && (
             <div className="flex items-center gap-2 ml-1">
-              {userLabel && (
+              {effectiveUserLabel && (
                 <span className="hidden sm:inline font-mono text-xs text-muted-foreground truncate max-w-28">
-                  {userLabel}
+                  {effectiveUserLabel}
                 </span>
               )}
               <Button variant="outline" size="sm" onClick={handleSignOut} aria-label="Sign out">

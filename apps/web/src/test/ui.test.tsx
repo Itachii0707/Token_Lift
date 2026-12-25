@@ -25,6 +25,17 @@ import { SHOWCASE_ICONS, SHOWCASE_MARKDOWN, SHOWCASE_TOKENS } from '@/lib/showca
 
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
+const mockAuthGetUser = vi.fn(async () => ({ data: { user: null } }));
+
+vi.mock('@/lib/supabase/client', () => ({
+  createSupabaseBrowserClient: () => ({
+    auth: {
+      getUser: mockAuthGetUser,
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      signOut: vi.fn(async () => ({})),
+    },
+  }),
+}));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -38,6 +49,8 @@ afterEach(() => {
   cleanup();
   mockPush.mockReset();
   mockRefresh.mockReset();
+  mockAuthGetUser.mockReset();
+  mockAuthGetUser.mockResolvedValue({ data: { user: null } });
   vi.unstubAllGlobals();
   try {
     window.localStorage.removeItem('tokenlift:result-density');
@@ -407,6 +420,22 @@ describe('Tokenlift UI components', () => {
   it('Overview nav link points at the landing examples section, not the logged-in welcome page', () => {
     render(<PrimaryNav openAccess isAuthenticated={false} />);
     expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('/#examples');
+  });
+
+  it('header detects an existing Supabase session even when landing passes isAuthenticated=false', async () => {
+    mockAuthGetUser.mockResolvedValue({
+      data: {
+        user: {
+          id: 'user-1',
+          email: 'alice@example.com',
+          user_metadata: {},
+        },
+      },
+    } as never);
+    render(<PrimaryNav openAccess={false} isAuthenticated={false} />);
+    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeTruthy();
+    expect(screen.getByText('alice')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
   });
 
   it('logo reloads the page when already on the landing route', () => {
