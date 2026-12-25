@@ -1,14 +1,29 @@
+import { createClient } from '@supabase/supabase-js';
 import type { FigmaPayload, SvgIcon, TokensPayload } from '@tokenlift/extractor/browser';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ResultView } from '@/components/result-view';
 import { SiteFooter, SiteHeader } from '@/components/site-header';
+import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { getLocalExtraction } from '@/lib/extractions-store';
 import { SHOWCASE_PRESETS } from '@/lib/showcase';
 import { signScreenshotUrl } from '@/lib/supabase/admin';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const revalidate = 300;
+
+/**
+ * Cookie-less anon client for ISR public share lookups so `cookies()` never
+ * triggers DYNAMIC_SERVER_USAGE under `revalidate = 300`.
+ */
+function createPublicSupabaseClient() {
+  if (!isSupabaseConfigured()) return null;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) return null;
+  return createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
 
 function findPreset(id: string) {
   if (!id.startsWith('ext_demo_') && !id.startsWith('preset-')) return null;
@@ -59,7 +74,7 @@ export async function generateMetadata({
     };
   }
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = createPublicSupabaseClient();
   if (supabase) {
     const { data } = await supabase
       .from('extractions')
@@ -142,8 +157,8 @@ export default async function PublicSharePage({
     );
   }
 
-  // 3. Supabase lookup
-  const supabase = await createSupabaseServerClient();
+  // 3. Supabase lookup (cookie-less anon client for ISR)
+  const supabase = createPublicSupabaseClient();
   if (!supabase) notFound();
 
   const { data, error } = await supabase

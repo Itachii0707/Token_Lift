@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getLocalExtraction, saveLocalExtraction } from '@/lib/extractions-store';
@@ -41,6 +42,7 @@ export async function PATCH(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
     saveLocalExtraction({ ...local, is_public: parsed.data.isPublic });
+    revalidatePath(`/s/${id}`);
     return NextResponse.json({ id: local.id, isPublic: parsed.data.isPublic });
   }
 
@@ -79,5 +81,6 @@ export async function PATCH(
     return NextResponse.json({ error: 'Extraction not found or permission denied.' }, { status: 404 });
   }
 
+  revalidatePath(`/s/${id}`);
   return NextResponse.json({ id: data.id, isPublic: data.is_public });
 }
