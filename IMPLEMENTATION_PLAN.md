@@ -199,7 +199,7 @@ These need account access only the repo owner has; listed so nothing is missed:
 
 ## Implementation status — 2026-12-24
 
-Implemented and verified locally (typecheck / 129 tests / build / accuracy 7/7 / lint / coverage / Playwright 3/3 / live API smoke):
+Implemented and verified locally (typecheck / 134 tests / build / accuracy 7/7 / lint / coverage / Playwright 3/3 / live API smoke):
 
 - **A1** worker `node:test` suite (10 tests) ✅
 - **A2** worker JSON logger + Sentry-envelope `reportError`; web logger wired
@@ -247,6 +247,11 @@ Implemented and verified locally (typecheck / 129 tests / build / accuracy 7/7 /
   fonts‑ready wait), `::before/::after` pseudo‑element colour sampling
   (browser‑tested), screenshot palette‑match metric (PNG ΔE≤8 coverage) wired
   into `visualAudit` (`screenshotMatchPct`), depth guard on all cheerio parses.
+- **Fidelity‑2 (backend)** ✅ full‑page screenshot feeds the palette‑match metric;
+  per‑element computed CSS animations captured into `motion.computedAnimations`
+  (browser‑tested); `<html>` canvas background now sampled (live‑verified:
+  example.com palette match 0% → 97.9%). Still open: tablet viewport type,
+  true re‑render pixel‑diff (palette match is the honest proxy).
   Folder cleanup: deleted 6 unreferenced one‑off QA scripts, the superseded
   `WHOLE_WEBSITE_EXTRACTION_ENHANCEMENTS.md`, stale test‑results/coverage/
   tsbuildinfo, and the older of two local backup snapshots.

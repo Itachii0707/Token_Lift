@@ -147,6 +147,17 @@ export interface MotionDuration {
   usageCount: number;
 }
 
+/** Per-element computed CSS animation measured in the rendered page (not just declared CSS). */
+export interface ComputedAnimationToken {
+  name: string;
+  durationMs: number;
+  delayMs: number;
+  iterations: string;
+  timingFunction: string;
+  selectorHint: string;
+  usageCount: number;
+}
+
 export interface KeyframeToken {
   name: string;
   cssText: string;
@@ -480,6 +491,7 @@ export interface TokensPayload {
     bars?: BarTransitionSpec[];
     textMotion?: TextMotionSpec[];
     componentAnimations?: ComponentMotionBinding[];
+    computedAnimations?: ComputedAnimationToken[];
     detectedLibraries?: string[];
     motionAudit?: MotionAuditSummary;
   };

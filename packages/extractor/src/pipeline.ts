@@ -113,6 +113,7 @@ async function assemblePipelineResult(
       bars: capture.bars,
       textMotion: capture.textMotion,
       componentAnimations: capture.componentAnimations,
+      computedAnimations: capture.computedAnimations,
       detectedLibraries: capture.detectedLibraries,
       motionAudit: capture.motionAudit,
     },
@@ -183,8 +184,9 @@ async function assemblePipelineResult(
     synthesis,
   };
 
-  const screenshotMatch = capture.desktopScreenshot
-    ? computeScreenshotMatch(capture.desktopScreenshot, tokens.colors.map((c) => c.hex))
+  const matchSource = capture.desktopFullPageScreenshot ?? capture.desktopScreenshot;
+  const screenshotMatch = matchSource
+    ? computeScreenshotMatch(matchSource, tokens.colors.map((c) => c.hex))
     : null;
   tokens.visualAudit = buildVisualAudit(
     tokens,

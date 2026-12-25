@@ -319,4 +319,36 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
     expect(dom.colorSamples.some((s) => /::before|::after/.test(s.selectorHint))).toBe(true);
     await page.close();
   });
+
+  it('samples the <html> element background (canvas colour) even when body is transparent', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.setContent(`<!doctype html><html><head><style>
+      html { background-color: rgb(238, 238, 238); }
+      body { background-color: transparent; color: #111111; }
+    </style></head><body><p>Canvas background page</p></body></html>`, { waitUntil: 'load' });
+    const dom = await evaluateDomTokens(page);
+    expect(dom.colorSamples.some((s) => /238,\s*238,\s*238/.test(s.raw))).toBe(true);
+    await page.close();
+  });
+
+  it('captures per-element computed animations (name, duration, timing, iterations)', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.setContent(`<!doctype html><html><head><style>
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .spinner { width: 24px; height: 24px; animation: spin 1.2s linear infinite; }
+      .pulse { animation: pulse 300ms ease-in-out 2; }
+      @keyframes pulse { 50% { opacity: 0.5; } }
+    </style></head><body><div class="spinner"></div><div class="pulse">Pulsing</div></body></html>`, { waitUntil: 'load' });
+    const dom = await evaluateDomTokens(page);
+    const spin = dom.computedAnimations.find((a) => a.name === 'spin');
+    expect(spin).toBeTruthy();
+    expect(spin!.durationMs).toBe(1200);
+    expect(spin!.iterations).toBe('infinite');
+    expect(spin!.timingFunction).toContain('linear');
+    const pulse = dom.computedAnimations.find((a) => a.name === 'pulse');
+    expect(pulse).toBeTruthy();
+    expect(pulse!.durationMs).toBe(300);
+    expect(pulse!.iterations).toBe('2');
+    await page.close();
+  });
 });

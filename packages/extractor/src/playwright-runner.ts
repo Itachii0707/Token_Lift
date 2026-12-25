@@ -27,6 +27,7 @@ import type {
   InteractionDelta,
   ContrastPairSample,
   BrowserExtractionOptions,
+  ComputedAnimationToken,
   KeyframeToken,
   MotionAuditSummary,
   RadiusToken,
@@ -107,6 +108,7 @@ export interface BrowserCaptureOutput {
   bars?: BarTransitionSpec[];
   textMotion?: TextMotionSpec[];
   componentAnimations?: ComponentMotionBinding[];
+  computedAnimations?: ComputedAnimationToken[];
   detectedLibraries?: string[];
   motionAudit?: MotionAuditSummary;
   cssStats?: CssTelemetryStats;
@@ -117,6 +119,7 @@ export interface BrowserCaptureOutput {
   icons: SvgIcon[];
   images: ImageMetric[];
   desktopScreenshot?: Buffer;
+  desktopFullPageScreenshot?: Buffer;
   mobileScreenshot?: Buffer;
 }
 
@@ -158,6 +161,7 @@ interface DomEvaluationPayload {
   sections: DomSectionSnapshot[];
   textMotion: TextMotionSpec[];
   componentAnimations: ComponentMotionBinding[];
+  computedAnimations: ComputedAnimationToken[];
   detectedLibraries: string[];
   interactiveTargets: Array<{
     selector: string;
@@ -582,6 +586,7 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
     const gridTemplates: string[] = [];
     const easings: string[] = [];
     const durationsMs: number[] = [];
+    const computedAnimations = new Map<string, ComputedAnimationToken>();
 
     // Traverse open shadow roots so web components are sampled alongside light DOM.
     let shadowRootsScanned = 0;
@@ -600,7 +605,7 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
     };
     const visibleElements = collectElements(document)
       .filter((el) =>
-        /^(body|header|nav|main|section|article|footer|div|h[1-6]|p|a|button|input|span|code|pre|svg)$/i.test(el.tagName)
+        /^(html|body|header|nav|main|section|article|footer|div|h[1-6]|p|a|button|input|span|code|pre|svg)$/i.test(el.tagName)
       )
       .slice(0, 1000);
 
@@ -794,6 +799,41 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
           const ms = t.endsWith('ms') ? Math.round(parseFloat(t)) : Math.round(parseFloat(t) * 1000);
           if (ms > 0 && ms <= 5000) durationsMs.push(ms);
         }
+      }
+
+      // Per-element computed CSS animations (running or paused, as rendered).
+      if (cs.animationName && cs.animationName !== 'none') {
+        const parseTimeMs = (raw: string): number => {
+          const t = raw.trim();
+          if (!t) return 0;
+          return t.endsWith('ms') ? Math.round(parseFloat(t)) : Math.round(parseFloat(t) * 1000);
+        };
+        const names = cs.animationName.split(',').map((s) => s.trim()).filter(Boolean);
+        const durations = cs.animationDuration.split(',');
+        const delays = cs.animationDelay.split(',');
+        const iterations = cs.animationIterationCount.split(',');
+        const timings = cs.animationTimingFunction.split(',').map((s) => s.trim());
+        names.forEach((name, idx) => {
+          if (name === 'none') return;
+          const durationMs = parseTimeMs(durations[idx % durations.length] ?? '0s');
+          const delayMs = parseTimeMs(delays[idx % delays.length] ?? '0s');
+          const timingFunction = timings[idx % timings.length] ?? 'ease';
+          const iterationsValue = (iterations[idx % iterations.length] ?? '1').trim();
+          const key = `${name}:${durationMs}:${delayMs}:${timingFunction}:${iterationsValue}:${hint}`;
+          const existing = computedAnimations.get(key);
+          if (existing) existing.usageCount += 1;
+          else if (computedAnimations.size < 60) {
+            computedAnimations.set(key, {
+              name,
+              durationMs,
+              delayMs,
+              iterations: iterationsValue,
+              timingFunction,
+              selectorHint: hint,
+              usageCount: 1,
+            });
+          }
+        });
       }
     }
 
@@ -1055,6 +1095,7 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       gapPx,
       textMotion,
       componentAnimations,
+      computedAnimations: Array.from(computedAnimations.values()),
       detectedLibraries,
       interactiveTargets,
     };
@@ -1840,11 +1881,19 @@ async function runPlaywrightCaptureAttempt(
     const bars = await observeBarTransitions(page).catch(() => []);
 
     let desktopScreenshot: Buffer | undefined;
+    let desktopFullPageScreenshot: Buffer | undefined;
     if (viewports.includes('desktop') && !safeMode) {
       try {
         desktopScreenshot = await page.screenshot({ type: 'png', fullPage: false, timeout: 10_000 });
       } catch {
         // Proceed with DOM/CSS tokens even if screenshot compositor stalls on heavy canvas sites
+      }
+      // Full-page capture feeds the palette-match metric (not stored/displayed):
+      // viewport-only pixels under-represent below-the-fold colours.
+      try {
+        desktopFullPageScreenshot = await page.screenshot({ type: 'png', fullPage: true, timeout: 15_000 });
+      } catch {
+        // Infinite/heavy pages can fail full-page capture; viewport shot still applies.
       }
     }
 
@@ -2496,6 +2545,7 @@ async function runPlaywrightCaptureAttempt(
       bars,
       textMotion: desktopEval.textMotion,
       componentAnimations: desktopEval.componentAnimations,
+      computedAnimations: desktopEval.computedAnimations,
       detectedLibraries: Array.from(detectedLibrarySet),
       motionAudit,
       cssStats,
@@ -2505,6 +2555,7 @@ async function runPlaywrightCaptureAttempt(
       icons,
       images,
       desktopScreenshot,
+      desktopFullPageScreenshot,
       mobileScreenshot,
     };
   } finally {
