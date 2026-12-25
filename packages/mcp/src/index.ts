@@ -31,6 +31,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         sitemap: { type: 'boolean' },
         slow: { type: 'boolean' },
         locale: { type: 'string' },
+        cookie: { type: 'string', description: 'Optional session Cookie header for authenticated pages (sent only to the target origin, never stored).' },
       },
       required: ['url'],
     },
@@ -114,6 +115,7 @@ export function createMcpHandler(
                 sitemap: Boolean(args.sitemap),
                 slow: Boolean(args.slow),
                 locale: typeof args.locale === 'string' ? args.locale : undefined,
+                cookie: typeof args.cookie === 'string' ? args.cookie : undefined,
               },
             });
             const jobId = `tl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;

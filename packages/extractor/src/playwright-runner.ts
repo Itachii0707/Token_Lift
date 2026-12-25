@@ -218,9 +218,41 @@ function inferBaseGrid(spacingFreq: Map<number, { count: number; pages: Set<stri
   return bestBase;
 }
 
-async function installSsrfRouteGuard(
+/** Strips CR/LF (header injection), trims, and caps a user-supplied Cookie header. */
+export function sanitizeCookieHeader(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.replace(/[\r\n]+/g, ' ').trim().slice(0, 8192);
+  return cleaned || undefined;
+}
+
+/**
+ * Returns request headers with the Cookie header set only when the request
+ * origin exactly matches the extraction target origin. Cross-origin requests
+ * (subresources, redirects to other hosts) are returned unchanged.
+ */
+export function withOriginCookieHeader(
+  requestUrl: string,
+  headers: Record<string, string>,
+  targetOrigin?: string,
+  cookieHeader?: string
+): Record<string, string> {
+  if (!cookieHeader || !targetOrigin) return headers;
+  try {
+    if (new URL(requestUrl).origin !== targetOrigin) return headers;
+  } catch {
+    return headers;
+  }
+  const out: Record<string, string> = { ...headers };
+  for (const key of Object.keys(out)) {
+    if (key.toLowerCase() === 'cookie') delete out[key];
+  }
+  out.cookie = cookieHeader;
+  return out;
+}
+
+export async function installSsrfRouteGuard(
   context: BrowserContext,
-  options?: { blockImages?: boolean }
+  options?: { blockImages?: boolean; targetOrigin?: string; cookieHeader?: string }
 ): Promise<void> {
   const dnsCache = new Map<string, { allowed: boolean; expiresAt: number }>();
   const blockImages = Boolean(options?.blockImages);
@@ -281,6 +313,13 @@ async function installSsrfRouteGuard(
 
     if (!allowed) {
       await route.abort('blockedbyclient');
+      return;
+    }
+
+    // Authenticated extraction: inject the session cookie ONLY on the target origin.
+    if (options?.cookieHeader && options?.targetOrigin) {
+      const headers = withOriginCookieHeader(reqUrl, req.headers(), options.targetOrigin, options.cookieHeader);
+      await route.continue({ headers });
       return;
     }
 
@@ -1864,8 +1903,15 @@ async function runPlaywrightCaptureAttempt(
     const headers: Record<string, string> = {
       ...(browserOptions?.extraHeaders ?? {}),
       ...(browserOptions?.acceptLanguage ? { 'Accept-Language': browserOptions.acceptLanguage } : {}),
-      ...(browserOptions?.cookie ? { Cookie: browserOptions.cookie } : {}),
     };
+    // Cookie credentials must never ride along on every request (extraHTTPHeaders
+    // would leak them to third-party subresources). They are injected per-request
+    // by the route guard, scoped to the target origin only (see below).
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === 'cookie') delete headers[key];
+    }
+    const cookieHeader = sanitizeCookieHeader(browserOptions?.cookie);
+    const targetOrigin = targetUrl.origin;
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       userAgent:
@@ -1893,7 +1939,7 @@ async function runPlaywrightCaptureAttempt(
       });
     }
 
-    await installSsrfRouteGuard(context, { blockImages: safeMode });
+    await installSsrfRouteGuard(context, { blockImages: safeMode, targetOrigin, cookieHeader });
     let page = await context.newPage();
 
     const interceptedCssTexts: Array<{ url: string; css: string; pageUrl: string }> = [];
@@ -2261,7 +2307,7 @@ async function runPlaywrightCaptureAttempt(
           userAgent:
             'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
         });
-        await installSsrfRouteGuard(mobileContext, { blockImages: safeMode });
+        await installSsrfRouteGuard(mobileContext, { blockImages: safeMode, targetOrigin, cookieHeader });
         const mobilePage = await mobileContext.newPage();
         await mobilePage.goto(primaryUrl, { waitUntil: 'domcontentloaded', timeout: 25_000 });
         try {
@@ -2296,7 +2342,7 @@ async function runPlaywrightCaptureAttempt(
           hasTouch: true,
           reducedMotion: safeMode ? 'reduce' : 'no-preference',
         });
-        await installSsrfRouteGuard(tabletContext, { blockImages: safeMode });
+        await installSsrfRouteGuard(tabletContext, { blockImages: safeMode, targetOrigin, cookieHeader });
         const tabletPage = await tabletContext.newPage();
         await tabletPage.goto(primaryUrl, { waitUntil: 'domcontentloaded', timeout: 25_000 });
         try {

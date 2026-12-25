@@ -737,6 +737,13 @@ describe('Tokenlift UI components', () => {
     });
   });
 
+  it('Phase 6: dashboard exposes an authenticated-cookie field with safety guidance', () => {
+    render(<DashboardClient initialHistory={[]} />);
+    expect(screen.getByText(/Authenticated page\? Paste a session cookie/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Session cookie header/i)).toBeTruthy();
+    expect(screen.getByText(/never stored or logged/i)).toBeTruthy();
+  });
+
   it('Fidelity-2: CompareView shows side-by-side screenshots with palette-match badges', () => {
     const withMatch = (pct: number) => ({
       ...SHOWCASE_TOKENS,

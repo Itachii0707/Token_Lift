@@ -25,6 +25,7 @@ function browserOptionsFromBody(body: z.infer<typeof StartExtractionSchema>): Br
     locale: body.locale,
     timezone: body.timezone,
     browser: body.browser,
+    cookie: body.cookie,
     acceptLanguage: body.locale ? `${body.locale},en;q=0.8` : undefined,
   };
 }
@@ -42,6 +43,13 @@ const StartExtractionSchema = z.object({
   timezone: z.string().max(64).optional(),
   browser: z.enum(['chromium', 'firefox']).optional(),
   mode: z.enum(['live', 'manual']).optional().default('live'),
+  // Session cookie for authenticated pages. Origin-scoped at capture time and
+  // never persisted or logged; CR/LF rejected (header-injection guard).
+  cookie: z
+    .string()
+    .max(8192)
+    .regex(/^[^\r\n]*$/, 'Cookie header must be a single line')
+    .optional(),
   html: z.string().max(1_500_000).optional(),
   css: z.string().max(500_000).optional(),
 });

@@ -1,6 +1,11 @@
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { exceedsHtmlDepthLimit, maxHtmlDepth } from './html-guard.js';
+import {
+  installSsrfRouteGuard,
+  sanitizeCookieHeader,
+  withOriginCookieHeader,
+} from './playwright-runner.js';
 import { computeImageSimilarity, computeScreenshotMatch } from './screenshot-match.js';
 import { buildVisualAudit } from './visual-audit.js';
 import type { TokensPayload } from './types.js';
@@ -98,6 +103,68 @@ describe('fidelity metrics in visual audit', () => {
     const audit = buildVisualAudit(stubTokens, false, null, null);
     expect(audit.textCoveragePct).toBeUndefined();
     expect(audit.layoutCoveragePct).toBeUndefined();
+  });
+});
+
+describe('authenticated extraction cookie injection', () => {
+  it('sanitizes CR/LF, trims, caps length, and drops empties', () => {
+    expect(sanitizeCookieHeader('session=abc\r\nX-Injected: 1')).not.toMatch(/[\r\n]/);
+    expect(sanitizeCookieHeader('  session=abc  ')).toBe('session=abc');
+    expect(sanitizeCookieHeader('   ')).toBeUndefined();
+    expect(sanitizeCookieHeader(undefined)).toBeUndefined();
+    expect(sanitizeCookieHeader('x'.repeat(9000))!.length).toBe(8192);
+  });
+
+  it('injects the cookie only on the exact target origin', () => {
+    const headers = { accept: 'text/html', cookie: 'old=1' };
+    const same = withOriginCookieHeader('https://example.com/page', headers, 'https://example.com', 'session=new');
+    expect(same.cookie).toBe('session=new');
+    expect(same.accept).toBe('text/html');
+    const cross = withOriginCookieHeader('https://other.example.net/page', headers, 'https://example.com', 'session=new');
+    expect(cross.cookie).toBe('old=1');
+    const noTarget = withOriginCookieHeader('https://example.com/', { accept: 'x' }, undefined, 'session=new');
+    expect(noTarget.cookie).toBeUndefined();
+  });
+
+  it('route guard continues same-origin requests with the cookie and cross-origin without', async () => {
+    type Handler = (route: unknown) => Promise<void>;
+    let handler: Handler | null = null;
+    const fakeContext = {
+      route: async (_pattern: string, h: Handler) => {
+        handler = h;
+      },
+    };
+    await installSsrfRouteGuard(fakeContext as never, {
+      targetOrigin: 'https://example.com',
+      cookieHeader: 'session=sekret123',
+    });
+    expect(handler).not.toBeNull();
+
+    const makeRoute = (url: string) => {
+      const continued: Array<unknown> = [];
+      const route = {
+        request: () => ({
+          url: () => url,
+          resourceType: () => 'document',
+          headers: () => ({ accept: 'text/html' }),
+        }),
+        abort: async () => {},
+        continue: async (opts?: unknown) => {
+          continued.push(opts);
+        },
+      };
+      return { route, continued };
+    };
+
+    const same = makeRoute('https://example.com/private');
+    await handler!(same.route);
+    const sameHeaders = (same.continued[0] as { headers?: Record<string, string> })?.headers;
+    expect(sameHeaders?.cookie).toBe('session=sekret123');
+
+    const cross = makeRoute('https://other.example.org/track');
+    await handler!(cross.route);
+    const crossArgs = cross.continued[0] as { headers?: Record<string, string> } | undefined;
+    expect(crossArgs?.headers?.cookie).toBeUndefined();
   });
 });
 

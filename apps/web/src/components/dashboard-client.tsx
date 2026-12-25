@@ -43,6 +43,7 @@ export function DashboardClient({
   const [desktop, setDesktop] = useState(true);
   const [mobile, setMobile] = useState(false);
   const [tablet, setTablet] = useState(false);
+  const [authCookie, setAuthCookie] = useState('');
   const [maxPages, setMaxPages] = useState<1 | 2 | 5 | 10>(5);
   const [safeMode, setSafeMode] = useState(false);
   const [sitemap, setSitemap] = useState(false);
@@ -117,7 +118,7 @@ export function DashboardClient({
         const res = await fetch('/api/extractions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ urls, viewports, maxPages, safeMode, sitemap, slow, locale: locale || undefined }),
+          body: JSON.stringify({ urls, viewports, maxPages, safeMode, sitemap, slow, locale: locale || undefined, cookie: authCookie.trim() || undefined }),
         });
         const json = (await res.json()) as { id?: string; ids?: string[]; error?: string };
         if (!res.ok || !json.id) {
@@ -143,7 +144,7 @@ export function DashboardClient({
       const res = await fetch('/api/extractions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, viewports, maxPages, safeMode, sitemap, slow, locale: locale || undefined }),
+        body: JSON.stringify({ url, viewports, maxPages, safeMode, sitemap, slow, locale: locale || undefined, cookie: authCookie.trim() || undefined }),
       });
       const json = (await res.json()) as { id?: string; error?: string };
       if (!res.ok || !json.id) {
@@ -357,6 +358,30 @@ export function DashboardClient({
                 />
                 Tablet (768×1024)
               </label>
+              <details className="w-full">
+                <summary className="cursor-pointer font-mono text-xs text-muted-foreground hover:text-foreground">
+                  Authenticated page? Paste a session cookie (optional)
+                </summary>
+                <div className="mt-2 space-y-1.5">
+                  <label htmlFor="auth-cookie" className="sr-only">
+                    Session cookie header
+                  </label>
+                  <textarea
+                    id="auth-cookie"
+                    value={authCookie}
+                    onChange={(e) => setAuthCookie(e.target.value)}
+                    rows={2}
+                    maxLength={8192}
+                    placeholder="session=abc123; other=value"
+                    className="w-full rounded-sm border border-border bg-background px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                  <p className="text-[11px] leading-relaxed text-muted-foreground text-pretty">
+                    Session cookies are passwords. Yours is sent only to the target site, used for this extraction,
+                    and never stored or logged. Paste only the Cookie header value from your browser&rsquo;s
+                    developer tools, and rotate that session afterwards if you are unsure who saw it.
+                  </p>
+                </div>
+              </details>
               <label className="inline-flex items-center gap-2 cursor-pointer" title="Skip heavy third-party media & force fast settle">
                 <input
                   type="checkbox"

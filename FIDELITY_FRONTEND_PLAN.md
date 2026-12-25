@@ -77,12 +77,24 @@ Honest ceiling: literal 100% pixel‑identical rebuilds of dynamic sites are imp
   2 cross‑origin frames skipped, 33 form elements, 39 media items, palette/preview
   unchanged vs baseline (80.8%/68.9%). ✅
 
-## Phase 6 — Authenticated extraction in web UI (full‑stack)
+## Phase 6 — Authenticated extraction in web UI (full‑stack) ✅ DONE 2026-12-25
 
-- [ ] Optional cookie/header import field (parity with CLI `--cookie`), sent only to the
-      target origin via `extraHTTPHeaders`, never stored/logged, cleared after the job.
-- [ ] SAFETY/UX copy: warning that cookies are session credentials; hard cap on length.
-- **Acceptance:** integration test with a local header‑gated fixture page; no cookie in logs/DB.
+- [x] Optional cookie field in the dashboard (details/summary, labelled textarea,
+      safety copy: cookies are passwords, sent only to the target site, never
+      stored/logged) + API zod (`cookie`, ≤8192 chars, single-line) threaded via
+      `browserOptions.cookie` (CLI `--cookie` and MCP `cookie` arg share the path;
+      worker jobs carry it transiently in the queue payload only).
+- [x] Origin-scoped injection (stronger than `extraHTTPHeaders`): the SSRF route
+      guard sets the sanitized Cookie header **only** when the request origin
+      exactly matches the target origin — third‑party subresources and cross‑origin
+      redirects never receive it; any Cookie in `extraHeaders` is stripped.
+      CR/LF are stripped (header‑injection guard) and length capped at 8192.
+- **Acceptance:** unit tests for sanitize/origin logic + route‑guard handler test
+  (same‑origin gets cookie, cross‑origin doesn’t), dashboard field UI test; no
+  cookie persisted in extraction records or logs (only transient queue payload). ✅
+  Note: a live header‑gated *server* test isn’t possible through the guard (it
+  SSRF‑blocks loopback by design), so the guard handler is verified with a fake
+  route instead.
 
 ## Phase 7 — Print/PDF report + view preferences (frontend)
 
