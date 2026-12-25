@@ -41,6 +41,7 @@ export default async function ExtractionDetailPage({
       viewports: local.viewports,
       signed_screenshot_url: local.signed_screenshot_url,
       mobile_screenshot_url: local.mobile_screenshot_url ?? null,
+      tablet_screenshot_url: local.tablet_screenshot_url ?? null,
       live_preview: local.live_preview,
       is_public: local.is_public,
       error: local.error,
@@ -83,9 +84,13 @@ export default async function ExtractionDetailPage({
   if (error || !data) notFound();
 
   const signedScreenshot = await signScreenshotUrl(data.screenshot_url);
+  const signedTabletScreenshot = data.tablet_screenshot_url
+    ? await signScreenshotUrl(data.tablet_screenshot_url)
+    : null;
   const initial: ExtractionRecord = {
     ...(data as ExtractionRecord),
     signed_screenshot_url: signedScreenshot,
+    tablet_screenshot_url: signedTabletScreenshot,
   };
 
   return <ExtractionDetailClient initial={initial} />;

@@ -134,6 +134,7 @@ describe('processExtractionJob', () => {
           await onProgress('Capturing DOM', 45);
           return {
             desktopScreenshot: Buffer.from('png'),
+            tabletScreenshot: Buffer.from('png-tablet'),
             tokens: { meta: { title: 'Example', pagesScanned: 1 } },
             markdown: '# Design',
             figma: {},
@@ -143,13 +144,15 @@ describe('processExtractionJob', () => {
       }
     );
 
-    assert.equal(uploads.length, 1);
+    assert.equal(uploads.length, 2);
     assert.equal(uploads[0].path, 'user-1/ext-1/desktop.png');
+    assert.equal(uploads[1].path, 'user-1/ext-1/tablet.png');
     assert.equal(publisher.messages[0].event.status, 'running');
     assert.equal(publisher.messages.at(-1)?.event.status, 'done');
     const doneUpdate = updates.find((u) => u.values.status === 'done' && 'markdown' in u.values);
     assert.ok(doneUpdate);
     assert.equal(doneUpdate.values.title, 'Example');
+    assert.equal(doneUpdate.values.tablet_screenshot_url, 'user-1/ext-1/tablet.png');
   });
 
   it('aborts the pipeline signal on timeout and does not re-throw', async () => {

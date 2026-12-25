@@ -14,13 +14,14 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/test/**', 'src/app/**/loading.tsx', 'src/app/global-error.tsx'],
       reporter: ['text'],
-      // Ratchet-up floors set just below measured 2026-12-24 all-files levels
-      // (statements 37.2 / branches 36.0 / functions 40.1 / lines 37.9).
+      // Ratchet-up floors set just below measured 2026-12-25 all-files levels
+      // (statements 37.7 / branches 37.9 / functions 40.6 / lines 38.4).
+      // Target 45/40/45/45 (Phase 9) once more surface tests land — raise in steps.
       thresholds: {
-        statements: 35,
-        branches: 33,
-        functions: 37,
-        lines: 35,
+        statements: 36,
+        branches: 36,
+        functions: 39,
+        lines: 37,
       },
     },
   },

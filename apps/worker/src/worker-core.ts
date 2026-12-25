@@ -235,14 +235,19 @@ export async function processExtractionJob(job: JobLike, deps: ProcessJobDeps): 
         screenshotPath = storagePath;
       }
     }
+    let tabletScreenshotPath: string | null = null;
     if (deps.supabase && result.tabletScreenshot) {
       try {
-        await deps.supabase.storage
+        const tabletPath = `${userId}/${extractionId}/tablet.png`;
+        const { error: tabletUploadError } = await deps.supabase.storage
           .from('screenshots')
-          .upload(`${userId}/${extractionId}/tablet.png`, result.tabletScreenshot, {
+          .upload(tabletPath, result.tabletScreenshot, {
             contentType: 'image/png',
             upsert: true,
           });
+        if (!tabletUploadError) {
+          tabletScreenshotPath = tabletPath;
+        }
       } catch {
         // Tablet screenshot upload is best-effort
       }
@@ -269,6 +274,7 @@ export async function processExtractionJob(job: JobLike, deps: ProcessJobDeps): 
           error: null,
           title: result.tokens.meta.title,
           screenshot_url: screenshotPath,
+          tablet_screenshot_url: tabletScreenshotPath,
           tokens: result.tokens,
           markdown: result.markdown,
           figma: result.figma,
