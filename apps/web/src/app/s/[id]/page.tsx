@@ -173,7 +173,10 @@ export default async function PublicSharePage({
     notFound();
   }
 
-  const signedScreenshot = await signScreenshotUrl(data.screenshot_url);
+  const [signedScreenshot, signedTabletScreenshot] = await Promise.all([
+    signScreenshotUrl(data.screenshot_url),
+    signScreenshotUrl(data.tablet_screenshot_url ?? null),
+  ]);
 
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
@@ -186,6 +189,7 @@ export default async function PublicSharePage({
           figma={data.figma as FigmaPayload}
           icons={(data.icons ?? []) as SvgIcon[]}
           screenshotUrl={signedScreenshot}
+          tabletScreenshotUrl={signedTabletScreenshot}
           isPublic
           canShare={false}
         />

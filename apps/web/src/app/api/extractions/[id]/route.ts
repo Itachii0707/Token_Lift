@@ -18,10 +18,15 @@ export async function GET(
   if (access.source === 'local') {
     return NextResponse.json({ extraction: access.local });
   }
+  const [signedScreenshotUrl, signedTabletScreenshotUrl] = await Promise.all([
+    signScreenshotUrl(access.row.screenshot_url as string | null),
+    signScreenshotUrl((access.row.tablet_screenshot_url as string | null) ?? null),
+  ]);
   return NextResponse.json({
     extraction: {
       ...access.row,
-      signed_screenshot_url: await signScreenshotUrl(access.row.screenshot_url as string | null),
+      signed_screenshot_url: signedScreenshotUrl,
+      tablet_screenshot_url: signedTabletScreenshotUrl,
     },
   });
 }
