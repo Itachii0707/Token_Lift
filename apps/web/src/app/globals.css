@@ -61,9 +61,9 @@
   --color-ring: var(--ring);
   --radius-sm: var(--radius);
   --radius-md: calc(var(--radius) + 2px);
-  --font-display: var(--tl-font-display), Georgia, serif;
-  --font-sans: var(--tl-font-sans), system-ui, sans-serif;
-  --font-mono: var(--tl-font-mono), ui-monospace, monospace;
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
   --shadow-lg: var(--shadow-lg);
