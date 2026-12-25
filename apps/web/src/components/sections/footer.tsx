@@ -6,7 +6,7 @@ const FOOTER_LINKS = [
   {
     title: 'Product',
     items: [
-      { label: 'Overview', href: '/welcome' },
+      { label: 'Overview', href: '/#examples' },
       { label: 'Dashboard', href: '/dashboard' },
       { label: 'Compare', href: '/compare' },
       { label: 'Open Source', href: '/#pricing' },
