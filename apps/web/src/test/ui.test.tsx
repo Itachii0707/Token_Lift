@@ -672,6 +672,61 @@ describe('Tokenlift UI components', () => {
     expect(screen.getByRole('button', { name: 'Tablet' }).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('Phase 3: token search and context filter narrow colours with counts', () => {
+    render(
+      <ResultView
+        tokens={SHOWCASE_TOKENS}
+        markdown={SHOWCASE_MARKDOWN}
+        figma={SHOWCASE_FIGMA}
+        icons={SHOWCASE_ICONS}
+      />
+    );
+    const accent = SHOWCASE_TOKENS.colors.find((c) => c.role === 'accent-primary');
+    const surface = SHOWCASE_TOKENS.colors.find((c) => c.role === 'surface-primary');
+    expect(accent).toBeTruthy();
+    expect(surface).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/Search tokens/i), { target: { value: 'accent' } });
+    expect(screen.getAllByText(accent!.hex).length).toBeGreaterThan(0);
+    expect(screen.queryByText('surface-primary')).toBeNull();
+    expect(screen.getByText(/Showing \d+ of \d+ colours/)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/Search tokens/i), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /^background$/i }));
+    expect(screen.getAllByText(surface!.hex).length).toBeGreaterThan(0);
+    expect(screen.queryByText('accent-primary')).toBeNull();
+  });
+
+  it('Phase 3: per-token copy actions copy CSS var, Tailwind and rem formats', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    render(
+      <ResultView
+        tokens={SHOWCASE_TOKENS}
+        markdown={SHOWCASE_MARKDOWN}
+        figma={SHOWCASE_FIGMA}
+        icons={SHOWCASE_ICONS}
+      />
+    );
+    const accent = SHOWCASE_TOKENS.colors.find((c) => c.role === 'accent-primary')!;
+    fireEvent.click(screen.getByRole('button', { name: 'Copy CSS variable for accent-primary' }));
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(`--color-accent-primary: ${accent.hex};`);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Tailwind arbitrary value for accent-primary' }));
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(`bg-[${accent.hex}]`);
+    });
+
+    const h1 = SHOWCASE_TOKENS.fonts.scale.find((t) => t.role === 'h1')!;
+    const rem = Number((h1.fontSizePx / 16).toFixed(4)).toString();
+    fireEvent.click(screen.getByRole('button', { name: `Copy font size ${rem}rem for h1` }));
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(`${rem}rem`);
+    });
+  });
+
   it('Fidelity-2: CompareView shows side-by-side screenshots with palette-match badges', () => {
     const withMatch = (pct: number) => ({
       ...SHOWCASE_TOKENS,

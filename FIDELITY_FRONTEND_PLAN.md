@@ -47,12 +47,12 @@ Honest ceiling: literal 100% pixel‑identical rebuilds of dynamic sites are imp
       Refresh with `node scripts/benchmark-sites.mjs --update-baseline` and commit.
 - **Acceptance:** benchmark table committed with first baselines; regression >5pts flagged. ✅
 
-## Phase 3 — Token search, filter & copy actions (frontend)
+## Phase 3 — Token search, filter & copy actions (frontend) ✅ DONE 2026-12-25
 
-- [ ] Search box + role filters in Colours / Typography / Spacing / Shadows tabs.
-- [ ] Per‑token hover copy buttons: hex, CSS var, Tailwind class (colours); px/rem (type/spacing).
-- [ ] Result counts (“showing X of Y”) update with filters; axe‑clean semantics.
-- **Acceptance:** UI tests for filter + copy; axe gate green.
+- [x] Search box + context filter chips in Overview token sections.
+- [x] Per-token copy buttons: HEX / CSS var / Tailwind (colours), px + rem (type), spacing-scale copy.
+- [x] Result counts (“Showing X of Y colours”) update live; empty states via `role="status"`; axe-clean.
+- **Acceptance:** UI tests for search, context filter, and CSS/Tailwind/rem copy passed. ✅
 
 ## Phase 4 — Radix lightbox focus trap (frontend)
 

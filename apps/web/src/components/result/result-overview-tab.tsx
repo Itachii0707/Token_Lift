@@ -72,6 +72,8 @@ export function ResultOverviewTab({
   const [svgBg, setSvgBg] = useState<'checker' | 'light' | 'dark'>('checker');
   const [svgCopyMode, setSvgCopyMode] = useState<'svg' | 'jsx'>('svg');
   const [viewportShot, setViewportShot] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [tokenQuery, setTokenQuery] = useState('');
+  const [colorContext, setColorContext] = useState<string>('all');
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const lightboxCloseRef = useRef<HTMLButtonElement>(null);
   const useTablet = viewportShot === 'tablet' && Boolean(tabletScreenshotUrl);
@@ -169,6 +171,22 @@ export function ResultOverviewTab({
   const filteredTypeScale = tokens.fonts.scale.filter(matchesSelectedPage);
   const filteredSpacing = tokens.layout.spacing.filter(matchesSelectedPage);
   const filteredRadii = tokens.layout.radii.filter(matchesSelectedPage);
+
+  // Phase 3 token search/filter (applies on top of the page filter above).
+  const queryTerms = tokenQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matchesTokenQuery = (haystack: string) =>
+    queryTerms.every((term) => haystack.toLowerCase().includes(term));
+  const colorContexts = Array.from(new Set(tokens.colors.flatMap((c) => c.contexts ?? [])));
+  const searchedColors = filteredColors.filter(
+    (c) =>
+      (colorContext === 'all' || (c.contexts ?? []).includes(colorContext)) &&
+      matchesTokenQuery(`${c.role} ${c.name} ${c.hex} ${c.oklch} ${(c.contexts ?? []).join(' ')}`)
+  );
+  const searchedTypeScale = filteredTypeScale.filter((t) =>
+    matchesTokenQuery(`${t.role} ${t.fontFamily} ${t.sampleText ?? ''} ${t.fontSizePx}`)
+  );
+  const searchedSpacing = filteredSpacing.filter((s) => matchesTokenQuery(`${s.name} ${s.px}px`));
+  const tokenFilterActive = queryTerms.length > 0 || colorContext !== 'all';
   const filteredComponents = tokens.components.filter(matchesSelectedPage);
 
   const filteredLibrary = useMemo(() => {
@@ -423,6 +441,66 @@ export function ResultOverviewTab({
         </div>
       )}
 
+      {/* Token search + colour context filter (Phase 3) */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor="token-search" className="font-mono text-xs uppercase text-muted-foreground">
+            Search tokens
+          </label>
+          <input
+            id="token-search"
+            type="search"
+            value={tokenQuery}
+            onChange={(e) => setTokenQuery(e.target.value)}
+            placeholder="Role, hex, font, size…"
+            className="h-9 w-full max-w-sm rounded-sm border border-border bg-background px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          {tokenFilterActive && (
+            <span className="font-mono text-xs text-muted-foreground tabular-nums" role="status">
+              Showing {searchedColors.length} of {filteredColors.length} colours
+              {searchedTypeScale.length !== filteredTypeScale.length
+                ? ` · ${searchedTypeScale.length} of ${filteredTypeScale.length} type styles`
+                : ''}
+            </span>
+          )}
+        </div>
+        {colorContexts.length > 1 && (
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Filter colours by context"
+          >
+            <button
+              type="button"
+              aria-pressed={colorContext === 'all'}
+              onClick={() => setColorContext('all')}
+              className={`min-h-6 rounded-sm border px-2.5 py-1 font-mono text-[11px] uppercase transition-colors cursor-pointer ${
+                colorContext === 'all'
+                  ? 'border-accent bg-accent text-accent-foreground font-semibold'
+                  : 'border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted/50'
+              }`}
+            >
+              All contexts
+            </button>
+            {colorContexts.map((ctx) => (
+              <button
+                key={ctx}
+                type="button"
+                aria-pressed={colorContext === ctx}
+                onClick={() => setColorContext(ctx)}
+                className={`min-h-6 rounded-sm border px-2.5 py-1 font-mono text-[11px] uppercase transition-colors cursor-pointer ${
+                  colorContext === ctx
+                    ? 'border-accent bg-accent text-accent-foreground font-semibold'
+                    : 'border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                }`}
+              >
+                {ctx}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Color Palette */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
@@ -436,7 +514,7 @@ export function ResultOverviewTab({
           )}
         </div>
         <div className="grid gap-px bg-border border border-border sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {filteredColors.map((c, idx) => {
+          {searchedColors.map((c, idx) => {
             const pageBadge = c.sourcePages?.length
               ? c.sourcePages.length > 1
                 ? `${formatPageLabel(c.sourcePages[0])} +${c.sourcePages.length - 1}`
@@ -445,12 +523,16 @@ export function ResultOverviewTab({
                 ? formatPageLabel(c.sourcePage)
                 : null;
             return (
-              <button
+              <div
                 key={`${c.hex}-${idx}`}
-                type="button"
-                onClick={() => onCopy(`color-${idx}`, c.hex, `${c.role} (${c.hex})`)}
-                className="group bg-card p-4 text-left hover:bg-muted/60 transition-colors cursor-pointer space-y-2 min-w-0 overflow-hidden"
+                className="group bg-card p-4 space-y-2 min-w-0 overflow-hidden"
               >
+                <button
+                  type="button"
+                  onClick={() => onCopy(`color-${idx}`, c.hex, `${c.role} (${c.hex})`)}
+                  aria-label={`Copy HEX ${c.hex} for ${c.role}`}
+                  className="block w-full text-left cursor-pointer space-y-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
                 <div
                   className="h-12 w-full rounded-sm border border-border transition-transform duration-150 group-hover:-translate-y-0.5"
                   style={{ backgroundColor: c.hex }}
@@ -499,10 +581,42 @@ export function ResultOverviewTab({
                     )}
                   </div>
                 )}
-              </button>
+                </button>
+                <div className="flex gap-1 pt-1" role="group" aria-label={`Copy formats for ${c.role}`}>
+                  <button
+                    type="button"
+                    aria-label={`Copy HEX for ${c.role}`}
+                    onClick={() => onCopy(`color-hex-${idx}`, c.hex, `${c.role} HEX`)}
+                    className="min-h-6 rounded-sm border border-border bg-background px-2 py-0.5 font-mono text-[11px] text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    HEX
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Copy CSS variable for ${c.role}`}
+                    onClick={() => onCopy(`color-css-${idx}`, `--color-${c.role}: ${c.hex};`, `${c.role} CSS variable`)}
+                    className="min-h-6 rounded-sm border border-border bg-background px-2 py-0.5 font-mono text-[11px] text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    CSS var
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Copy Tailwind arbitrary value for ${c.role}`}
+                    onClick={() => onCopy(`color-tw-${idx}`, `bg-[${c.hex}]`, `${c.role} Tailwind class`)}
+                    className="min-h-6 rounded-sm border border-border bg-background px-2 py-0.5 font-mono text-[11px] text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    Tailwind
+                  </button>
+                </div>
+              </div>
             );
           })}
         </div>
+        {searchedColors.length === 0 && (
+          <p role="status" className="font-mono text-xs text-muted-foreground">
+            No colours match your search. Try a role, hex value, or context filter.
+          </p>
+        )}
       </section>
 
       {/* Typography & Spacing */}
@@ -512,18 +626,44 @@ export function ResultOverviewTab({
             Typography Scale
           </SectionHeading>
           <div className="space-y-1.5">
-            {filteredTypeScale.map((t, i) => (
-              <div
-                key={`${t.role}-${i}`}
-                className="group font-hover-row flex items-baseline justify-between gap-3 border-b border-border py-2 px-2.5 -mx-1.5 rounded-sm text-xs font-mono"
-              >
-                <span className="font-semibold text-foreground">{t.role}</span>
-                <span className="text-muted-foreground truncate tabular-nums group-hover:text-foreground transition-colors">
-                  {t.fontFamily.split(',')[0]} · {t.fontSizePx}px
-                  {t.mobileFontSizePx ? ` (${t.mobileFontSizePx}px mob)` : ''} · {t.fontWeight}
-                </span>
-              </div>
-            ))}
+            {searchedTypeScale.map((t, i) => {
+              const remValue = Number((t.fontSizePx / 16).toFixed(4)).toString();
+              return (
+                <div
+                  key={`${t.role}-${i}`}
+                  className="group font-hover-row flex items-baseline justify-between gap-3 border-b border-border py-2 px-2.5 -mx-1.5 rounded-sm text-xs font-mono"
+                >
+                  <span className="font-semibold text-foreground">{t.role}</span>
+                  <span className="text-muted-foreground truncate tabular-nums group-hover:text-foreground transition-colors">
+                    {t.fontFamily.split(',')[0]} · {t.fontSizePx}px
+                    {t.mobileFontSizePx ? ` (${t.mobileFontSizePx}px mob)` : ''} · {t.fontWeight}
+                  </span>
+                  <span className="flex shrink-0 gap-1">
+                    <button
+                      type="button"
+                      aria-label={`Copy font size ${t.fontSizePx}px for ${t.role}`}
+                      onClick={() => onCopy(`type-px-${i}`, `${t.fontSizePx}px`, `${t.role} font size`)}
+                      className="min-h-6 rounded-sm border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors cursor-pointer"
+                    >
+                      {t.fontSizePx}px
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Copy font size ${remValue}rem for ${t.role}`}
+                      onClick={() => onCopy(`type-rem-${i}`, `${remValue}rem`, `${t.role} font size`)}
+                      className="min-h-6 rounded-sm border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors cursor-pointer"
+                    >
+                      {remValue}rem
+                    </button>
+                  </span>
+                </div>
+              );
+            })}
+            {searchedTypeScale.length === 0 && (
+              <p role="status" className="py-2 text-xs text-muted-foreground">
+                No type styles match your search.
+              </p>
+            )}
           </div>
         </Card>
 
@@ -535,8 +675,19 @@ export function ResultOverviewTab({
             <div>
               <span className="text-muted-foreground">Spacing grid: </span>
               <span className="tabular-nums">
-                {filteredSpacing.map((s) => `${s.px}px`).join(', ') || 'inherited'}
-              </span>
+                {searchedSpacing.map((s) => `${s.px}px`).join(', ') || 'inherited'}
+              </span>{' '}
+              <button
+                type="button"
+                aria-label="Copy spacing scale"
+                disabled={searchedSpacing.length === 0}
+                onClick={() =>
+                  onCopy('spacing-scale', searchedSpacing.map((s) => `${s.px}px`).join(', '), 'spacing scale')
+                }
+                className="min-h-6 rounded-sm border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50"
+              >
+                Copy
+              </button>
             </div>
             <div>
               <span className="text-muted-foreground">Radii: </span>
