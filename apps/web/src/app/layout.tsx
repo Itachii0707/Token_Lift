@@ -30,6 +30,13 @@ export const metadata: Metadata = {
     'reverse engineer website UI',
   ],
   alternates: { canonical: '/' },
+  // Google Search Console ownership (HTML-tag method). The token is public by
+  // design — it renders into the page <head> — so the fallback keeps
+  // verification working on any deploy; GOOGLE_SITE_VERIFICATION overrides it.
+  verification: {
+    google:
+      process.env.GOOGLE_SITE_VERIFICATION || 'kFx_RNhQQbp5ngWIclz4FLCKn84kkIXCe8M-EvEndr0',
+  },
   robots: {
     index: true,
     follow: true,
