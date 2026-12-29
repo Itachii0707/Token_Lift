@@ -189,17 +189,14 @@ export function Hero({
               </span>
             </h1>
 
-            <motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            <p
               className="max-w-xl text-base sm:text-lg text-muted-foreground leading-relaxed text-pretty"
             >
               Tokenlift is a design token extractor: it inspects live DOM styles, OKLCH palettes, typography scales, Top &
               Bottom bar scroll transitions, and component anatomy — outputting an AI-ready{' '}
               <code className="font-mono text-foreground">design.md</code>, Tailwind v4 theme,
               shadcn/ui variables.
-            </motion.p>
+            </p>
 
             <motion.div
               initial={{ scaleX: 0 }}
