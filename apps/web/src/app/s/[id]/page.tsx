@@ -153,6 +153,10 @@ export default async function PublicSharePage({
       <div className="min-h-dvh flex flex-col bg-background text-foreground">
         <SiteHeader />
         <main id="main-content" className="flex-1 mx-auto w-full max-w-6xl px-5 py-10">
+          <p className="mb-6 border border-border bg-muted/40 px-4 py-3 font-mono text-xs leading-relaxed text-muted-foreground">
+            Curated example preset — sample data displayed in the standard Tokenlift output format.
+            Illustrative only: this is not a live extraction of {preset.label}.
+          </p>
           <ResultView
             extractionId={id}
             tokens={preset.tokens}

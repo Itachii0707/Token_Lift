@@ -8,10 +8,9 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: '*',
         allow: '/',
         // API, workspace-scoped, and per-extraction internals must never be indexed.
-        // Deliberately NOT disallowed: /login (noindex in its layout metadata —
-        // blocking the crawl would hide that directive) and /s/ (public share
-        // pages; non-public shares self-noindex via generateMetadata, while
-        // preset examples are indexable long-tail pages).
+        // Deliberately NOT disallowed: /login and /s/. Crawlers must be able to
+        // see the noindex directive on user-created shares; curated preset
+        // examples remain indexable long-tail pages.
         disallow: ['/api/', '/dashboard', '/extractions/', '/welcome', '/compare'],
       },
     ],

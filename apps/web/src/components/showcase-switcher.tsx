@@ -43,6 +43,9 @@ export function ShowcaseSwitcher() {
         </div>
         <span className="font-mono text-xs text-muted-foreground">{current.tagline}</span>
       </div>
+      <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
+        Sample preset data shown in the standard Tokenlift output format — illustrative examples, not live extractions of these sites.
+      </p>
 
       <div className="border-t border-border pt-6">
         <AnimatePresence mode="wait" initial={false}>

@@ -17,6 +17,11 @@ const FOOTER_LINKS = [
     items: [
       { label: 'Capabilities', href: '/#features' },
       { label: 'Reference Specs', href: '/#examples' },
+      { label: 'Extract Design Tokens', href: '/website-to-design-tokens' },
+      { label: 'Tailwind v4 Theme', href: '/website-to-tailwind-theme' },
+      { label: 'WCAG Contrast Audit', href: '/website-wcag-contrast-audit' },
+      { label: 'Design Drift in CI', href: '/design-drift-detection' },
+      { label: 'Guides', href: '/guides' },
       { label: 'Linear Example', href: '/s/preset-linear' },
       { label: 'Stripe Example', href: '/s/preset-stripe' },
       { label: 'Apple Example', href: '/s/preset-apple' },

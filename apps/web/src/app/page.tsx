@@ -52,7 +52,7 @@ export default function LandingPage() {
                 Reference spec sheets
               </h2>
               <p className="font-mono text-xs text-muted-foreground">
-                Interactive output from real extractions — inspect every tab
+                Curated example specs with sample data, in the real output format — inspect every tab
               </p>
             </div>
           </ScrollReveal>
