@@ -33,27 +33,13 @@ const FAQS = [
   },
 ] as const;
 
-const faqJsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: FAQS.map((faq) => ({
-    '@type': 'Question',
-    name: faq.question,
-    acceptedAnswer: { '@type': 'Answer', text: faq.answer },
-  })),
-};
-
 /**
  * FAQ section (server component). Native <details>/<summary> keeps it
- * JS-free, keyboard accessible, and crawlable; JSON-LD mirrors the same Q&A.
+ * JS-free, keyboard accessible, and crawlable.
  */
 export function Faq() {
   return (
     <section id="faq" className="mx-auto max-w-4xl px-4 sm:px-6 py-16 sm:py-20 border-b border-border">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-      />
       <ScrollReveal>
         <div className="space-y-2">
           <h2 className="font-display text-4xl sm:text-5xl text-foreground text-balance">

@@ -1,16 +1,18 @@
 import type { MetadataRoute } from 'next';
-
-const SITE_URL =
-  process.env.NEXT_PUBLIC_APP_URL ||
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000');
+import { PRESET_EXAMPLE_IDS, SITE_ORIGIN } from '@/lib/site';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = SITE_URL.replace(/\/$/, '');
   const now = new Date();
   return [
-    { url: `${base}/`, lastModified: now, changeFrequency: 'monthly', priority: 1 },
-    { url: `${base}/privacy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${base}/terms`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${SITE_ORIGIN}/`, lastModified: now, changeFrequency: 'monthly', priority: 1 },
+    // Programmatic long-tail examples: "{Site} design tokens / palette / typography".
+    ...PRESET_EXAMPLE_IDS.map((id) => ({
+      url: `${SITE_ORIGIN}/s/${id}`,
+      lastModified: now,
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+    })),
+    { url: `${SITE_ORIGIN}/privacy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${SITE_ORIGIN}/terms`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
   ];
 }

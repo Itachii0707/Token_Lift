@@ -1,32 +1,67 @@
 import type { Metadata } from 'next';
 import { AppProviders } from '@/components/app-providers';
 import { PageTransition } from '@/components/ui/page-transition';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN, SITE_TITLE } from '@/lib/site';
 import './globals.css';
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_APP_URL ||
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000');
-
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
+  metadataBase: new URL(SITE_ORIGIN),
   title: {
-    default: 'Tokenlift — Automated Design System Extraction Engine',
+    default: SITE_TITLE,
     template: '%s · Tokenlift',
   },
-  description:
-    'Extract OKLCH color palettes, typography scales, scroll bar transitions, WCAG contrast audits, and component blueprints from any live website into design.md, Tailwind v4, and shadcn/ui.',
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  authors: [{ name: SITE_NAME, url: SITE_ORIGIN }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: 'technology',
+  keywords: [
+    'design token extractor',
+    'extract design tokens from website',
+    'website to design.md',
+    'design system extractor',
+    'CSS style extractor',
+    'website color palette extractor',
+    'WCAG contrast checker',
+    'Tailwind v4 theme generator',
+    'shadcn/ui token extractor',
+    'W3C DTCG tokens',
+    'reverse engineer website UI',
+  ],
+  alternates: { canonical: '/' },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
+  },
   openGraph: {
-    title: 'Tokenlift — Automated Design System Extraction Engine',
-    description:
-      'Reverse-engineer any live website into AI-ready design.md, Tailwind v4 @theme, and W3C DTCG tokens.',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: '/',
+    siteName: SITE_NAME,
+    locale: 'en_US',
     type: 'website',
+    images: [
+      {
+        url: '/opengraph-image',
+        width: 1200,
+        height: 630,
+        alt: 'Tokenlift — reverse-engineer any live website into design.md',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Tokenlift — Design & Motion Spec Engine',
-    description:
-      'Inspect live DOM styles, OKLCH palettes, typography scales, and motion curves into design.md.',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: ['/opengraph-image'],
   },
 };
 

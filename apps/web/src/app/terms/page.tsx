@@ -6,6 +6,7 @@ import { ScrollReveal } from '@/components/ui/scroll-reveal';
 export const metadata: Metadata = {
   title: 'Terms & SSRF Guard',
   description: 'Acceptable use, SSRF network guardrails, and output artifact licensing for Tokenlift.',
+  alternates: { canonical: '/terms' },
 };
 
 export default function TermsPage() {

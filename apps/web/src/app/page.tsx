@@ -9,6 +9,7 @@ import { Faq } from '@/components/sections/faq';
 import { Footer } from '@/components/sections/footer';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
+import { homepageJsonLd } from '@/lib/site';
 
 // The showcase pulls in the full result workspace + browser extractor generators.
 // Loading it as a separate chunk keeps that weight out of the landing page's
@@ -30,6 +31,10 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(homepageJsonLd) }}
+      />
       <PrimaryNav isAuthenticated={false} openAccess={openAccess} />
 
       <main id="main-content" className="flex-1">

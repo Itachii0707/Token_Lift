@@ -51,12 +51,17 @@ export async function generateMetadata({
 
   const preset = findPreset(id);
   if (preset) {
-    const title = `${preset.label} Design Tokens — Tokenlift`;
-    const description = `Extracted design tokens, typography, color palette, and motion specs for ${preset.label}.`;
+    // No brand suffix: the root template appends "· Tokenlift".
+    const title = `${preset.label} Design Tokens & Color Palette`;
+    const description = `Extracted ${preset.label} design tokens: OKLCH color palette, typography scale, spacing, motion curves and WCAG audit — as design.md, Tailwind v4 and DTCG.`;
+    // ext_demo_* aliases canonicalize to the single preset-* URL so both
+    // entry points rank one page instead of splitting duplicate signals.
+    const canonical = `/s/preset-${preset.id}`;
     return {
       title,
       description,
-      openGraph: { title, description, type: 'article' },
+      alternates: { canonical },
+      openGraph: { title, description, type: 'article', url: canonical },
       twitter: { card: 'summary_large_image', title, description },
     };
   }
@@ -64,12 +69,17 @@ export async function generateMetadata({
   const local = getLocalExtraction(id);
   if (local && local.is_public && local.status === 'done') {
     const label = local.title || local.url;
-    const title = `${label} — Tokenlift Design Spec`;
+    const title = `${label} — Design Spec`;
     const description = `Shared design system specification, tokens, and motion audit extracted from ${local.url}.`;
+    const canonical = `/s/${id}`;
     return {
       title,
       description,
-      openGraph: { title, description, type: 'article' },
+      alternates: { canonical },
+      // User-generated shares are useful to their recipients, but should not
+      // become unreviewed, potentially thin search landing pages.
+      robots: { index: false, follow: true },
+      openGraph: { title, description, type: 'article', url: canonical },
       twitter: { card: 'summary_large_image', title, description },
     };
   }
@@ -85,12 +95,15 @@ export async function generateMetadata({
       .single();
     if (data) {
       const label = (data.title as string | null) || (data.url as string);
-      const title = `${label} — Tokenlift Design Spec`;
+      const title = `${label} — Design Spec`;
       const description = `Shared design system specification, tokens, and motion audit extracted from ${data.url}.`;
+      const canonical = `/s/${id}`;
       return {
         title,
         description,
-        openGraph: { title, description, type: 'article' },
+        alternates: { canonical },
+        robots: { index: false, follow: true },
+        openGraph: { title, description, type: 'article', url: canonical },
         twitter: { card: 'summary_large_image', title, description },
       };
     }

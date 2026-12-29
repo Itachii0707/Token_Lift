@@ -11,7 +11,7 @@ import { KineticText } from '@/components/ui/kinetic-text';
 import { useToast } from '@/components/ui/toast';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
 
-const HERO_PHRASES = ['Reverse-engineer', 'any website', 'into a'];
+const HERO_PHRASES = ['Extract design tokens', 'from any website', 'into'];
 const SAMPLE_TARGETS = ['https://vercel.com', 'https://supabase.com', 'https://resend.com'];
 
 interface HeroSpecimen {
@@ -195,7 +195,7 @@ export function Hero({
               transition={{ duration: 0.4, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="max-w-xl text-base sm:text-lg text-muted-foreground leading-relaxed text-pretty"
             >
-              Tokenlift inspects live DOM styles, OKLCH palettes, typography scales, Top &
+              Tokenlift is a design token extractor: it inspects live DOM styles, OKLCH palettes, typography scales, Top &
               Bottom bar scroll transitions, and component anatomy — outputting an AI-ready{' '}
               <code className="font-mono text-foreground">design.md</code>, Tailwind v4 theme,
               shadcn/ui variables.

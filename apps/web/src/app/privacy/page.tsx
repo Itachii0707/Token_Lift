@@ -6,6 +6,7 @@ import { ScrollReveal } from '@/components/ui/scroll-reveal';
 export const metadata: Metadata = {
   title: 'Privacy Policy',
   description: 'How Tokenlift handles extracted website tokens, session cookies, and local storage.',
+  alternates: { canonical: '/privacy' },
 };
 
 export default function PrivacyPage() {

@@ -17,8 +17,9 @@ const FOOTER_LINKS = [
     items: [
       { label: 'Capabilities', href: '/#features' },
       { label: 'Reference Specs', href: '/#examples' },
-      { label: 'Linear Example', href: '/s/ext_demo_linear' },
-      { label: 'Stripe Example', href: '/s/ext_demo_stripe' },
+      { label: 'Linear Example', href: '/s/preset-linear' },
+      { label: 'Stripe Example', href: '/s/preset-stripe' },
+      { label: 'Apple Example', href: '/s/preset-apple' },
     ],
   },
   {

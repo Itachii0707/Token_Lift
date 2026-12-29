@@ -1,9 +1,17 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { SiteFooter, SiteHeader } from '@/components/site-header';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
+
+// Workspace routes are private app surface, never search results
+// (robots.ts also disallows them as defense in depth).
+export const metadata: Metadata = {
+  title: 'Workspace',
+  robots: { index: false, follow: false },
+};
 
 export default async function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const openAccess = !isSupabaseConfigured();
