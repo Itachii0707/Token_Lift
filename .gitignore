@@ -18,3 +18,4 @@ playwright-report
 .DS_Store
 coverage
 .vercel
+supabase/.temp/

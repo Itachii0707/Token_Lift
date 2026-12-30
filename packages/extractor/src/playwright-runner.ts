@@ -1506,6 +1506,7 @@ async function launchBrowser(
   // Serverless (Vercel/AWS Lambda) has no locally installed Chromium: use the
   // bundled @sparticuz/chromium binary so in-process extraction works without
   // an external worker. Falls through to the standard launch attempts below.
+  let serverlessError: unknown = null;
   if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
     try {
       const sparticuz = (await import('@sparticuz/chromium')).default;
@@ -1514,8 +1515,9 @@ async function launchBrowser(
         browser: await chromium.launch({ args: [...sparticuz.args, ...args], executablePath }),
         engine: 'chromium',
       };
-    } catch {
-      // Fall through to the local-binary/channel attempts below.
+    } catch (err) {
+      serverlessError = err;
+      console.error('[extractor] Serverless Chromium launch failed, falling back:', err);
     }
   }
   try {
@@ -1523,7 +1525,16 @@ async function launchBrowser(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (/executable doesn't exist|executable/i.test(msg)) {
-      return { browser: await chromium.launch({ headless: true, channel: 'chrome', args }), engine: 'chromium' };
+      try {
+        return { browser: await chromium.launch({ headless: true, channel: 'chrome', args }), engine: 'chromium' };
+      } catch (channelErr) {
+        if (serverlessError) {
+          const smsg = serverlessError instanceof Error ? serverlessError.message : String(serverlessError);
+          const cmsg = channelErr instanceof Error ? channelErr.message : String(channelErr);
+          throw new Error(`Serverless Chromium (@sparticuz/chromium) failed: ${smsg} | fallback: ${cmsg}`);
+        }
+        throw channelErr;
+      }
     }
     throw err;
   }
