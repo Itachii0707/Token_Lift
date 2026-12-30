@@ -27,6 +27,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@sparticuz/chromium": "^158.0.1",
     "cheerio": "^1.0.0",
     "culori": "^4.0.2",
     "jszip": "^3.10.1",

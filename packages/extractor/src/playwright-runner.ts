@@ -1503,6 +1503,21 @@ async function launchBrowser(
     // check-then-connect DNS rebinding window.
     args.push(`--host-resolver-rules=${hostResolverRules}`);
   }
+  // Serverless (Vercel/AWS Lambda) has no locally installed Chromium: use the
+  // bundled @sparticuz/chromium binary so in-process extraction works without
+  // an external worker. Falls through to the standard launch attempts below.
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    try {
+      const sparticuz = (await import('@sparticuz/chromium')).default;
+      const executablePath = await sparticuz.executablePath();
+      return {
+        browser: await chromium.launch({ args: [...sparticuz.args, ...args], executablePath }),
+        engine: 'chromium',
+      };
+    } catch {
+      // Fall through to the local-binary/channel attempts below.
+    }
+  }
   try {
     return { browser: await chromium.launch({ headless: true, args }), engine: 'chromium' };
   } catch (err) {

@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@tokenlift/extractor'],
-  serverExternalPackages: ['playwright', 'bullmq', 'ioredis', 'node:sqlite'],
+  serverExternalPackages: ['playwright', '@sparticuz/chromium', 'bullmq', 'ioredis', 'node:sqlite'],
   images: {
     unoptimized: false,
     remotePatterns: [{ protocol: 'https', hostname: '**' }],
