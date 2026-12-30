@@ -1,6 +1,6 @@
 import { ViewportKindSchema, type BrowserExtractionOptions } from '@tokenlift/extractor/browser';
 import { assertSafePublicDestination, normalizeExtractionUrl } from '@tokenlift/extractor/url';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { isSupabaseConfigured, WORKSPACE_COOKIE_NAME } from '@/lib/demo-auth';
 import {
@@ -271,11 +271,13 @@ export async function POST(req: Request) {
     const ids: string[] = [];
     for (const u of validatedUrls) {
       const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      void runDirectExtraction(directId, u.toString(), parsed.data.viewports, userId, {
+      after(() =>
+        runDirectExtraction(directId, u.toString(), parsed.data.viewports, userId, {
         maxPages: parsed.data.maxPages,
         forceSafeMode: parsed.data.safeMode,
         browserOptions: browserOptionsFromBody(parsed.data),
-      });
+      })
+    );
       ids.push(directId);
     }
     return attachWorkspaceCookie(
@@ -321,11 +323,13 @@ export async function POST(req: Request) {
   // If Supabase Admin is not configured or in local direct mode, trigger direct in-process extraction
   if (!admin) {
     const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    void runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId, {
+    after(() =>
+      runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId, {
       maxPages: parsed.data.maxPages,
       forceSafeMode: parsed.data.safeMode,
       browserOptions: browserOptionsFromBody(parsed.data),
-    });
+    })
+    );
     return attachWorkspaceCookie(
       NextResponse.json({ id: directId, status: 'running' }, { status: 201 })
     );
@@ -341,11 +345,13 @@ export async function POST(req: Request) {
     // If DB RPC is not available, gracefully fallback to direct in-process extraction!
     console.warn('[Extraction] Supabase start_extraction RPC unavailable, running direct fallback:', rpcError?.message);
     const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    void runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId, {
+    after(() =>
+      runDirectExtraction(directId, safeUrl.toString(), parsed.data.viewports, userId, {
       maxPages: parsed.data.maxPages,
       forceSafeMode: parsed.data.safeMode,
       browserOptions: browserOptionsFromBody(parsed.data),
-    });
+    })
+    );
     return attachWorkspaceCookie(
       NextResponse.json({ id: directId, status: 'running' }, { status: 201 })
     );
@@ -364,11 +370,13 @@ export async function POST(req: Request) {
   } catch {
     // If queue/Redis is unavailable, fallback to direct in-process extraction for this extractionId
     console.warn('[Extraction] Redis queue unavailable, running direct fallback for', extractionId);
-    void runDirectExtraction(String(extractionId), safeUrl.toString(), parsed.data.viewports, userId, {
+    after(() =>
+      runDirectExtraction(String(extractionId), safeUrl.toString(), parsed.data.viewports, userId, {
       maxPages: parsed.data.maxPages,
       forceSafeMode: parsed.data.safeMode,
       browserOptions: browserOptionsFromBody(parsed.data),
-    });
+    })
+    );
     return attachWorkspaceCookie(
       NextResponse.json({ id: String(extractionId), status: 'running' }, { status: 201 })
     );

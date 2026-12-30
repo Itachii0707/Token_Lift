@@ -549,8 +549,11 @@ export async function runDirectExtraction(
   const abortController = new AbortController();
   registerExtractionAbort(id, abortController);
 
-  // Run asynchronously without blocking response
-  (async () => {
+  // Run asynchronously without blocking the caller unless it awaits this
+  // function's promise (route handlers use next/server after() so serverless
+  // instances stay alive until the extraction settles instead of freezing
+  // mid-run after the response is sent).
+  return (async () => {
     const release = await acquireBrowserSlot();
     let timer: ReturnType<typeof setTimeout> | null = null;
     try {

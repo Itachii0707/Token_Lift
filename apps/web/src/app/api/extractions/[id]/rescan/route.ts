@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { rescanLocalExtraction, runDirectExtraction } from '@/lib/extractions-store';
 import { parseExtractionViewports, resolveExtractionAccess } from '@/lib/extraction-repository';
@@ -81,10 +81,12 @@ export async function POST(
     });
     return NextResponse.json({ id, status: 'queued' }, { status: 202 });
   } catch {
-    void runDirectExtraction(id, url, viewports, userId, {
-      maxPages: opts.maxPages,
-      forceSafeMode: opts.safeMode,
-    });
+    after(() =>
+      runDirectExtraction(id, url, viewports, userId, {
+        maxPages: opts.maxPages,
+        forceSafeMode: opts.safeMode,
+      })
+    );
     return NextResponse.json({ id, status: 'running' }, { status: 202 });
   }
 }
