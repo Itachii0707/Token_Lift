@@ -429,6 +429,43 @@ function fireExtractionWebhook(userId: string, event: 'extraction.completed' | '
     .catch(() => {});
 }
 
+/**
+ * In-process extractions run on whichever serverless instance took the POST,
+ * so their local record is invisible to detail polling on other instances.
+ * Mirror terminal results to Supabase (same fields the worker writes) so the
+ * hosted detail page can render them cross-instance. Fire-and-forget: local
+ * saves stay synchronous and never block on the network.
+ */
+function syncDirectExtractionToSupabase(record: LocalExtractionRecord): void {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(record.user_id ?? '')) return;
+  void import('./supabase/admin')
+    .then(async ({ createSupabaseAdminClient }) => {
+      const admin = createSupabaseAdminClient();
+      if (!admin) return;
+      const done = record.status === 'done';
+      const { error } = await admin.from('extractions').upsert(
+        {
+          id: record.id,
+          user_id: record.user_id,
+          url: record.url,
+          viewports: record.viewports,
+          status: done ? 'done' : 'failed',
+          step: done ? 'Completed' : 'Extraction failed',
+          error: record.error ?? null,
+          title: record.title,
+          tokens: record.tokens,
+          markdown: record.markdown,
+          icons: record.icons,
+          pages_scanned: record.pages_scanned ?? record.tokens?.meta?.pagesScanned?.length ?? 1,
+          is_public: record.is_public ?? false,
+        },
+        { onConflict: 'id' }
+      );
+      if (error) console.warn('[DirectExtraction] Supabase sync failed:', error.message);
+    })
+    .catch(() => {});
+}
+
 let activeBrowserCount = 0;
 const waitQueue: Array<() => void> = [];
 
@@ -599,6 +636,7 @@ export async function runDirectExtraction(
         ...extraPatch,
       };
       saveLocalExtraction(completed);
+      syncDirectExtractionToSupabase(completed);
       fireExtractionWebhook(userId, 'extraction.completed', completed);
       pruneStaleLocalExtractions();
     } catch (err) {
@@ -616,6 +654,7 @@ export async function runDirectExtraction(
         error: errorMsg,
       };
       saveLocalExtraction(failed);
+      syncDirectExtractionToSupabase(failed);
       fireExtractionWebhook(userId, 'extraction.failed', failed);
     } finally {
       unregisterExtractionAbort(id);
