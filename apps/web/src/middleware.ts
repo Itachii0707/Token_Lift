@@ -36,6 +36,16 @@ export async function middleware(request: NextRequest) {
       const wsId = generateWorkspaceId();
       const cookieVal = await signWorkspaceCookieValue(wsId, authSecret);
       request.cookies.set(WORKSPACE_COOKIE_NAME, cookieVal);
+      // Propagate into the Cookie request header: route handlers read
+      // cookies() from the header, not request.cookies mutations. Without
+      // this the handler mints a second, different workspace id and the
+      // response carries two conflicting Set-Cookie values for one name.
+      const cookieHeader = (requestHeaders.get('cookie') ?? '')
+        .split(';')
+        .map((part) => part.trim())
+        .filter((part) => part && !part.startsWith(`${WORKSPACE_COOKIE_NAME}=`));
+      cookieHeader.push(`${WORKSPACE_COOKIE_NAME}=${cookieVal}`);
+      requestHeaders.set('cookie', cookieHeader.join('; '));
       response = NextResponse.next({ request: { headers: requestHeaders } });
       response.headers.set('x-request-id', requestId);
       const isHttps =

@@ -26,6 +26,15 @@ export async function POST(
 
   const rate = await checkRouteRateLimit('rescan', currentUserId || 'usr_anonymous', 12, 3600);
   if (!rate.allowed) {
+    if (rate.reason === 'strict-redis-unreachable') {
+      return NextResponse.json(
+        {
+          error:
+            'Extraction unavailable: Redis is configured but unreachable and STRICT_RATE_LIMIT fails closed. Fix REDIS_URL or unset STRICT_RATE_LIMIT.',
+        },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ error: 'Hourly extraction limit reached.' }, { status: 429 });
   }
 

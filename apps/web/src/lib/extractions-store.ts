@@ -530,7 +530,13 @@ export async function runDirectExtraction(
           url,
           viewports,
           async (step, progress, preview) => {
+            // The pipeline can keep reporting progress briefly after an abort
+            // wins the race in Promise.race below. Never resurrect a terminal
+            // record (or write progress for a cancelled run) as 'running' —
+            // that produced zombie records stuck in 'running' forever.
+            if (abortController.signal.aborted) return;
             const current = getLocalExtraction(id) || initialRecord;
+            if (current.status === 'done' || current.status === 'failed') return;
             const mergedPreview = preview
               ? { ...(current.live_preview || {}), ...preview }
               : current.live_preview;

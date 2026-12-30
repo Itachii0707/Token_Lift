@@ -111,9 +111,32 @@ export function createRedisSubscriber(): IORedis {
   return createFastRedis();
 }
 
-export function isRedisConfigured(): boolean {
-  return Boolean(process.env.REDIS_URL?.trim());
+function isLoopbackRedisUrl(): boolean {
+  try {
+    const hostname = new URL(process.env.REDIS_URL || '').hostname.toLowerCase();
+    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+  } catch {
+    return false;
+  }
 }
+
+export function isRedisConfigured(): boolean {
+  if (!process.env.REDIS_URL?.trim()) return false;
+  // A loopback Redis URL can never be reached from Vercel/serverless hosting —
+  // copying .env.example's redis://localhost:6379 into Vercel env vars is a
+  // common misconfiguration. Treat it as unconfigured there so health reports
+  // the real in-process mode and limits use per-instance counters instead of
+  // failing every request.
+  if (process.env.VERCEL && isLoopbackRedisUrl()) return false;
+  return true;
+}
+
+export type RateLimitResult = {
+  allowed: boolean;
+  remaining: number;
+  /** Why a request was denied — quota exhausted vs strict fail-closed. */
+  reason?: 'quota' | 'strict-redis-unreachable';
+};
 
 /**
  * Active Redis readiness probe with a bounded timeout. Never throws.
@@ -190,7 +213,7 @@ export async function checkRateLimit(
   scope: string = 'extract',
   max = RATE_LIMIT_MAX_PER_HOUR,
   windowSeconds = 3600
-): Promise<{ allowed: boolean; remaining: number }> {
+): Promise<RateLimitResult> {
   const bucketKey = `rl:${scope}:${key}`;
   if (!isRedisConfigured() || isWithinFailureCooldown()) {
     return checkMemoryRateLimit(bucketKey, max, windowSeconds);
@@ -209,6 +232,7 @@ export async function checkRateLimit(
     return {
       allowed: current <= max,
       remaining: Math.max(0, max - current),
+      ...(current > max ? { reason: 'quota' as const } : {}),
     };
   } catch {
     redisAvailable = false;
@@ -223,7 +247,7 @@ export async function checkRouteRateLimit(
   key: string,
   max: number,
   windowSeconds = 3600
-): Promise<{ allowed: boolean; remaining: number }> {
+): Promise<RateLimitResult> {
   return checkRateLimit(key, scope, max, windowSeconds);
 }
 
@@ -231,10 +255,14 @@ function checkMemoryRateLimit(
   bucketKey: string,
   max: number,
   windowSeconds: number
-): { allowed: boolean; remaining: number } {
-  if (STRICT_RATE_LIMIT) {
-    // Multi-instance deployment without Redis: fail closed rather than allow unbounded traffic.
-    return { allowed: false, remaining: 0 };
+): RateLimitResult {
+  if (STRICT_RATE_LIMIT && isRedisConfigured()) {
+    // A deployment that configured Redis but cannot reach it fails closed
+    // rather than allowing unbounded traffic. When no Redis is configured at
+    // all (local/open mode, or a loopback URL on serverless hosting), strict
+    // mode would brick every request indistinguishably from quota exhaustion,
+    // so the per-instance quota applies instead.
+    return { allowed: false, remaining: 0, reason: 'strict-redis-unreachable' };
   }
   const now = Date.now();
   // Opportunistic sweep bounds memory growth from attacker-minted bucket keys.
@@ -253,6 +281,7 @@ function checkMemoryRateLimit(
   return {
     allowed: bucket.count <= max,
     remaining: Math.max(0, max - bucket.count),
+    ...(bucket.count > max ? { reason: 'quota' as const } : {}),
   };
 }
 

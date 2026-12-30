@@ -132,9 +132,16 @@ export async function GET(
 
         req.signal.addEventListener('abort', () => {
           const eventName = `progress:${id}`;
-          const hadOtherListeners = extractionEvents.listenerCount(eventName) > 1;
           cleanup();
-          if (!hadOtherListeners) requestExtractionCancellation(id);
+          // Grace period: page transitions/remounts close the old stream a
+          // moment before the new one connects. Only cancel the extraction
+          // if nobody is listening after a short window — an immediate cancel
+          // killed healthy extractions started from the dashboard UI.
+          setTimeout(() => {
+            if (extractionEvents.listenerCount(eventName) === 0) {
+              requestExtractionCancellation(id);
+            }
+          }, 3000).unref?.();
         });
       },
     });

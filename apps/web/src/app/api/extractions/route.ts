@@ -3,7 +3,12 @@ import { assertSafePublicDestination, normalizeExtractionUrl } from '@tokenlift/
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { isSupabaseConfigured, WORKSPACE_COOKIE_NAME } from '@/lib/demo-auth';
-import { checkRateLimit, enqueueExtractionJob, refundRateLimit } from '@/lib/queue';
+import {
+  checkRateLimit,
+  enqueueExtractionJob,
+  refundRateLimit,
+  type RateLimitResult,
+} from '@/lib/queue';
 import { createSupabaseAdminClient, signScreenshotUrl } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import {
@@ -17,6 +22,27 @@ import { signWorkspaceCookieSync } from '@/lib/session-crypto';
 import { generateWorkspaceId, getActiveWorkspaceId } from '@/lib/workspace';
 
 export const maxDuration = 60;
+
+/** Map a denied rate-limit result to the right response: strict-mode Redis outage is a 503 misconfiguration, not a user quota. */
+function extractionLimitResponse(rate: RateLimitResult, batch = false) {
+  if (rate.reason === 'strict-redis-unreachable') {
+    return NextResponse.json(
+      {
+        error:
+          'Extraction unavailable: Redis is configured but unreachable and STRICT_RATE_LIMIT fails closed. Fix REDIS_URL or unset STRICT_RATE_LIMIT.',
+      },
+      { status: 503 }
+    );
+  }
+  return NextResponse.json(
+    {
+      error: batch
+        ? 'Hourly extraction limit reached while queuing batch.'
+        : 'Hourly extraction limit reached. Please wait a bit before starting another scan.',
+    },
+    { status: 429 }
+  );
+}
 
 function browserOptionsFromBody(body: z.infer<typeof StartExtractionSchema>): BrowserExtractionOptions {
   return {
@@ -214,10 +240,7 @@ export async function POST(req: Request) {
     // against the same hourly quota as live extraction.
     const manualRate = await checkRateLimit(rateKey);
     if (!manualRate.allowed) {
-      return NextResponse.json(
-        { error: 'Hourly extraction limit reached. Please wait a bit before starting another scan.' },
-        { status: 429 }
-      );
+      return extractionLimitResponse(manualRate);
     }
     const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const record = await runManualExtraction(directId, manualUrl, rawHtml, parsed.data.css, userId);
@@ -232,10 +255,7 @@ export async function POST(req: Request) {
     for (const raw of parsed.data.urls) {
       const rate = await checkRateLimit(rateKey);
       if (!rate.allowed) {
-        return NextResponse.json(
-          { error: 'Hourly extraction limit reached while queuing batch.' },
-          { status: 429 }
-        );
+        return extractionLimitResponse(rate, true);
       }
       try {
         const res = await assertSafePublicDestination(raw);
@@ -269,10 +289,7 @@ export async function POST(req: Request) {
 
   const rate = await checkRateLimit(rateKey);
   if (!rate.allowed) {
-    return NextResponse.json(
-      { error: 'Hourly extraction limit reached. Please wait a bit before starting another scan.' },
-      { status: 429 }
-    );
+    return extractionLimitResponse(rate);
   }
 
   let safeUrl: URL;
