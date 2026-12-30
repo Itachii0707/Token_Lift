@@ -3,6 +3,12 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   transpilePackages: ['@tokenlift/extractor'],
   serverExternalPackages: ['playwright', '@sparticuz/chromium', 'bullmq', 'ioredis', 'node:sqlite'],
+  // @sparticuz/chromium loads its Chromium binary from a sibling bin/ directory
+  // at runtime; NFT tracing does not pick those assets up automatically, so
+  // include the whole package in API function bundles explicitly.
+  outputFileTracingIncludes: {
+    '/api/**/*': ['../../node_modules/@sparticuz/chromium/**/*'],
+  },
   images: {
     unoptimized: false,
     remotePatterns: [{ protocol: 'https', hostname: '**' }],
