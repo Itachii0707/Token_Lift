@@ -32,12 +32,24 @@ export function detectPlaywrightBrowsers(env: NodeJS.ProcessEnv = process.env): 
   // Serverless deployments bundle Chromium via @sparticuz/chromium instead of
   // a Playwright browser cache — report readiness from its traced binary.
   if (env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME) {
+    const candidates: string[] = [];
     try {
-      const pkg = createRequire(import.meta.url).resolve('@sparticuz/chromium/package.json');
-      return fs.existsSync(path.join(path.dirname(pkg), 'bin', 'chromium.br'));
+      const req = createRequire(import.meta.url);
+      // package.json subpath may not be exported; the entry file resolves reliably.
+      try {
+        candidates.push(path.join(path.dirname(req.resolve('@sparticuz/chromium/package.json')), 'bin', 'chromium.br'));
+      } catch {
+        const entry = req.resolve('@sparticuz/chromium');
+        candidates.push(path.join(path.dirname(entry), '..', 'bin', 'chromium.br'));
+      }
     } catch {
-      return false;
+      // Fall through to cwd-based candidates.
     }
+    candidates.push(
+      path.join(process.cwd(), 'node_modules', '@sparticuz', 'chromium', 'bin', 'chromium.br'),
+      path.join(process.cwd(), '..', '..', 'node_modules', '@sparticuz', 'chromium', 'bin', 'chromium.br')
+    );
+    return candidates.some((candidate) => fs.existsSync(candidate));
   }
   try {
     const candidates: string[] = [];
