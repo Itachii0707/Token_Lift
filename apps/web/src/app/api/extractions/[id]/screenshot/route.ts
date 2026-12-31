@@ -9,7 +9,8 @@ export async function GET(
   const { id } = await context.params;
   const { searchParams } = new URL(req.url);
   const kindParam = searchParams.get('kind');
-  const kind = kindParam === 'mobile' || kindParam === 'tablet' ? kindParam : 'desktop';
+  const kind =
+    kindParam && /^(desktop|tablet|mobile|scroll-\d+|canvas-\d+)$/.test(kindParam) ? kindParam : 'desktop';
   const access = await resolveExtractionAccess(id, 'read');
   if (access.source !== 'local') {
     return NextResponse.json({ error: 'Screenshot not found.' }, { status: 404 });
@@ -28,7 +29,13 @@ export async function GET(
 
   // Backward compatibility with legacy base64 screenshots stored inline on older records
   const inline =
-    kind === 'desktop' ? local.signed_screenshot_url : kind === 'tablet' ? local.tablet_screenshot_url : local.mobile_screenshot_url;
+    kind === 'desktop'
+      ? local.signed_screenshot_url
+      : kind === 'tablet'
+        ? local.tablet_screenshot_url
+        : kind === 'mobile'
+          ? local.mobile_screenshot_url
+          : null;
   if (inline && inline.startsWith('data:image/png;base64,')) {
     const raw = Buffer.from(inline.slice('data:image/png;base64,'.length), 'base64');
     return new Response(new Uint8Array(raw), {

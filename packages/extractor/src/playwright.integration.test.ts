@@ -431,6 +431,13 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
           <button class="cta"><span class="label">Get started</span></button>
         </section>
         <div class="marquee"></div>
+        <main><div class="reveal" style="height:200px;opacity:0">Reveal me</div><div style="height:2500px"></div></main>
+        <script>
+          window.lenis = { scrollTo: (y) => { window.scrollTo(0, y); window.dispatchEvent(new Event('scroll')); } };
+          window.addEventListener('scroll', () => {
+            if (window.scrollY > 100) document.querySelector('.reveal').style.opacity = '1';
+          });
+        </script>
         <script>
           window.__tweenTarget = document.querySelector('.cta');
           window.gsap = { globalTimeline: { getChildren: () => [Object.assign(
@@ -460,6 +467,11 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
     const deltas = await captureInteractionDeltas(page, dom.interactiveTargets);
     expect(deltas.some((d) => d.changes.some((c) => c.property === 'backgroundColor'))).toBe(true);
     expect(deltas.some((d) => d.changes.some((c) => c.property.includes('span')))).toBe(true);
+
+    // Lenis-driven scrolling still records scroll-linked style samples.
+    const scroll = await progressiveScrollAndObserve(page);
+    expect(scroll.samples?.length).toBeGreaterThan(0);
+    expect(scroll.samples?.[0].selectorHint).toContain('reveal');
     await page.close();
   });
 });

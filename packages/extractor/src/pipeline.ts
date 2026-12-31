@@ -21,6 +21,8 @@ export interface ExtractionPipelineResult {
   desktopScreenshot?: Buffer;
   tabletScreenshot?: Buffer;
   mobileScreenshot?: Buffer;
+  scrollStoryboards?: Array<{ scrollY: number; screenshot: Buffer }>;
+  canvasShots?: Array<{ label: string; width?: number; height?: number; screenshot: Buffer }>;
 }
 
 async function assemblePipelineResult(
@@ -282,6 +284,8 @@ async function assemblePipelineResult(
     desktopScreenshot: capture.desktopScreenshot,
     tabletScreenshot: capture.tabletScreenshot,
     mobileScreenshot: capture.mobileScreenshot,
+    scrollStoryboards: capture.scrollStoryboards,
+    canvasShots: capture.canvasShots,
   };
 }
 

@@ -346,7 +346,8 @@ export async function buildFilesZip(
 export async function buildWebsiteBundleZip(
   tokens: TokensPayload,
   icons: SvgIcon[] = [],
-  markdown?: string
+  markdown?: string,
+  assets: Array<{ name: string; data: Buffer | string }> = []
 ): Promise<Buffer> {
   const zip = new JSZip();
   const rootMarkdown = markdown ?? generateDesignSystemMarkdown(tokens);
@@ -416,6 +417,11 @@ export async function buildWebsiteBundleZip(
       const safeName = icon.name.replace(/[^a-z0-9-_]/gi, '-') || icon.id;
       iconsFolder?.file(`${safeName}.svg`, icon.svg);
     }
+  }
+
+  // Captured reference imagery (viewport/storyboard/canvas screenshots).
+  for (const asset of assets) {
+    zip.file(asset.name, asset.data);
   }
 
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });

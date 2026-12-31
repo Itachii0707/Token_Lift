@@ -128,6 +128,8 @@ export interface BrowserCaptureOutput {
   components: ComponentBlueprint[];
   componentStateMatrix?: ComponentStateMatrixEntry[];
   sectionCopy?: SectionCopyEntry[];
+  scrollStoryboards?: Array<{ scrollY: number; screenshot: Buffer }>;
+  canvasShots?: Array<{ label: string; width?: number; height?: number; screenshot: Buffer }>;
   componentLibrary?: ComponentLibrary[];
   icons: SvgIcon[];
   images: ImageMetric[];
@@ -380,6 +382,13 @@ export async function progressiveScrollAndObserve(page: Page): Promise<ScrollBeh
   return page.evaluate(async () => {
     const docHeight = Math.min(document.documentElement.scrollHeight, 16000);
     const step = Math.max(400, Math.floor(window.innerHeight * 0.75));
+    // Lenis-driven sites hijack window scroll; drive their instance directly
+    // so scroll-triggered reveals actually fire during capture.
+    const lenis = (window as unknown as { lenis?: { scrollTo: (y: number, o?: Record<string, unknown>) => void } }).lenis;
+    const scrollToY = (y: number) => {
+      if (lenis?.scrollTo) lenis.scrollTo(y, { immediate: true, force: true });
+      else window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
+    };
     const observedProperties = new Set<string>();
     let scrollRevealCount = 0;
 
@@ -403,7 +412,7 @@ export async function progressiveScrollAndObserve(page: Page): Promise<ScrollBeh
     const revealed = new Set<number>();
 
     for (let y = 0; y <= docHeight; y += step) {
-      window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
+      scrollToY(y);
       await new Promise((r) => setTimeout(r, 120));
       const nextStyles = tracked.map((el) => {
         const cs = getComputedStyle(el);
@@ -447,7 +456,7 @@ export async function progressiveScrollAndObserve(page: Page): Promise<ScrollBeh
       postHeaderPos === 'sticky' ||
       postHeaderPos === 'fixed';
 
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    scrollToY(0);
     await new Promise((r) => setTimeout(r, 100));
 
     const notes: string[] = [];
@@ -1060,7 +1069,7 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
         ? (headingEl.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 90) || undefined
         : undefined;
       const copyText =
-        (((el as HTMLElement).innerText ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 420) ||
+        (((el as HTMLElement).innerText ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 1200) ||
           undefined);
       sections.push({
         kind,
@@ -1633,10 +1642,20 @@ export async function captureInteractionDeltas(
       const rest = await readElementProps(locator, propsToCompare);
       const childBefore = await readDescendantProps(locator, propsToCompare);
       await hoverLocator(page, locator);
-      await page.waitForTimeout(waitMs);
+      // Sample mid-transition as well as at the end: JS-driven hovers often
+      // animate through intermediate states that settle back near rest.
+      await page.waitForTimeout(Math.ceil(waitMs / 2));
+      const midProps = await readElementProps(locator, propsToCompare).catch(() => null);
+      await page.waitForTimeout(waitMs - Math.ceil(waitMs / 2));
       let hoverProps = await readElementProps(locator, propsToCompare);
 
       let hoverChanges = diffElementProps(rest, hoverProps, propsToCompare);
+      if (midProps) {
+        const midChanges = diffElementProps(rest, midProps, propsToCompare).filter(
+          (c) => !hoverChanges.some((h) => h.property === c.property)
+        );
+        hoverChanges = [...hoverChanges, ...midChanges];
+      }
       if (hoverChanges.length === 0) {
         // JS-driven hovers (GSAP/mouse handlers) may ignore synthetic
         // Playwright hovers on covered elements — dispatch DOM events too.
@@ -2406,6 +2425,8 @@ async function runPlaywrightCaptureAttempt(
 
     let desktopScreenshot: Buffer | undefined;
     let desktopFullPageScreenshot: Buffer | undefined;
+    let scrollStoryboards: Array<{ scrollY: number; screenshot: Buffer }> = [];
+    let canvasShots: Array<{ label: string; width?: number; height?: number; screenshot: Buffer }> = [];
     if (viewports.includes('desktop') && !safeMode) {
       try {
         desktopScreenshot = await page.screenshot({ type: 'png', fullPage: false, timeout: 10_000 });
@@ -2418,6 +2439,62 @@ async function runPlaywrightCaptureAttempt(
         desktopFullPageScreenshot = await page.screenshot({ type: 'png', fullPage: true, timeout: 15_000 });
       } catch {
         // Infinite/heavy pages can fail full-page capture; viewport shot still applies.
+      }
+    }
+
+    // Scroll storyboard + per-canvas captures (rich mode only): visual rebuild
+    // references for sections below the fold and canvas/WebGL surfaces whose
+    // rendering cannot be expressed as CSS tokens.
+    if (viewports.includes('desktop') && !safeMode) {
+      try {
+        const maxScroll = await page.evaluate(
+          () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+        );
+        if (maxScroll >= 300) {
+          for (const frac of [0.35, 0.7, 1]) {
+            const y = Math.round(maxScroll * frac);
+            await page.evaluate((yy) => {
+              const l = (
+                window as unknown as { lenis?: { scrollTo: (v: number, o?: Record<string, unknown>) => void } }
+              ).lenis;
+              if (l?.scrollTo) l.scrollTo(yy, { immediate: true, force: true });
+              else window.scrollTo(0, yy);
+            }, y);
+            await page.waitForTimeout(450);
+            const shot = await page.screenshot({ type: 'png', timeout: 8_000 }).catch(() => null);
+            if (shot) scrollStoryboards.push({ scrollY: y, screenshot: shot });
+          }
+          await page.evaluate(() => {
+            const l = (
+              window as unknown as { lenis?: { scrollTo: (v: number, o?: Record<string, unknown>) => void } }
+            ).lenis;
+            if (l?.scrollTo) l.scrollTo(0, { immediate: true, force: true });
+            else window.scrollTo(0, 0);
+          });
+          await page.waitForTimeout(250);
+        }
+      } catch {
+        // Storyboard is best-effort reference material.
+      }
+      try {
+        const canvases = page.locator('canvas');
+        const count = await canvases.count();
+        for (let i = 0; i < Math.min(count, 3); i++) {
+          const loc = canvases.nth(i);
+          const box = await loc.boundingBox().catch(() => null);
+          if (!box || box.width < 80 || box.height < 80) continue;
+          const shot = await loc.screenshot({ timeout: 8_000 }).catch(() => null);
+          if (shot) {
+            canvasShots.push({
+              label: `canvas-${canvasShots.length + 1}`,
+              width: Math.round(box.width),
+              height: Math.round(box.height),
+              screenshot: shot,
+            });
+          }
+        }
+      } catch {
+        // Canvas captures are best-effort reference material.
       }
     }
 
@@ -3171,13 +3248,15 @@ async function runPlaywrightCaptureAttempt(
       componentStateMatrix: stateMatrixResult.matrix,
       sectionCopy: desktopEval.sections
         .filter((s): s is DomSectionSnapshot & { copyText: string } => Boolean(s.copyText))
-        .slice(0, 12)
+        .slice(0, 20)
         .map((s) => ({ kind: s.kind, heading: s.headingText, text: s.copyText, sourcePage: primaryUrl })),
       componentLibrary,
       icons,
       images,
       desktopScreenshot,
       desktopFullPageScreenshot,
+      scrollStoryboards,
+      canvasShots,
       tabletScreenshot,
       previewSimilarityPct,
       mobileScreenshot,

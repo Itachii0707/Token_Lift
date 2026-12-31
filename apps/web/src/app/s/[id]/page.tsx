@@ -192,6 +192,22 @@ export default async function PublicSharePage({
     signScreenshotUrl(data.screenshot_url),
     signScreenshotUrl(data.tablet_screenshot_url ?? null),
   ]);
+  const rawTokens = data.tokens as TokensPayload;
+  const signedTokens: TokensPayload = {
+    ...rawTokens,
+    storyboards: await Promise.all(
+      (rawTokens.storyboards ?? []).map(async (s) => {
+        const signed = s.storagePath ? await signScreenshotUrl(s.storagePath) : null;
+        return { scrollY: s.scrollY, storagePath: s.storagePath, url: s.url ?? signed ?? undefined };
+      })
+    ),
+    canvasAssets: await Promise.all(
+      (rawTokens.canvasAssets ?? []).map(async (c) => {
+        const signed = c.storagePath ? await signScreenshotUrl(c.storagePath) : null;
+        return { ...c, url: c.url ?? signed ?? undefined };
+      })
+    ),
+  };
 
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
@@ -199,7 +215,7 @@ export default async function PublicSharePage({
       <main id="main-content" className="flex-1 mx-auto w-full max-w-6xl px-5 py-10">
         <ResultView
           extractionId={data.id}
-          tokens={data.tokens as TokensPayload}
+          tokens={signedTokens}
           markdown={data.markdown}
           icons={(data.icons ?? []) as SvgIcon[]}
           screenshotUrl={signedScreenshot}

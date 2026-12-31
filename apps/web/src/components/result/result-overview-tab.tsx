@@ -774,6 +774,8 @@ export function ResultOverviewTab({
         (tokens.motion.computedAnimations && tokens.motion.computedAnimations.length > 0) ||
         (tokens.mediaInventory?.some((m) => m.kind !== 'image') ?? false) ||
         ((tokens.motion.scroll.samples?.length ?? 0) > 0) ||
+        ((tokens.storyboards?.length ?? 0) > 0) ||
+        ((tokens.canvasAssets?.length ?? 0) > 0) ||
         (tokens.motion.detectedLibraries && tokens.motion.detectedLibraries.length > 0)) && (
         <div className="grid gap-6 lg:grid-cols-2">
           {tokens.motion.bars && tokens.motion.bars.length > 0 && (
@@ -1013,6 +1015,62 @@ export function ResultOverviewTab({
                   dimensions above are the measured evidence.
                 </p>
               </div>
+            </Card>
+          )}
+
+          {((tokens.storyboards && tokens.storyboards.length > 0) ||
+            (tokens.canvasAssets && tokens.canvasAssets.length > 0)) && (
+            <Card className="p-6 space-y-4 min-w-0 lg:col-span-2">
+              <SectionHeading className="font-mono text-xs uppercase text-accent">
+                Scroll Storyboard &amp; Canvas Captures
+              </SectionHeading>
+              {tokens.storyboards && tokens.storyboards.length > 0 && (
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {tokens.storyboards
+                    .filter((s) => s.url)
+                    .map((s, idx) => (
+                      <figure key={idx} className="min-w-0">
+                        <Image
+                          src={s.url as string}
+                          alt={`Screenshot at scroll position ${s.scrollY} pixels`}
+                          width={480}
+                          height={300}
+                          unoptimized
+                          className="h-auto w-full border border-border object-cover"
+                        />
+                        <figcaption className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+                          scroll {s.scrollY}px
+                        </figcaption>
+                      </figure>
+                    ))}
+                </div>
+              )}
+              {tokens.canvasAssets && tokens.canvasAssets.length > 0 && (
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {tokens.canvasAssets
+                    .filter((c) => c.url)
+                    .map((c, idx) => (
+                      <figure key={idx} className="min-w-0">
+                        <Image
+                          src={c.url as string}
+                          alt={`${c.label} element screenshot`}
+                          width={480}
+                          height={300}
+                          unoptimized
+                          className="h-auto w-full border border-border object-cover"
+                        />
+                        <figcaption className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+                          {c.label}
+                          {c.width && c.height ? ` · ${c.width}×${c.height}` : ''}
+                        </figcaption>
+                      </figure>
+                    ))}
+                </div>
+              )}
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Captured during extraction — use these as visual rebuild references for sections and
+                canvas/WebGL surfaces that CSS tokens alone can’t describe.
+              </p>
             </Card>
           )}
 

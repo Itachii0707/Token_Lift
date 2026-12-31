@@ -214,6 +214,22 @@ export interface GsapsTweenSpec {
   triggerEnd?: string;
 }
 
+/** One scroll-depth screenshot captured during extraction (rebuild reference). */
+export interface StoryboardEntry {
+  scrollY: number;
+  storagePath?: string;
+  url?: string;
+}
+
+/** One canvas element screenshot captured during extraction. */
+export interface CanvasAssetEntry {
+  label: string;
+  width?: number;
+  height?: number;
+  storagePath?: string;
+  url?: string;
+}
+
 /** Verbatim copy captured from a page section, for faithful rebuilds. */
 export interface SectionCopyEntry {
   kind: ComponentBlueprint['kind'];
@@ -563,6 +579,8 @@ export interface TokensPayload {
   components: ComponentBlueprint[];
   componentStateMatrix?: ComponentStateMatrixEntry[];
   sectionCopy?: SectionCopyEntry[];
+  storyboards?: StoryboardEntry[];
+  canvasAssets?: CanvasAssetEntry[];
   componentLibrary?: ComponentLibrary[];
   pageSpecs?: PageSpec[];
   responsiveMap?: ResponsiveMap;

@@ -85,8 +85,27 @@ export default async function ExtractionDetailPage({
   const signedTabletScreenshot = data.tablet_screenshot_url
     ? await signScreenshotUrl(data.tablet_screenshot_url)
     : null;
+  const rawTokens = (data as ExtractionRecord).tokens;
+  const tokens = rawTokens
+    ? {
+        ...rawTokens,
+        storyboards: await Promise.all(
+          (rawTokens.storyboards ?? []).map(async (s) => {
+            const signed = s.storagePath ? await signScreenshotUrl(s.storagePath) : null;
+            return { scrollY: s.scrollY, storagePath: s.storagePath, url: s.url ?? signed ?? undefined };
+          })
+        ),
+        canvasAssets: await Promise.all(
+          (rawTokens.canvasAssets ?? []).map(async (c) => {
+            const signed = c.storagePath ? await signScreenshotUrl(c.storagePath) : null;
+            return { ...c, url: c.url ?? signed ?? undefined };
+          })
+        ),
+      }
+    : rawTokens;
   const initial: ExtractionRecord = {
     ...(data as ExtractionRecord),
+    tokens,
     signed_screenshot_url: signedScreenshot,
     tablet_screenshot_url: signedTabletScreenshot,
   };

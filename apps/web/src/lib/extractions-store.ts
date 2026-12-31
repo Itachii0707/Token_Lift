@@ -40,6 +40,8 @@ export interface LocalExtractionRecord {
   signed_screenshot_url: string | null;
   mobile_screenshot_url?: string | null;
   tablet_screenshot_url?: string | null;
+  storyboards?: Array<{ scrollY: number; url: string }>;
+  canvasAssets?: Array<{ label: string; width?: number; height?: number; url: string }>;
   live_preview?: ExtractionLivePreview;
   tokens: TokensPayload | null;
   markdown: string | null;
@@ -125,7 +127,7 @@ function safeFileSegment(id: string): string {
   return id.replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
-function saveExtractionScreenshot(id: string, kind: 'desktop' | 'tablet' | 'mobile', buf?: Buffer): string | null {
+function saveExtractionScreenshot(id: string, kind: string, buf?: Buffer): string | null {
   if (!buf || buf.byteLength === 0) return null;
   const safeId = safeFileSegment(id);
   if (!safeId) return null;
@@ -140,7 +142,7 @@ function saveExtractionScreenshot(id: string, kind: 'desktop' | 'tablet' | 'mobi
   }
 }
 
-export function readExtractionScreenshot(id: string, kind: 'desktop' | 'tablet' | 'mobile'): Buffer | null {
+export function readExtractionScreenshot(id: string, kind: string): Buffer | null {
   const safeId = safeFileSegment(id);
   if (!safeId) return null;
   const filePath = path.join(SCREENSHOTS_DIR, `${safeId}-${kind}.png`);
@@ -440,7 +442,13 @@ const SUPABASE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 
 function syncDirectExtractionToSupabase(
   record: LocalExtractionRecord,
-  screenshots?: { desktop?: Buffer | null; tablet?: Buffer | null; mobile?: Buffer | null }
+  screenshots?: {
+    desktop?: Buffer | null;
+    tablet?: Buffer | null;
+    mobile?: Buffer | null;
+    storyboards?: Array<{ scrollY: number; screenshot: Buffer }>;
+    canvases?: Array<{ label: string; width?: number; height?: number; screenshot: Buffer }>;
+  }
 ): Promise<void> {
   if (!SUPABASE_UUID_RE.test(record.user_id ?? '')) return Promise.resolve();
   return import('./supabase/admin')
@@ -471,6 +479,30 @@ function syncDirectExtractionToSupabase(
           // Screenshot upload is best-effort; tokens/markdown still sync below.
         }
       }
+      const storyboardPaths: Array<{ scrollY: number; storagePath: string }> = [];
+      for (const sb of screenshots?.storyboards ?? []) {
+        try {
+          const storagePath = `${record.user_id}/${record.id}/scroll-${sb.scrollY}.png`;
+          const { error: sbError } = await admin.storage
+            .from('screenshots')
+            .upload(storagePath, sb.screenshot, { contentType: 'image/png', upsert: true });
+          if (!sbError) storyboardPaths.push({ scrollY: sb.scrollY, storagePath });
+        } catch {
+          // Storyboard upload is best-effort.
+        }
+      }
+      const canvasPaths: Array<{ label: string; width?: number; height?: number; storagePath: string }> = [];
+      for (const [i, cs] of (screenshots?.canvases ?? []).entries()) {
+        try {
+          const storagePath = `${record.user_id}/${record.id}/canvas-${i + 1}.png`;
+          const { error: cvError } = await admin.storage
+            .from('screenshots')
+            .upload(storagePath, cs.screenshot, { contentType: 'image/png', upsert: true });
+          if (!cvError) canvasPaths.push({ label: cs.label, width: cs.width, height: cs.height, storagePath });
+        } catch {
+          // Canvas upload is best-effort.
+        }
+      }
       const { error } = await admin.from('extractions').upsert(
         {
           id: record.id,
@@ -481,7 +513,13 @@ function syncDirectExtractionToSupabase(
           step: done ? 'Completed' : 'Extraction failed',
           error: record.error ?? null,
           title: record.title,
-          tokens: record.tokens,
+          tokens: record.tokens
+            ? {
+                ...record.tokens,
+                ...(storyboardPaths.length > 0 ? { storyboards: storyboardPaths } : {}),
+                ...(canvasPaths.length > 0 ? { canvasAssets: canvasPaths } : {}),
+              }
+            : record.tokens,
           markdown: record.markdown,
           icons: record.icons,
           screenshot_url: screenshotPath,
@@ -680,6 +718,14 @@ export async function runDirectExtraction(
       const desktopUrl = saveExtractionScreenshot(id, 'desktop', result.desktopScreenshot);
       const tabletUrl = saveExtractionScreenshot(id, 'tablet', result.tabletScreenshot);
       const mobileUrl = saveExtractionScreenshot(id, 'mobile', result.mobileScreenshot);
+      const storyboardUrls = (result.scrollStoryboards ?? []).flatMap((sb) => {
+        const u = saveExtractionScreenshot(id, `scroll-${sb.scrollY}`, sb.screenshot);
+        return u ? [{ scrollY: sb.scrollY, url: u }] : [];
+      });
+      const canvasAssetUrls = (result.canvasShots ?? []).flatMap((cs, i) => {
+        const u = saveExtractionScreenshot(id, `canvas-${i + 1}`, cs.screenshot);
+        return u ? [{ label: cs.label, width: cs.width, height: cs.height, url: u }] : [];
+      });
 
       const current = getLocalExtraction(id) || initialRecord;
       const extraPatch = options?.onCompleteSummary ? options.onCompleteSummary(result.tokens) : {};
@@ -695,16 +741,27 @@ export async function runDirectExtraction(
         signed_screenshot_url: desktopUrl,
         mobile_screenshot_url: mobileUrl,
         tablet_screenshot_url: tabletUrl,
+        storyboards: storyboardUrls.length > 0 ? storyboardUrls : undefined,
+        canvasAssets: canvasAssetUrls.length > 0 ? canvasAssetUrls : undefined,
         live_preview: undefined,
         pages_scanned: result.tokens.meta.pagesScanned.length,
         error: null,
         ...extraPatch,
       };
+      if (completed.tokens && (storyboardUrls.length > 0 || canvasAssetUrls.length > 0)) {
+        completed.tokens = {
+          ...completed.tokens,
+          ...(storyboardUrls.length > 0 ? { storyboards: storyboardUrls } : {}),
+          ...(canvasAssetUrls.length > 0 ? { canvasAssets: canvasAssetUrls } : {}),
+        };
+      }
       saveLocalExtraction(completed);
       await syncDirectExtractionToSupabase(completed, {
         desktop: result.desktopScreenshot,
         tablet: result.tabletScreenshot,
         mobile: result.mobileScreenshot,
+        storyboards: result.scrollStoryboards,
+        canvases: result.canvasShots,
       });
       fireExtractionWebhook(userId, 'extraction.completed', completed);
       pruneStaleLocalExtractions();
