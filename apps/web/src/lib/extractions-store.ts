@@ -441,9 +441,9 @@ const SUPABASE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 function syncDirectExtractionToSupabase(
   record: LocalExtractionRecord,
   screenshots?: { desktop?: Buffer | null; tablet?: Buffer | null; mobile?: Buffer | null }
-): void {
-  if (!SUPABASE_UUID_RE.test(record.user_id ?? '')) return;
-  void import('./supabase/admin')
+): Promise<void> {
+  if (!SUPABASE_UUID_RE.test(record.user_id ?? '')) return Promise.resolve();
+  return import('./supabase/admin')
     .then(async ({ createSupabaseAdminClient }) => {
       const admin = createSupabaseAdminClient();
       if (!admin) return;
@@ -592,6 +592,10 @@ export async function runDirectExtraction(
 
   saveLocalExtraction(initialRecord);
 
+  // Overall budget starts now (slot wait counts) so the Safe-Mode retry and its
+  // terminal sync always finish before the serverless function cap.
+  const overallDeadline = options?.deadlineEpochMs ?? Date.now() + DIRECT_JOB_TIMEOUT_MS;
+
   const maxPages = Math.min(5, Math.max(1, options?.maxPages ?? 2));
 
   const abortController = new AbortController();
@@ -608,7 +612,7 @@ export async function runDirectExtraction(
     // Split the overall budget: a first (rich) attempt gets ~55% so the
     // automatic Safe-Mode retry still finishes — and syncs a terminal record —
     // before the serverless function cap kills the instance mid-flight.
-    const overallDeadline = options?.deadlineEpochMs ?? Date.now() + DIRECT_JOB_TIMEOUT_MS;
+    // (overallDeadline is computed at function entry above.)
     try {
       if (abortController.signal.aborted) throw abortController.signal.reason;
       const remainingMs = Math.max(5_000, overallDeadline - Date.now());
@@ -697,7 +701,7 @@ export async function runDirectExtraction(
         ...extraPatch,
       };
       saveLocalExtraction(completed);
-      syncDirectExtractionToSupabase(completed, {
+      await syncDirectExtractionToSupabase(completed, {
         desktop: result.desktopScreenshot,
         tablet: result.tabletScreenshot,
         mobile: result.mobileScreenshot,
@@ -730,7 +734,7 @@ export async function runDirectExtraction(
           error: errorMsg,
         };
         saveLocalExtraction(failed);
-        syncDirectExtractionToSupabase(failed);
+        await syncDirectExtractionToSupabase(failed);
         fireExtractionWebhook(userId, 'extraction.failed', failed);
       }
     } finally {
