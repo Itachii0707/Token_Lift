@@ -2492,6 +2492,7 @@ async function runPlaywrightCaptureAttempt(
       // CSS coverage is Chromium-only and best-effort
     }
 
+    const captureStartedAt = Date.now();
     await onProgress?.('Loading page and hydrating DOM', 26);
     let response: import('playwright').Response | null = null;
     let lastErr: unknown = null;
@@ -2563,7 +2564,12 @@ async function runPlaywrightCaptureAttempt(
       // Full-page capture feeds the palette-match metric (not stored/displayed):
       // viewport-only pixels under-represent below-the-fold colours.
       try {
-        desktopFullPageScreenshot = await page.screenshot({ type: 'png', fullPage: true, timeout: 15_000 });
+        // Full-page capture is only for the palette-match metric; skip the very
+        // expensive encode on extremely tall pages (viewport shot is the fallback).
+        const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight).catch(() => 0);
+        if (pageHeight <= 9000) {
+          desktopFullPageScreenshot = await page.screenshot({ type: 'png', fullPage: true, timeout: 12_000 });
+        }
       } catch {
         // Infinite/heavy pages can fail full-page capture; viewport shot still applies.
       }
@@ -2579,6 +2585,7 @@ async function runPlaywrightCaptureAttempt(
         );
         if (maxScroll >= 300) {
           for (const frac of [0.35, 0.7, 1]) {
+            if (Date.now() - captureStartedAt > 24_000) break;
             const y = Math.round(maxScroll * frac);
             await page.evaluate((yy) => {
               const l = (
@@ -2654,11 +2661,20 @@ async function runPlaywrightCaptureAttempt(
     // Interaction/state capture runs in Safe Mode too (time-budgeted inside
     // each capture) — Safe Mode is the reliable path on serverless hosting, so
     // it must not lose hover/focus evidence.
-    const interactions = await captureInteractionDeltas(page, desktopEval.interactiveTargets).catch(() => []);
-    const stateMatrixResult = await captureComponentStateMatrix(page, desktopEval.interactiveTargets).catch(() => ({
-      matrix: [] as ComponentStateMatrixEntry[],
-      contrastSamples: [] as ContrastPairSample[],
-    }));
+    // Elapsed-aware trimming: on slow/heavy captures, spend the remaining
+    // budget on finishing instead of exhaustive interaction probing.
+    const elapsedBeforeInteractions = Date.now() - captureStartedAt;
+    const interactions = await captureInteractionDeltas(
+      page,
+      desktopEval.interactiveTargets.slice(0, elapsedBeforeInteractions > 18_000 ? 3 : 6)
+    ).catch(() => []);
+    const stateMatrixResult =
+      elapsedBeforeInteractions > 25_000
+        ? { matrix: [] as ComponentStateMatrixEntry[], contrastSamples: [] as ContrastPairSample[] }
+        : await captureComponentStateMatrix(page, desktopEval.interactiveTargets).catch(() => ({
+            matrix: [] as ComponentStateMatrixEntry[],
+            contrastSamples: [] as ContrastPairSample[],
+          }));
     const jsAnimations = await readJsAnimationEvidence(page);
 
     if (coverageActive) {

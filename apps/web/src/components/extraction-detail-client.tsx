@@ -301,6 +301,7 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
   }
 
   if (record.status === 'failed') {
+    const isTimeoutError = /timed out|timeout/i.test(record.error ?? '');
     return (
       <Card className="p-6 sm:p-8 space-y-5 max-w-2xl mx-auto">
         <div className="flex items-center gap-3">
@@ -314,9 +315,16 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
         <p className="text-sm text-muted-foreground text-pretty">
           {record.error || 'The target site blocked automated access or timed out.'}
         </p>
+        {isTimeoutError && (
+          <p className="text-sm text-muted-foreground text-pretty">
+            This page is heavy to render — Safe Mode usually finishes well within the time limit and
+            still captures colors, type, motion, and interactions.
+          </p>
+        )}
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
+            variant={isTimeoutError ? 'outline' : undefined}
             onClick={() => void retryExtraction(false)}
             disabled={retrying || safeRetrying || manualBusy}
             className="font-mono text-xs"
@@ -329,7 +337,7 @@ export function ExtractionDetailClient({ initial }: { initial: ExtractionRecord 
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant={isTimeoutError ? undefined : 'outline'}
             onClick={() => void retryExtraction(true)}
             disabled={retrying || safeRetrying || manualBusy}
             className="font-mono text-xs"
