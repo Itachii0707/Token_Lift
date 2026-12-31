@@ -542,6 +542,8 @@ export interface DirectExtractionOptions {
   forceSafeMode?: boolean;
   browserOptions?: BrowserExtractionOptions;
   onCompleteSummary?: (resultTokens: TokensPayload) => Partial<LocalExtractionRecord>;
+  /** @internal Overall deadline (epoch ms) shared across the automatic Safe-Mode retry. */
+  deadlineEpochMs?: number;
 }
 
 /**
@@ -603,12 +605,20 @@ export async function runDirectExtraction(
     const release = await acquireBrowserSlot();
     let retryInSafeMode = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    // Split the overall budget: a first (rich) attempt gets ~55% so the
+    // automatic Safe-Mode retry still finishes — and syncs a terminal record —
+    // before the serverless function cap kills the instance mid-flight.
+    const overallDeadline = options?.deadlineEpochMs ?? Date.now() + DIRECT_JOB_TIMEOUT_MS;
     try {
       if (abortController.signal.aborted) throw abortController.signal.reason;
+      const remainingMs = Math.max(5_000, overallDeadline - Date.now());
+      const attemptTimeoutMs = options?.forceSafeMode
+        ? remainingMs
+        : Math.min(remainingMs, Math.max(10_000, Math.floor(DIRECT_JOB_TIMEOUT_MS * 0.55)));
       const timeoutPromise = new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new Error('Extraction timed out before the website finished rendering.')),
-          DIRECT_JOB_TIMEOUT_MS
+          attemptTimeoutMs
         );
       });
 
@@ -729,7 +739,11 @@ export async function runDirectExtraction(
       release();
     }
     if (retryInSafeMode) {
-      await runDirectExtraction(id, url, viewports, userId, { ...options, forceSafeMode: true });
+      await runDirectExtraction(id, url, viewports, userId, {
+        ...options,
+        forceSafeMode: true,
+        deadlineEpochMs: overallDeadline,
+      });
     }
   })();
 }
