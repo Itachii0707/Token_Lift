@@ -5,7 +5,7 @@ import { ArrowRight, Layers, Link2, Search, ShieldCheck, Trash2 } from 'lucide-r
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { StatusBadge } from './status-badge';
 import { AlertDialog } from './ui/alert-dialog';
 import { Button } from './ui/button';
@@ -52,6 +52,30 @@ export function DashboardClient({
   const [locale, setLocale] = useState('');
   const [syncBusy, setSyncBusy] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>(initialHistory);
+
+  // Pre-hint: if this host already failed twice (e.g. Rich-mode timeouts),
+  // default the next run to Safe Mode before the user even submits.
+  useEffect(() => {
+    if (!url.trim()) return;
+    let host: string;
+    try {
+      host = new URL(url.includes('://') ? url : `https://${url}`).hostname.toLowerCase();
+    } catch {
+      return;
+    }
+    const failures = history.filter((h) => {
+      if (h.status !== 'failed') return false;
+      try {
+        return new URL(h.url).hostname.toLowerCase() === host;
+      } catch {
+        return false;
+      }
+    });
+    if (failures.length >= 2) {
+      setSafeMode(true);
+      setSafeModeHint(true);
+    }
+  }, [url, history]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'done' | 'running' | 'failed'>('all');
   const [visibleCount, setVisibleCount] = useState(25);
@@ -395,7 +419,10 @@ export function DashboardClient({
                 <input
                   type="checkbox"
                   checked={safeMode}
-                  onChange={(e) => setSafeMode(e.target.checked)}
+                  onChange={(e) => {
+                    setSafeMode(e.target.checked);
+                    if (!e.target.checked) setSafeModeHint(false);
+                  }}
                   className="accent-[var(--accent)]"
                 />
                 <ShieldCheck className="size-3.5 text-accent" aria-hidden="true" />

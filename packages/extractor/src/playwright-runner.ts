@@ -2020,7 +2020,7 @@ async function launchBrowser(
  * relying on a fixed timeout. Returns after content stabilizes or the budget expires.
  */
 async function waitForHydration(page: Page, slow = false, safeMode = false): Promise<boolean> {
-  const budgetMs = safeMode ? 2500 : slow ? 24000 : 8000;
+  const budgetMs = safeMode ? 2500 : slow ? 24000 : 6000;
   const start = Date.now();
   await page.evaluate(() => document.fonts?.ready).catch(() => {});
   while (Date.now() - start < budgetMs) {
@@ -2523,7 +2523,7 @@ async function runPlaywrightCaptureAttempt(
 
     const statusCode = response.status() ?? 200;
     try {
-      await page.waitForLoadState('networkidle', { timeout: safeMode ? 4_000 : 8_000 });
+      await page.waitForLoadState('networkidle', { timeout: safeMode ? 3_000 : 5_000 });
     } catch {
       // Sites with long-polling connections never hit networkidle; proceed after DOM settles
     }
@@ -2651,15 +2651,14 @@ async function runPlaywrightCaptureAttempt(
       stageTag: safeMode ? 'safe-mode' : 'rich',
       desktopThumbnailDataUrl: previewThumb,
     });
-    const interactions = safeMode
-      ? []
-      : await captureInteractionDeltas(page, desktopEval.interactiveTargets).catch(() => []);
-    const stateMatrixResult = safeMode
-      ? { matrix: [], contrastSamples: [] }
-      : await captureComponentStateMatrix(page, desktopEval.interactiveTargets).catch(() => ({
-          matrix: [] as ComponentStateMatrixEntry[],
-          contrastSamples: [] as ContrastPairSample[],
-        }));
+    // Interaction/state capture runs in Safe Mode too (time-budgeted inside
+    // each capture) — Safe Mode is the reliable path on serverless hosting, so
+    // it must not lose hover/focus evidence.
+    const interactions = await captureInteractionDeltas(page, desktopEval.interactiveTargets).catch(() => []);
+    const stateMatrixResult = await captureComponentStateMatrix(page, desktopEval.interactiveTargets).catch(() => ({
+      matrix: [] as ComponentStateMatrixEntry[],
+      contrastSamples: [] as ContrastPairSample[],
+    }));
     const jsAnimations = await readJsAnimationEvidence(page);
 
     if (coverageActive) {

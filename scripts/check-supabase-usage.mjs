@@ -60,6 +60,7 @@ async function measureStorage() {
   let objects = 0;
   let foldersVisited = 0;
   let truncated = false;
+  const paths = [];
   const queue = [''];
   while (queue.length > 0) {
     if (foldersVisited >= MAX_FOLDERS || objects >= MAX_OBJECTS) {
@@ -74,12 +75,14 @@ async function measureStorage() {
         queue.push(prefix + item.name + '/');
       } else {
         objects += 1;
-        bytes += Number(item.metadata?.size ?? 0);
+        const size = Number(item.metadata?.size ?? 0);
+        bytes += size;
+        paths.push({ path: prefix + item.name, size });
       }
       if (objects >= MAX_OBJECTS) break;
     }
   }
-  return { bytes, objects, truncated };
+  return { bytes, objects, truncated, paths };
 }
 
 const lines = [];
@@ -103,6 +106,21 @@ note(
   `Screenshots bucket: ${storage.objects} objects, ${storageMb} MB` +
     (storage.truncated ? ' (traversal capped — usage may be higher)' : '')
 );
+
+// Orphans: storage objects whose extraction row no longer exists (deleted
+// users/rows cascade in the DB, but storage objects are not cascaded).
+try {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/extractions?select=id&limit=5000`, { headers });
+  if (res.ok) {
+    const rows = await res.json();
+    const ids = new Set(rows.map((r) => r.id));
+    const orphans = storage.paths.filter((p) => !ids.has(p.path.split('/')[1]));
+    const orphanMb = Math.round((orphans.reduce((s, p) => s + p.size, 0) / (1024 * 1024)) * 10) / 10;
+    note(`Orphaned storage objects (extraction deleted): ${orphans.length} (${orphanMb} MB)`);
+  }
+} catch {
+  note('Orphaned storage objects: check unavailable');
+}
 
 let verdict = 'PASS';
 if (storageMb > STORAGE_FAIL_MB) verdict = 'FAIL';
