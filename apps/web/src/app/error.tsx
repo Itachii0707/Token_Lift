@@ -11,9 +11,27 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // Stale-tab recovery: after a redeploy, an already-open page requests JS
+  // chunks from the previous deployment that no longer exist ("Loading chunk
+  // N failed"). Reload once (loop-guarded) to pick up the current build
+  // instead of stranding the user on this screen.
+  const isChunkError = /Loading chunk|ChunkLoadError|dynamically imported module/i.test(error.message ?? '');
+
   useEffect(() => {
     console.error('[tokenlift-error]', error);
-  }, [error]);
+    if (!isChunkError) return;
+    try {
+      const key = 'tokenlift-chunk-reload';
+      const [countRaw, tsRaw] = (sessionStorage.getItem(key) ?? '0:0').split(':');
+      const count = Date.now() - Number(tsRaw) > 60_000 ? 0 : Number(countRaw);
+      if (count < 2) {
+        sessionStorage.setItem(key, `${count + 1}:${Date.now()}`);
+        window.location.reload();
+      }
+    } catch {
+      window.location.reload();
+    }
+  }, [error, isChunkError]);
 
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
@@ -25,7 +43,17 @@ export default function GlobalError({
           <p className="text-sm text-muted-foreground text-pretty">
             {error.message || 'An unexpected error occurred while rendering this page.'}
           </p>
-          <Button onClick={reset}>Try again</Button>
+          <Button
+            onClick={() => {
+              if (isChunkError) {
+                window.location.reload();
+              } else {
+                reset();
+              }
+            }}
+          >
+            Try again
+          </Button>
         </div>
       </main>
       <SiteFooter />
