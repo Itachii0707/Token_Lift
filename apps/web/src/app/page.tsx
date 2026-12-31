@@ -1,4 +1,4 @@
-import dynamic from 'next/dynamic';
+import { LazyShowcase } from '@/components/lazy-showcase';
 import { PrimaryNav } from '@/components/nav/primary-nav';
 import { Hero } from '@/components/sections/hero';
 import { Features } from '@/components/sections/features';
@@ -10,21 +10,6 @@ import { Footer } from '@/components/sections/footer';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { isSupabaseConfigured } from '@/lib/demo-auth';
 import { homepageJsonLd } from '@/lib/site';
-
-// The showcase pulls in the full result workspace + browser extractor generators.
-// Loading it as a separate chunk keeps that weight out of the landing page's
-// initial hydration payload (it renders below the fold and is SSR'd on demand).
-const ShowcaseSwitcher = dynamic(
-  () => import('@/components/showcase-switcher').then((m) => m.ShowcaseSwitcher),
-  {
-    loading: () => (
-      <div aria-busy="true" className="space-y-6">
-        <p className="font-mono text-xs text-muted-foreground">Loading interactive examples…</p>
-        <div className="h-96 border border-border bg-muted/35" />
-      </div>
-    ),
-  }
-);
 
 export default function LandingPage() {
   const openAccess = !isSupabaseConfigured();
@@ -58,7 +43,7 @@ export default function LandingPage() {
           </ScrollReveal>
 
           <ScrollReveal delay={0.08} amount={0.08}>
-            <ShowcaseSwitcher />
+            <LazyShowcase />
           </ScrollReveal>
         </section>
 

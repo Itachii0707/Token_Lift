@@ -46,6 +46,7 @@ export function DashboardClient({
   const [authCookie, setAuthCookie] = useState('');
   const [maxPages, setMaxPages] = useState<1 | 2 | 5 | 10>(5);
   const [safeMode, setSafeMode] = useState(false);
+  const [safeModeHint, setSafeModeHint] = useState(false);
   const [sitemap, setSitemap] = useState(false);
   const [slow, setSlow] = useState(false);
   const [locale, setLocale] = useState('');
@@ -120,10 +121,14 @@ export function DashboardClient({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ urls, viewports, maxPages, safeMode, sitemap, slow, locale: locale || undefined, cookie: authCookie.trim() || undefined }),
         });
-        const json = (await res.json()) as { id?: string; ids?: string[]; error?: string };
+        const json = (await res.json()) as { id?: string; ids?: string[]; error?: string; suggestedSafeMode?: boolean };
         if (!res.ok || !json.id) {
           setError(json.error || 'Could not queue batch extraction.');
           return;
+        }
+        if (json.suggestedSafeMode) {
+          setSafeMode(true);
+          setSafeModeHint(true);
         }
         toast({
           title: `Queued ${json.ids?.length ?? 1} extractions`,
@@ -146,10 +151,14 @@ export function DashboardClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url, viewports, maxPages, safeMode, sitemap, slow, locale: locale || undefined, cookie: authCookie.trim() || undefined }),
       });
-      const json = (await res.json()) as { id?: string; error?: string };
+      const json = (await res.json()) as { id?: string; error?: string; suggestedSafeMode?: boolean };
       if (!res.ok || !json.id) {
         setError(json.error || 'Could not start extraction.');
         return;
+      }
+      if (json.suggestedSafeMode) {
+        setSafeMode(true);
+        setSafeModeHint(true);
       }
       router.push(`/extractions/${json.id}`);
     } catch {
@@ -392,6 +401,19 @@ export function DashboardClient({
                 <ShieldCheck className="size-3.5 text-accent" aria-hidden="true" />
                 Safe Mode
               </label>
+              <p className="w-full text-[11px] leading-relaxed text-muted-foreground text-pretty">
+                {safeModeHint ? (
+                  <span className="text-accent">
+                    Recommended for this site — it timed out twice recently in Rich mode, so Safe Mode is on for
+                    your next run.
+                  </span>
+                ) : (
+                  <>
+                    Faster and more reliable for heavy or animation-rich sites (award-style pages, long
+                    scroll animations). Rich mode captures hover physics but can time out on free hosting.
+                  </>
+                )}
+              </p>
               <label className="inline-flex items-center gap-2 cursor-pointer" title="Discover pages from robots.txt and sitemap.xml">
                 <input
                   type="checkbox"

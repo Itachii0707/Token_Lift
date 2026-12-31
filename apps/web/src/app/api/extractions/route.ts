@@ -19,12 +19,36 @@ import {
   runManualExtraction,
 } from '@/lib/extractions-store';
 import { paginate, parseLimit, decodeCursor } from '@/lib/pagination';
+import { shouldSuggestSafeMode } from '@/lib/heavy-site-hint';
 import { signWorkspaceCookieSync } from '@/lib/session-crypto';
 import { generateWorkspaceId, getActiveWorkspaceId } from '@/lib/workspace';
 
 export const maxDuration = 60;
 
 type SupabaseAdmin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
+
+/** True when this user already had 2+ timeout failures for the same site recently — suggest Safe Mode for the next run. */
+async function shouldSuggestSafeModeForUser(
+  admin: SupabaseAdmin | null,
+  normalizedUrl: string,
+  userId: string
+): Promise<boolean> {
+  const localFailures = listLocalExtractions(userId)
+    .filter((rec) => rec.status === 'failed')
+    .map((rec) => ({ url: rec.url, error: rec.error, created_at: rec.created_at }));
+  if (shouldSuggestSafeMode(localFailures, normalizedUrl)) return true;
+  if (!admin || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) return false;
+  const since = new Date(Date.now() - DEFAULT_REUSE_WINDOW_MS).toISOString();
+  const { data } = await admin
+    .from('extractions')
+    .select('url, error, created_at')
+    .eq('user_id', userId)
+    .eq('status', 'failed')
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  return shouldSuggestSafeMode(data ?? [], normalizedUrl);
+}
 
 /**
  * Cross-instance reuse: in-process results are mirrored to Supabase on
@@ -371,6 +395,9 @@ export async function POST(req: Request) {
     }
   }
 
+  const suggestedSafeMode =
+    !parsed.data.safeMode && (await shouldSuggestSafeModeForUser(admin, normalizedUrl, userId));
+
   // If Supabase Admin is not configured or in local direct mode, trigger direct in-process extraction
   if (!admin) {
     const directId = `ext_live_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -382,7 +409,10 @@ export async function POST(req: Request) {
     })
     );
     return attachWorkspaceCookie(
-      NextResponse.json({ id: directId, status: 'running' }, { status: 201 })
+      NextResponse.json(
+        { id: directId, status: 'running', ...(suggestedSafeMode ? { suggestedSafeMode: true } : {}) },
+        { status: 201 }
+      )
     );
   }
 
@@ -404,7 +434,10 @@ export async function POST(req: Request) {
     })
     );
     return attachWorkspaceCookie(
-      NextResponse.json({ id: directId, status: 'running' }, { status: 201 })
+      NextResponse.json(
+        { id: directId, status: 'running', ...(suggestedSafeMode ? { suggestedSafeMode: true } : {}) },
+        { status: 201 }
+      )
     );
   }
 
@@ -429,11 +462,17 @@ export async function POST(req: Request) {
     })
     );
     return attachWorkspaceCookie(
-      NextResponse.json({ id: String(extractionId), status: 'running' }, { status: 201 })
+      NextResponse.json(
+        { id: String(extractionId), status: 'running', ...(suggestedSafeMode ? { suggestedSafeMode: true } : {}) },
+        { status: 201 }
+      )
     );
   }
 
   return attachWorkspaceCookie(
-    NextResponse.json({ id: extractionId, status: 'queued' }, { status: 201 })
+    NextResponse.json(
+      { id: extractionId, status: 'queued', ...(suggestedSafeMode ? { suggestedSafeMode: true } : {}) },
+      { status: 201 }
+    )
   );
 }

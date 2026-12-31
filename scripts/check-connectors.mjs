@@ -148,6 +148,33 @@ if (!redisUrl) {
     report('FAIL', 'Redis', `configured but unreachable: ${err instanceof Error ? err.message : 'connection failed'}`);
   }
 }
+// --- Rate-limit Redis (optional, dedicated) ----------------------------------
+const rateLimitRedisUrl = env.RATE_LIMIT_REDIS_URL?.trim() ?? '';
+if (!rateLimitRedisUrl) {
+  report(
+    'WARN',
+    'RATE_LIMIT_REDIS_URL',
+    'not set — quotas are per-instance in-memory (set a free Upstash rediss:// URL for cross-instance quotas without a worker)'
+  );
+} else if (!/^rediss?:\/\//i.test(rateLimitRedisUrl)) {
+  report('FAIL', 'RATE_LIMIT_REDIS_URL', 'must start with redis:// or rediss://');
+} else {
+  try {
+    const { default: IORedis } = await import('ioredis');
+    const client = new IORedis(rateLimitRedisUrl, { maxRetriesPerRequest: 1, connectTimeout: 4000, lazyConnect: true });
+    try {
+      const pong = await Promise.race([
+        client.ping(),
+        new Promise((_resolve, reject) => setTimeout(() => reject(new Error('ping timeout')), 4000)),
+      ]);
+      report(pong === 'PONG' ? 'PASS' : 'FAIL', 'RATE_LIMIT_REDIS_URL', pong === 'PONG' ? 'configured and PING → PONG' : `unexpected ping reply: ${String(pong)}`);
+    } finally {
+      client.disconnect();
+    }
+  } catch (err) {
+    report('FAIL', 'RATE_LIMIT_REDIS_URL', `configured but unreachable: ${err instanceof Error ? err.message : 'connection failed'}`);
+  }
+}
 report(
   env.STRICT_RATE_LIMIT === 'true' ? 'PASS' : 'WARN',
   'STRICT_RATE_LIMIT',

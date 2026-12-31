@@ -340,6 +340,14 @@ export function ResultView({
     }
   };
 
+  const sourceHost = (() => {
+    try {
+      return new URL(tokens.meta.finalUrl).hostname;
+    } catch {
+      return tokens.meta.finalUrl;
+    }
+  })();
+
   return (
     <div className="space-y-8 min-w-0 max-w-full overflow-x-clip">
       <div className="flex flex-col gap-5 border-b border-border pb-7 md:flex-row md:items-end md:justify-between">
@@ -352,9 +360,10 @@ export function ResultView({
               href={/^https?:\/\//i.test(tokens.meta.finalUrl) ? tokens.meta.finalUrl : '#'}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={`Visit the extracted source site (${tokens.meta.finalUrl})`}
               className="inline-flex items-center gap-1.5 hover:text-foreground underline transition-colors truncate max-w-xs sm:max-w-md"
             >
-              {tokens.meta.finalUrl}
+              Source: {sourceHost}
               <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
             </a>
             <span className="w-px h-3 bg-border" />
