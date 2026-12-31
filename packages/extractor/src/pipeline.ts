@@ -116,6 +116,7 @@ async function assemblePipelineResult(
       componentAnimations: capture.componentAnimations,
       computedAnimations: capture.computedAnimations,
       gsapTweens: capture.gsapTweens,
+      jsAnimations: capture.jsAnimations,
       detectedLibraries: capture.detectedLibraries,
       motionAudit: capture.motionAudit,
     },

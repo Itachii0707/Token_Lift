@@ -137,7 +137,31 @@ export function generateDesignSystemMarkdown(tokens: TokensPayload): string {
               '`, iterations `' +
               a.iterations +
               '`' +
+              (a.timeline ? `, timeline ${a.timeline}` : '') +
               (a.usageCount > 1 ? ` (x${a.usageCount})` : '')
+          )
+          .join('\n') +
+        '\n'
+      : '';
+
+  const jsAnimationsSection =
+    tokens.motion.jsAnimations && tokens.motion.jsAnimations.length > 0
+      ? `\n### JS-Driven Animations (style mutations observed live)\n` +
+        tokens.motion.jsAnimations
+          .slice(0, 12)
+          .map(
+            (j) =>
+              '- `' +
+              j.selectorHint +
+              '` ' +
+              j.property +
+              ': `' +
+              j.from +
+              '` -> `' +
+              j.to +
+              '` (' +
+              j.changes +
+              ' changes)'
           )
           .join('\n') +
         '\n'
@@ -170,8 +194,8 @@ export function generateDesignSystemMarkdown(tokens: TokensPayload): string {
     tokens.sectionCopy && tokens.sectionCopy.length > 0
       ? `\n### Section Copy (verbatim captured text)\n` +
         tokens.sectionCopy
-          .slice(0, 10)
-          .map((s) => `- **${s.heading ?? s.kind}** — ${s.text.slice(0, 240)}`)
+          .slice(0, 20)
+          .map((s) => `- **${s.heading ?? s.kind}** — ${s.text.slice(0, 400)}`)
           .join('\n') +
         '\n'
       : '';
@@ -188,7 +212,17 @@ export function generateDesignSystemMarkdown(tokens: TokensPayload): string {
       );
     }
     for (const c of canvases.slice(0, 6)) {
-      lines.push(`- **Canvas** \`${c.alt ?? 'canvas'}\` — ${c.width ?? '?'}x${c.height ?? '?'}`);
+      lines.push(
+        '- **Canvas** `' +
+          (c.alt ?? 'canvas') +
+          '` — ' +
+          (c.width ?? '?') +
+          'x' +
+          (c.height ?? '?') +
+          (c.glVersion ? `, ${c.glVersion}` : '') +
+          (c.renderer ? `, ${c.renderer}` : '') +
+          (c.uniforms && c.uniforms.length > 0 ? `, uniforms: ${c.uniforms.map((u) => '`' + u + '`').join(', ')}` : '')
+      );
     }
     for (const e of embeds.slice(0, 6)) {
       lines.push(`- **Embed** \`${e.src}\`${e.width && e.height ? ` (${e.width}x${e.height})` : ''}`);
@@ -430,7 +464,7 @@ ${tokens.synthesis.typographyRules.map((r) => `- ${r}`).join('\n')}
 ${motionLibsLine}${motionAuditLine}${barsSection}${componentAnimationsSection}${gsapSection}
 ### Interactive State Deltas (\`:hover\`, \`:focus\`, \`:active\`)
 ${interactionSection}
-${keyframesSection}${computedAnimationsSection}${scrollSamplesSection}${mediaSection}
+${keyframesSection}${computedAnimationsSection}${jsAnimationsSection}${scrollSamplesSection}${mediaSection}
 ${tokens.motion.scroll.notes.length > 0 ? `**Scroll Behavior:**\n${tokens.motion.scroll.notes.map((n) => `- ${n}`).join('\n')}` : ''}
 
 ${tokens.synthesis.motionGuidelines.map((g) => `- ${g}`).join('\n')}

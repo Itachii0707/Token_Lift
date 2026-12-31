@@ -863,6 +863,7 @@ export function ResultOverviewTab({
 
           {((tokens.motion.componentAnimations && tokens.motion.componentAnimations.length > 0) ||
             (tokens.motion.gsapTweens && tokens.motion.gsapTweens.length > 0) ||
+            (tokens.motion.jsAnimations && tokens.motion.jsAnimations.length > 0) ||
             (tokens.motion.detectedLibraries && tokens.motion.detectedLibraries.length > 0)) && (
             <Card className="p-6 space-y-4 min-w-0 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -943,6 +944,25 @@ export function ResultOverviewTab({
                   ))}
                 </div>
               )}
+              {tokens.motion.jsAnimations && tokens.motion.jsAnimations.length > 0 && (
+                <div className="space-y-2 text-xs font-mono border-t border-border pt-4">
+                  <p className="text-accent uppercase tracking-wider">JS-Driven Animations (observed live)</p>
+                  {tokens.motion.jsAnimations.slice(0, 6).map((j, idx) => (
+                    <div
+                      key={idx}
+                      className="flex flex-col gap-0.5 border-b border-border/60 last:border-0 pb-2 last:pb-0"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-foreground truncate">{j.selectorHint}</span>
+                        <span className="text-muted-foreground tabular-nums shrink-0">×{j.changes} changes</span>
+                      </div>
+                      <p className="text-muted-foreground truncate">
+                        {j.property}: {j.from} → {j.to}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           )}
 
@@ -961,6 +981,7 @@ export function ResultOverviewTab({
                       <span className="font-semibold text-foreground">{a.name}</span>
                       <span className="text-muted-foreground truncate max-w-44">
                         {a.durationMs}ms · {a.timingFunction} · ×{a.iterations}
+                        {a.timeline ? ` · ${a.timeline}` : ''}
                       </span>
                     </div>
                     <p className="text-muted-foreground truncate">

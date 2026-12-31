@@ -157,6 +157,16 @@ export interface ComputedAnimationToken {
   timingFunction: string;
   selectorHint: string;
   usageCount: number;
+  timeline?: string;
+}
+
+/** One JS-driven style animation observed via mutation sampling (e.g. GSAP inline-style tweens). */
+export interface JsAnimationEvidence {
+  selectorHint: string;
+  property: string;
+  from: string;
+  to: string;
+  changes: number;
 }
 
 export interface KeyframeToken {
@@ -385,6 +395,9 @@ export interface MediaInventoryItem {
   playsInline?: boolean;
   preload?: string;
   sources?: string[];
+  glVersion?: string;
+  renderer?: string;
+  uniforms?: string[];
 }
 
 export interface VisionAnalysis {
@@ -573,6 +586,7 @@ export interface TokensPayload {
     componentAnimations?: ComponentMotionBinding[];
     computedAnimations?: ComputedAnimationToken[];
     gsapTweens?: GsapsTweenSpec[];
+    jsAnimations?: JsAnimationEvidence[];
     detectedLibraries?: string[];
     motionAudit?: MotionAuditSummary;
   };

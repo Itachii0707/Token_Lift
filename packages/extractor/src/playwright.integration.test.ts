@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sliceCssByCoverage } from './css.js';
-import { captureComponentStateMatrix } from './playwright-runner.js';
+import {
+  captureComponentStateMatrix,
+  installJsAnimationRecorder,
+  readJsAnimationEvidence,
+  tlMutationRecorderInit,
+} from './playwright-runner.js';
 import {
   buildComponentBlueprints,
   buildWcagAudit,
@@ -418,6 +423,7 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
 
   it('captures declared bindings, WAAPI keyframes, GSAP tweens, section copy, and descendant hover deltas', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await installJsAnimationRecorder(page);
     await page.setContent(
       `<!doctype html><html><head><style>
         body { background: #ffffff; color: #111111; font-family: Georgia, serif; }
@@ -426,11 +432,37 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
         .cta:hover .label { color: rgb(255, 0, 0); }
         @keyframes marquee { to { transform: translateX(-50%); } }
         .marquee { animation: marquee 3s linear infinite; width: 200px; height: 20px; }
+        @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        .st { animation: grow 1s linear both; animation-timeline: scroll(root block); width: 100px; height: 10px; }
       </style></head><body>
         <section class="hero"><h2>Hero Heading</h2><p>Hero body copy for fidelity.</p>
           <button class="cta"><span class="label">Get started</span></button>
         </section>
         <div class="marquee"></div>
+        <div class="st"></div>
+        <div id="jsanim" style="width:50px;height:50px;background:red"></div>
+        <canvas id="gl" width="64" height="64"></canvas>
+        <script>
+          try {
+            const cnv = document.getElementById('gl');
+            const gl = cnv.getContext('webgl');
+            if (gl) {
+              const vs = gl.createShader(gl.VERTEX_SHADER);
+              gl.shaderSource(vs, 'attribute vec2 p; void main(){gl_Position=vec4(p,0.,1.);}');
+              gl.compileShader(vs);
+              const fs2 = gl.createShader(gl.FRAGMENT_SHADER);
+              gl.shaderSource(fs2, 'precision mediump float; uniform float uTime; void main(){gl_FragColor=vec4(uTime,0.,0.,1.);}');
+              gl.compileShader(fs2);
+              const prog = gl.createProgram();
+              gl.attachShader(prog, vs); gl.attachShader(prog, fs2); gl.linkProgram(prog); gl.useProgram(prog);
+              const loc = gl.getUniformLocation(prog, 'uTime');
+              if (loc) gl.uniform1f(loc, 0.5);
+            }
+          } catch {}
+          const ja = document.getElementById('jsanim');
+          let flip = false;
+          setInterval(() => { flip = !flip; ja.style.transform = flip ? 'translateX(40px)' : 'translateX(0px)'; ja.style.opacity = flip ? '0.6' : '1'; }, 60);
+        </script>
         <main><div class="reveal" style="height:200px;opacity:0">Reveal me</div><div style="height:2500px"></div></main>
         <script>
           window.lenis = { scrollTo: (y) => { window.scrollTo(0, y); window.dispatchEvent(new Event('scroll')); } };
@@ -449,6 +481,8 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
       { waitUntil: 'load' }
     );
     await page.waitForTimeout(150);
+    // setContent may not trigger addInitScript; install directly too (idempotent).
+    await page.evaluate(tlMutationRecorderInit);
     const dom = await evaluateDomTokens(page);
 
     const hero = dom.sections.find((s) => s.copyText?.includes('Hero body copy'));
@@ -472,6 +506,22 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
     const scroll = await progressiveScrollAndObserve(page);
     expect(scroll.samples?.length).toBeGreaterThan(0);
     expect(scroll.samples?.[0].selectorHint).toContain('reveal');
+
+    // JS-driven interval animation is observed via the mutation recorder.
+    await page.waitForTimeout(400);
+    const jsAnims = await readJsAnimationEvidence(page);
+    expect(jsAnims.some((j) => j.selectorHint.includes('jsanim') && j.property === 'transform')).toBe(true);
+
+    // WebGL canvas inventory includes program uniforms.
+    const canvasEntry = dom.mediaInventory.find((m) => m.kind === 'canvas');
+    expect(canvasEntry).toBeTruthy();
+    expect(canvasEntry!.uniforms ?? []).toContain('uTime');
+
+    // CSS scroll-timeline animation is classified as such.
+    const scrollDriven =
+      dom.componentAnimations.some((a) => a.engine === 'scroll-timeline') ||
+      dom.computedAnimations.some((a) => /scroll|view/i.test(a.timeline ?? ''));
+    expect(scrollDriven).toBe(true);
     await page.close();
   });
 });

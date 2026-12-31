@@ -30,6 +30,7 @@ import type {
   ComputedAnimationToken,
   FormStateToken,
   GsapsTweenSpec,
+  JsAnimationEvidence,
   SectionCopyEntry,
   MediaInventoryItem,
   KeyframeToken,
@@ -115,6 +116,7 @@ export interface BrowserCaptureOutput {
   componentAnimations?: ComponentMotionBinding[];
   computedAnimations?: ComputedAnimationToken[];
   gsapTweens?: GsapsTweenSpec[];
+  jsAnimations?: JsAnimationEvidence[];
   formElements?: FormStateToken[];
   mediaInventory?: MediaInventoryItem[];
   framesScanned?: number;
@@ -215,6 +217,89 @@ export function keyframesCssText(name: string, frames: Array<Record<string, unkn
     return `  ${pct} { ${ease}${decls} }`;
   });
   return `@keyframes ${name} {\n${blocks.join('\n')}\n}`;
+}
+
+/**
+ * Installs a MutationObserver recorder (used via addInitScript before page
+ * scripts run) that aggregates style/class mutations per element+property.
+ * This observes JS-driven animation (GSAP inline-style tweens, WAAPI style
+ * writes, framework state animations) that neither WAAPI inspection nor
+ * module-global inspection can see. Self-contained: serialized into the page.
+ */
+export function tlMutationRecorderInit(): void {
+  const w = window as unknown as {
+    __tlMut?: Map<string, { hint: string; prop: string; from: string; to: string; count: number }>;
+    __tlMutSummary?: () => Array<{ hint: string; prop: string; from: string; to: string; count: number }>;
+  };
+  if (w.__tlMut) return;
+  const map = new Map<string, { hint: string; prop: string; from: string; to: string; count: number }>();
+  w.__tlMut = map;
+  w.__tlMutSummary = () => Array.from(map.values()).filter((e) => e.count >= 2).slice(0, 40);
+  const PROPS = ['transform', 'opacity', 'background-color', 'color', 'translate', 'scale', 'rotate', 'filter', 'clip-path'];
+  const hintOf = (el: Element): string => {
+    const id = el.id ? `#${el.id}` : '';
+    const cls =
+      typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/)[0]}` : '';
+    return `${el.tagName.toLowerCase()}${id}${cls}`;
+  };
+  const pending = new Set<Element>();
+  let scheduled = false;
+  const flush = () => {
+    scheduled = false;
+    for (const el of pending) {
+      const cs = getComputedStyle(el);
+      const hint = hintOf(el);
+      for (const p of PROPS) {
+        const key = `${hint}|${p}`;
+        const val = cs.getPropertyValue(p);
+        const prev = map.get(key);
+        if (!prev) map.set(key, { hint, prop: p, from: val, to: val, count: 1 });
+        else if (prev.to !== val) {
+          prev.to = val;
+          prev.count += 1;
+        }
+      }
+      if (map.size > 600) {
+        const first = map.keys().next().value;
+        if (first) map.delete(first);
+      }
+    }
+    pending.clear();
+  };
+  const obs = new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.type === 'attributes' && r.target instanceof Element) pending.add(r.target);
+    }
+    if (!scheduled && pending.size > 0) {
+      scheduled = true;
+      requestAnimationFrame(flush);
+    }
+  });
+  const start = () => {
+    try {
+      obs.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] });
+    } catch {
+      // documentElement may be replaced during navigation; DOMContentLoaded retry below.
+    }
+  };
+  start();
+  document.addEventListener('DOMContentLoaded', start, { once: true });
+}
+
+export async function installJsAnimationRecorder(page: Page): Promise<void> {
+  await page.addInitScript(tlMutationRecorderInit);
+}
+
+export async function readJsAnimationEvidence(page: Page): Promise<JsAnimationEvidence[]> {
+  return page
+    .evaluate(() => {
+      const w = window as unknown as {
+        __tlMutSummary?: () => Array<{ hint: string; prop: string; from: string; to: string; count: number }>;
+      };
+      const rows = typeof w.__tlMutSummary === 'function' ? w.__tlMutSummary() : [];
+      return rows.map((r) => ({ selectorHint: r.hint, property: r.prop, from: r.from, to: r.to, changes: r.count }));
+    })
+    .catch(() => []);
 }
 
 function classifyDeclaredColorContext(cssProperty?: string): RawColorSample['context'] {
@@ -954,6 +1039,7 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
           if (!t) return 0;
           return t.endsWith('ms') ? Math.round(parseFloat(t)) : Math.round(parseFloat(t) * 1000);
         };
+        const timelineValue = (cs as unknown as { animationTimeline?: string }).animationTimeline;
         const names = cs.animationName.split(',').map((s) => s.trim()).filter(Boolean);
         const durations = cs.animationDuration.split(',');
         const delays = cs.animationDelay.split(',');
@@ -977,6 +1063,7 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
               timingFunction,
               selectorHint: hint,
               usageCount: 1,
+              ...(timelineValue && timelineValue !== 'auto' ? { timeline: timelineValue } : {}),
             });
           }
         });
@@ -1256,11 +1343,14 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
 
         const anyAnim = anim as Animation & { animationName?: string; transitionProperty?: string };
         const animName = anyAnim.animationName || anyAnim.transitionProperty || anim.id || 'waapi-motion';
-        const engine: ComponentMotionBinding['engine'] = anyAnim.animationName
+        let engine: ComponentMotionBinding['engine'] = anyAnim.animationName
           ? 'css-animation'
           : anyAnim.transitionProperty
             ? 'css-transition'
             : 'waapi';
+        const tlCtor =
+          (anim as unknown as { timeline?: { constructor?: { name?: string } } }).timeline?.constructor?.name ?? '';
+        if (/scroll|view/i.test(tlCtor)) engine = 'scroll-timeline';
 
         // Synthesize @keyframes CSS from WAAPI frames (mirrors exported keyframesCssText).
         if (anyAnim.animationName && keyframesList.length > 0 && !seenWaapiKf.has(anyAnim.animationName)) {
@@ -1379,12 +1469,45 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       } else if (tag === 'canvas') {
         const canvas = el as HTMLCanvasElement;
         const rect = el.getBoundingClientRect();
+        let glVersion: string | undefined;
+        let renderer: string | undefined;
+        let uniforms: string[] | undefined;
+        try {
+          const gl = (canvas.getContext('webgl2') || canvas.getContext('webgl')) as unknown as
+            | WebGLRenderingContext
+            | null;
+          if (gl) {
+            glVersion = String(gl.getParameter(gl.VERSION) ?? '') || undefined;
+            const dbg = gl.getExtension('WEBGL_debug_renderer_info') as unknown as
+              | { UNMASKED_RENDERER_WEBGL?: number }
+              | null;
+            renderer =
+              dbg?.UNMASKED_RENDERER_WEBGL != null
+                ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))
+                : undefined;
+            const prog = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null;
+            if (prog) {
+              const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS) as number;
+              const names: string[] = [];
+              for (let i = 0; i < Math.min(n, 12); i++) {
+                const info = gl.getActiveUniform(prog, i);
+                if (info) names.push(info.name);
+              }
+              if (names.length > 0) uniforms = names;
+            }
+          }
+        } catch {
+          // Non-WebGL 2D canvas or restricted context — inventory dims only.
+        }
         mediaInventory.push({
           kind: 'canvas',
           src: '',
           width: canvas.width || Math.round(rect.width),
           height: canvas.height || Math.round(rect.height),
           alt: selectorHint(el),
+          glVersion,
+          renderer,
+          uniforms,
         });
       } else if (tag === 'iframe') {
         const frame = el as HTMLIFrameElement;
@@ -1630,8 +1753,9 @@ export async function captureInteractionDeltas(
     return Math.min(450, Math.max(60, Math.ceil(max) + 50));
   };
 
+  const startedAt = Date.now();
   for (const target of targets.slice(0, 6)) {
-    if (page.isClosed()) break;
+    if (page.isClosed() || Date.now() - startedAt > 12_000) break;
     const locator = page.locator(target.selector).first();
     try {
       await locator.scrollIntoViewIfNeeded({ timeout: 2000 });
@@ -1776,8 +1900,9 @@ export async function captureComponentStateMatrix(
     }
   };
 
+  const startedAt = Date.now();
   for (const target of targets.slice(0, 4)) {
-    if (page.isClosed()) break;
+    if (page.isClosed() || Date.now() - startedAt > 8_000) break;
     const locator = page.locator(target.selector).first();
     try {
       await locator.scrollIntoViewIfNeeded({ timeout: 1500 });
@@ -2299,6 +2424,8 @@ async function runPlaywrightCaptureAttempt(
       ...(Object.keys(headers).length > 0 ? { extraHTTPHeaders: headers } : {}),
     });
 
+    await context.addInitScript(tlMutationRecorderInit);
+
     if (safeMode) {
       await context.addInitScript(() => {
         const origGetContext = HTMLCanvasElement.prototype.getContext;
@@ -2533,6 +2660,7 @@ async function runPlaywrightCaptureAttempt(
           matrix: [] as ComponentStateMatrixEntry[],
           contrastSamples: [] as ContrastPairSample[],
         }));
+    const jsAnimations = await readJsAnimationEvidence(page);
 
     if (coverageActive) {
       try {
@@ -3234,6 +3362,7 @@ async function runPlaywrightCaptureAttempt(
       textMotion: desktopEval.textMotion,
       componentAnimations: desktopEval.componentAnimations,
       computedAnimations: desktopEval.computedAnimations,
+      jsAnimations,
       gsapTweens: desktopEval.gsapTweens,
       formElements: desktopEval.formElements,
       mediaInventory: desktopEval.mediaInventory,
