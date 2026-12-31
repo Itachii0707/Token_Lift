@@ -117,6 +117,63 @@ export function generateDesignSystemMarkdown(tokens: TokensPayload): string {
           .join('\n\n')}\n\`\`\`\n`
       : '';
 
+  const computedAnimationsSection =
+    tokens.motion.computedAnimations && tokens.motion.computedAnimations.length > 0
+      ? `\n### Running CSS Animations (computed per element)\n` +
+        tokens.motion.computedAnimations
+          .slice(0, 12)
+          .map(
+            (a) =>
+              '- `' +
+              a.name +
+              '` on `' +
+              a.selectorHint +
+              '` — `' +
+              a.durationMs +
+              'ms`, delay `' +
+              a.delayMs +
+              'ms`, timing `' +
+              a.timingFunction +
+              '`, iterations `' +
+              a.iterations +
+              '`' +
+              (a.usageCount > 1 ? ` (x${a.usageCount})` : '')
+          )
+          .join('\n') +
+        '\n'
+      : '';
+
+  const mediaSection = (() => {
+    const videos = (tokens.mediaInventory ?? []).filter((m) => m.kind === 'video');
+    const canvases = (tokens.mediaInventory ?? []).filter((m) => m.kind === 'canvas');
+    const embeds = (tokens.mediaInventory ?? []).filter((m) => m.kind === 'embed');
+    if (videos.length === 0 && canvases.length === 0 && embeds.length === 0) return '';
+    const lines: string[] = ['\n### Video, Canvas & Embeds'];
+    for (const v of videos.slice(0, 6)) {
+      lines.push(
+        `- **Video** \`${v.src}\`${v.poster ? ` (poster \`${v.poster}\`)` : ''}${v.duration != null ? `, ${v.duration}s` : ''}${v.autoplay ? ', autoplay' : ''}${v.loop ? ', loop' : ''}${v.muted ? ', muted' : ''}${v.playsInline ? ', playsInline' : ''}${v.sources && v.sources.length > 0 ? `, sources: ${v.sources.map((s) => `\`${s}\``).join(', ')}` : ''}`
+      );
+    }
+    for (const c of canvases.slice(0, 6)) {
+      lines.push(`- **Canvas** \`${c.alt ?? 'canvas'}\` — ${c.width ?? '?'}x${c.height ?? '?'}`);
+    }
+    for (const e of embeds.slice(0, 6)) {
+      lines.push(`- **Embed** \`${e.src}\`${e.width && e.height ? ` (${e.width}x${e.height})` : ''}`);
+    }
+    lines.push('- Canvas/WebGL rendering itself is not reproducible from CSS tokens; inventory and dimensions above are the measured evidence.');
+    return lines.join('\n') + '\n';
+  })();
+
+  const scrollSamplesSection =
+    tokens.motion.scroll.samples && tokens.motion.scroll.samples.length > 0
+      ? `\n**Scroll-linked style changes (sampled while scrolling):**\n` +
+        tokens.motion.scroll.samples
+          .slice(0, 10)
+          .map((s) => `- \`${s.selectorHint}\` at ${s.scrollY}px — opacity \`${s.opacity}\`, transform \`${s.transform}\``)
+          .join('\n') +
+        '\n'
+      : '';
+
   const motionLibsLine =
     tokens.motion.detectedLibraries && tokens.motion.detectedLibraries.length > 0
       ? `**Detected Motion & Canvas Engines:** ${tokens.motion.detectedLibraries.map((l) => `\`${l}\``).join(', ')}\n`
@@ -339,7 +396,7 @@ ${tokens.synthesis.typographyRules.map((r) => `- ${r}`).join('\n')}
 ${motionLibsLine}${motionAuditLine}${barsSection}${componentAnimationsSection}
 ### Interactive State Deltas (\`:hover\`, \`:focus\`, \`:active\`)
 ${interactionSection}
-${keyframesSection}
+${keyframesSection}${computedAnimationsSection}${scrollSamplesSection}${mediaSection}
 ${tokens.motion.scroll.notes.length > 0 ? `**Scroll Behavior:**\n${tokens.motion.scroll.notes.map((n) => `- ${n}`).join('\n')}` : ''}
 
 ${tokens.synthesis.motionGuidelines.map((g) => `- ${g}`).join('\n')}

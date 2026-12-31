@@ -175,6 +175,7 @@ interface DomEvaluationPayload {
   textMotion: TextMotionSpec[];
   componentAnimations: ComponentMotionBinding[];
   computedAnimations: ComputedAnimationToken[];
+  waapiKeyframes: KeyframeToken[];
   formElements: FormStateToken[];
   mediaInventory: MediaInventoryItem[];
   framesScanned: number;
@@ -186,6 +187,27 @@ interface DomEvaluationPayload {
     transition: string;
     before: Record<string, string>;
   }>;
+}
+
+/**
+ * Synthesizes `@keyframes` CSS text from WAAPI `getKeyframes()` frames.
+ * Mirrored inline inside the page evaluate (serialized functions cannot
+ * capture module scope) — keep the two implementations in sync.
+ */
+export function keyframesCssText(name: string, frames: Array<Record<string, unknown>>): string {
+  const blocks = frames.map((frame) => {
+    const pct = typeof frame.offset === 'number' ? `${Math.round(frame.offset * 100)}%` : '0%';
+    const decls = Object.entries(frame)
+      .filter(([key]) => !['offset', 'easing', 'composite', 'computedOffset'].includes(key))
+      .map(([key, value]) => `${key.replace(/([A-Z])/g, '-$1').toLowerCase()}: ${String(value)}`)
+      .join('; ');
+    const ease =
+      typeof frame.easing === 'string' && frame.easing !== 'linear'
+        ? `animation-timing-function: ${frame.easing}; `
+        : '';
+    return `  ${pct} { ${ease}${decls} }`;
+  });
+  return `@keyframes ${name} {\n${blocks.join('\n')}\n}`;
 }
 
 function classifyDeclaredColorContext(cssProperty?: string): RawColorSample['context'] {
@@ -361,6 +383,14 @@ export async function progressiveScrollAndObserve(page: Page): Promise<ScrollBeh
     const initialHeaderHeight = header ? Math.round(header.getBoundingClientRect().height) : 0;
 
     const tracked = Array.from(document.querySelectorAll('section, article, main > div')).slice(0, 40);
+    const hintOf = (el: Element): string => {
+      const id = el.id ? `#${el.id}` : '';
+      const cls =
+        typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/)[0]}` : '';
+      return `${el.tagName.toLowerCase()}${id}${cls}`;
+    };
+    const samples: Array<{ selectorHint: string; scrollY: number; opacity: string; transform: string }> = [];
+    const sampled = new Set<number>();
     let prevStyles = tracked.map((el) => {
       const cs = getComputedStyle(el);
       return { opacity: cs.opacity, transform: cs.transform };
@@ -381,6 +411,15 @@ export async function progressiveScrollAndObserve(page: Page): Promise<ScrollBeh
         if (changedOpacity || changedTransform) {
           revealed.add(i);
           scrollRevealCount++;
+          if (!sampled.has(i) && samples.length < 24) {
+            sampled.add(i);
+            samples.push({
+              selectorHint: hintOf(tracked[i]),
+              scrollY: y,
+              opacity: nextStyles[i].opacity,
+              transform: nextStyles[i].transform,
+            });
+          }
           if (changedOpacity) observedProperties.add('opacity');
           if (changedTransform) observedProperties.add('transform');
         }
@@ -418,6 +457,7 @@ export async function progressiveScrollAndObserve(page: Page): Promise<ScrollBeh
       scrollRevealCount,
       observedProperties: Array.from(observedProperties),
       notes,
+      samples,
     };
   });
 }
@@ -643,6 +683,14 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
     const easings: string[] = [];
     const durationsMs: number[] = [];
     const computedAnimations = new Map<string, ComputedAnimationToken>();
+    const declaredBindings: ComponentMotionBinding[] = [];
+    const declaredSeen = new Set<string>();
+    const bindingLayoutProps = new Set([
+      'width', 'height', 'top', 'left', 'right', 'bottom', 'inset',
+      'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+      'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+      'font-size', 'grid-template-columns', 'flex-basis', 'border-width',
+    ]);
 
     // Traverse open shadow roots so web components are sampled alongside light DOM.
     let shadowRootsScanned = 0;
@@ -919,6 +967,70 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
           }
         });
       }
+
+      // Declared CSS transition/animation bindings mapped to component regions.
+      // WAAPI sampling alone misses JS-driven and not-currently-running CSS motion.
+      {
+        const bindingKind = el.closest('header, nav')
+          ? 'header'
+          : el.closest('footer')
+            ? 'footer'
+            : el.closest('button, [role="button"]')
+              ? 'button'
+              : el.closest('h1, h2, h3, p')
+                ? 'text'
+                : el.closest('article, [class*="card" i]')
+                  ? 'card'
+                  : el.closest('section')
+                    ? 'hero/section'
+                    : tag;
+        const parseMs = (raw: string): number => {
+          const t = raw.trim();
+          if (!t) return 0;
+          return t.endsWith('ms') ? Math.round(parseFloat(t)) : Math.round(parseFloat(t) * 1000);
+        };
+        if (cs.transitionDuration && cs.transitionDuration !== '0s' && cs.transitionProperty && cs.transitionProperty !== 'none') {
+          const props = cs.transitionProperty.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 6);
+          const durationMs = parseMs(cs.transitionDuration.split(',')[0] ?? '0s');
+          const easing = cs.transitionTimingFunction.split(',')[0]?.trim() || 'ease';
+          const key = `${bindingKind}:css-transition:${props.join(',')}:${durationMs}:${easing}`;
+          if (!declaredSeen.has(key) && declaredBindings.length < 24) {
+            declaredSeen.add(key);
+            declaredBindings.push({
+              componentKind: bindingKind,
+              animationName: props.join(', ') || 'transition',
+              engine: 'css-transition',
+              durationMs,
+              easing,
+              iterations: '1',
+              animatedProperties: props,
+              compositorSafe: props.length > 0 && props.every((p) => p !== 'all' && !bindingLayoutProps.has(p)),
+            });
+          }
+        }
+        if (cs.animationName && cs.animationName !== 'none') {
+          const name = cs.animationName.split(',')[0]?.trim();
+          const durationMs = parseMs(cs.animationDuration.split(',')[0] ?? '0s');
+          const easing = cs.animationTimingFunction.split(',')[0]?.trim() || 'ease';
+          const iterations = (cs.animationIterationCount.split(',')[0] ?? '1').trim();
+          if (name) {
+            const key = `${bindingKind}:css-animation:${name}:${durationMs}:${easing}`;
+            if (!declaredSeen.has(key) && declaredBindings.length < 24) {
+              declaredSeen.add(key);
+              declaredBindings.push({
+                componentKind: bindingKind,
+                animationName: name,
+                engine: 'css-animation',
+                durationMs,
+                easing,
+                iterations,
+                animatedProperties: [],
+                compositorSafe: false,
+              });
+            }
+          }
+        }
+      }
     }
 
     // Semantic sections
@@ -1080,6 +1192,8 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       'font-size', 'grid-template-columns', 'flex-basis', 'border-width',
       'box-shadow', 'background-color', 'background-position', 'filter', 'border-radius',
     ]);
+    const waapiKeyframes: KeyframeToken[] = [];
+    const seenWaapiKf = new Set<string>();
     try {
       const running = typeof document.getAnimations === 'function' ? document.getAnimations() : [];
       for (const anim of running.slice(0, 40)) {
@@ -1125,6 +1239,28 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
             ? 'css-transition'
             : 'waapi';
 
+        // Synthesize @keyframes CSS from WAAPI frames (mirrors exported keyframesCssText).
+        if (anyAnim.animationName && keyframesList.length > 0 && !seenWaapiKf.has(anyAnim.animationName)) {
+          seenWaapiKf.add(anyAnim.animationName);
+          const blocks = keyframesList.map((kf) => {
+            const rec = kf as unknown as Record<string, unknown>;
+            const pct = typeof rec.offset === 'number' ? `${Math.round(rec.offset * 100)}%` : '0%';
+            const decls = Object.entries(rec)
+              .filter(([k]) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k))
+              .map(([k, v]) => `${k.replace(/([A-Z])/g, '-$1').toLowerCase()}: ${String(v)}`)
+              .join('; ');
+            const ease =
+              typeof rec.easing === 'string' && rec.easing !== 'linear'
+                ? `animation-timing-function: ${rec.easing}; `
+                : '';
+            return `  ${pct} { ${ease}${decls} }`;
+          });
+          waapiKeyframes.push({
+            name: anyAnim.animationName,
+            cssText: `@keyframes ${anyAnim.animationName} {\n${blocks.join('\n')}\n}`,
+          });
+        }
+
         const key = `${kind}:${animName}:${engine}`;
         if (!seenCompAnim.has(key) && componentAnimations.length < 18) {
           seenCompAnim.add(key);
@@ -1142,6 +1278,14 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       }
     } catch {
       // Ignore environments without full WAAPI support
+    }
+
+    // Merge declared CSS transition/animation bindings (deduped, WAAPI wins).
+    for (const binding of declaredBindings) {
+      const exists = componentAnimations.some(
+        (c) => c.componentKind === binding.componentKind && c.animationName === binding.animationName && c.engine === binding.engine
+      );
+      if (!exists && componentAnimations.length < 32) componentAnimations.push(binding);
     }
 
     // Form controls sampled in rendered default state (values are never read).
@@ -1201,7 +1345,43 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
           duration: Number.isFinite(video.duration) ? Math.round(video.duration * 10) / 10 : null,
           muted: video.muted || undefined,
           loop: video.loop || undefined,
+          autoplay: video.autoplay || undefined,
+          playsInline: video.playsInline || undefined,
+          preload: video.getAttribute('preload') || undefined,
+          sources: Array.from(video.querySelectorAll('source'))
+            .map((s) => s.getAttribute('src') || '')
+            .filter(Boolean)
+            .slice(0, 3),
         });
+      } else if (tag === 'canvas') {
+        const canvas = el as HTMLCanvasElement;
+        const rect = el.getBoundingClientRect();
+        mediaInventory.push({
+          kind: 'canvas',
+          src: '',
+          width: canvas.width || Math.round(rect.width),
+          height: canvas.height || Math.round(rect.height),
+          alt: selectorHint(el),
+        });
+      } else if (tag === 'iframe') {
+        const frame = el as HTMLIFrameElement;
+        const rawSrc = frame.getAttribute('src') || '';
+        if (/youtube|vimeo|player\.|loom|wistia|dailymotion/i.test(rawSrc)) {
+          const rect = el.getBoundingClientRect();
+          let absoluteSrc = rawSrc;
+          try {
+            absoluteSrc = new URL(rawSrc, document.baseURI).href;
+          } catch {
+            // Keep the raw src attribute value.
+          }
+          mediaInventory.push({
+            kind: 'embed',
+            src: absoluteSrc,
+            width: Math.round(rect.width) || undefined,
+            height: Math.round(rect.height) || undefined,
+            alt: selectorHint(el),
+          });
+        }
       }
     }
 
@@ -1252,6 +1432,7 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       textMotion,
       componentAnimations,
       computedAnimations: Array.from(computedAnimations.values()),
+      waapiKeyframes,
       formElements,
       mediaInventory,
       framesScanned,
@@ -1282,6 +1463,40 @@ function diffElementProps(
   return props
     .filter((p) => after[p] && after[p] !== before[p])
     .map((p) => ({ property: p, before: before[p], after: after[p] }));
+}
+
+type TargetLocator = ReturnType<Page['locator']>;
+
+/**
+ * Hover with fallbacks for covered/non-actionable elements (common on
+ * animation-heavy pages with overlays/preloaders): real Playwright hover,
+ * then a coordinate mouse move, then synthetic mouseenter/mouseover events
+ * for JS handlers that never see a genuine hover.
+ */
+async function hoverLocator(page: Page, locator: TargetLocator): Promise<void> {
+  try {
+    await locator.hover({ timeout: 2000 });
+    return;
+  } catch {
+    // Covered or detached — try coordinate move below.
+  }
+  const box = await locator.boundingBox().catch(() => null);
+  if (box) {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(120);
+    return;
+  }
+  await dispatchHoverEvents(locator);
+}
+
+async function dispatchHoverEvents(locator: TargetLocator): Promise<void> {
+  await locator
+    .evaluate((el) => {
+      for (const type of ['mouseenter', 'mouseover']) {
+        el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+      }
+    })
+    .catch(() => {});
 }
 
 export async function captureInteractionDeltas(
@@ -1320,11 +1535,19 @@ export async function captureInteractionDeltas(
       await page.mouse.move(0, 0);
       await page.waitForTimeout(40);
       const rest = await readElementProps(locator, propsToCompare);
-      await locator.hover({ timeout: 2000 });
+      await hoverLocator(page, locator);
       await page.waitForTimeout(waitMs);
-      const hoverProps = await readElementProps(locator, propsToCompare);
+      let hoverProps = await readElementProps(locator, propsToCompare);
 
-      const hoverChanges = diffElementProps(rest, hoverProps, propsToCompare);
+      let hoverChanges = diffElementProps(rest, hoverProps, propsToCompare);
+      if (hoverChanges.length === 0) {
+        // JS-driven hovers (GSAP/mouse handlers) may ignore synthetic
+        // Playwright hovers on covered elements — dispatch DOM events too.
+        await dispatchHoverEvents(locator);
+        await page.waitForTimeout(waitMs);
+        hoverProps = await readElementProps(locator, propsToCompare);
+        hoverChanges = diffElementProps(rest, hoverProps, propsToCompare);
+      }
       if (hoverChanges.length > 0) {
         deltas.push({
           elementType: target.elementType,
@@ -1436,7 +1659,7 @@ export async function captureComponentStateMatrix(
       const defaultProps = await readElementProps(locator, STATE_PROPS);
       await resolvePair(locator, 'default');
 
-      await locator.hover({ timeout: 1500 });
+      await hoverLocator(page, locator);
       await page.waitForTimeout(220);
       const hoverProps = await readElementProps(locator, STATE_PROPS);
       await resolvePair(locator, 'hover');
@@ -2815,7 +3038,11 @@ async function runPlaywrightCaptureAttempt(
       zIndexLayers,
       easings,
       durations,
-      keyframes: keyframes.slice(0, 12),
+      keyframes: Array.from(
+        new Map(
+          [...keyframes, ...(desktopEval.waapiKeyframes ?? [])].map((k) => [k.name, k] as const)
+        ).values()
+      ).slice(0, 16),
       interactions,
       scroll: scrollInfo,
       bars,

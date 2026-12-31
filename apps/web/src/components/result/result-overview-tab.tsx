@@ -745,7 +745,7 @@ export function ResultOverviewTab({
                 {tokens.motion.easings[0]?.value ?? 'cubic-bezier(0.16, 1, 0.3, 1)'}
               </p>
             </div>
-            {tokens.motion.interactions.length > 0 && (
+            {tokens.motion.interactions.length > 0 ? (
               <div className="pt-3 border-t border-border space-y-1.5">
                 <p className="text-accent uppercase tracking-wider">Captured State Deltas</p>
                 {tokens.motion.interactions.slice(0, 4).map((delta, i) => (
@@ -755,6 +755,13 @@ export function ResultOverviewTab({
                   </p>
                 ))}
               </div>
+            ) : (
+              (tokens.motion.detectedLibraries?.length ?? 0) > 0 && (
+                <p className="pt-3 border-t border-border text-muted-foreground text-pretty">
+                  No CSS hover/focus deltas captured — this site’s interactions appear to be
+                  JavaScript-driven (see detected engines in Deep Motion below).
+                </p>
+              )
             )}
           </div>
         </Card>
@@ -764,6 +771,9 @@ export function ResultOverviewTab({
       {((tokens.motion.bars && tokens.motion.bars.length > 0) ||
         (tokens.motion.textMotion && tokens.motion.textMotion.length > 0) ||
         (tokens.motion.componentAnimations && tokens.motion.componentAnimations.length > 0) ||
+        (tokens.motion.computedAnimations && tokens.motion.computedAnimations.length > 0) ||
+        (tokens.mediaInventory?.some((m) => m.kind !== 'image') ?? false) ||
+        ((tokens.motion.scroll.samples?.length ?? 0) > 0) ||
         (tokens.motion.detectedLibraries && tokens.motion.detectedLibraries.length > 0)) && (
         <div className="grid gap-6 lg:grid-cols-2">
           {tokens.motion.bars && tokens.motion.bars.length > 0 && (
@@ -906,6 +916,102 @@ export function ResultOverviewTab({
                   </table>
                 </div>
               )}
+            </Card>
+          )}
+
+          {tokens.motion.computedAnimations && tokens.motion.computedAnimations.length > 0 && (
+            <Card className="p-6 space-y-4 min-w-0">
+              <SectionHeading className="font-mono text-xs uppercase text-accent">
+                Running Animations (WAAPI / CSS)
+              </SectionHeading>
+              <div className="space-y-2 text-xs font-mono">
+                {tokens.motion.computedAnimations.slice(0, 8).map((a, idx) => (
+                  <div
+                    key={idx}
+                    className="flex flex-col gap-0.5 border-b border-border/60 last:border-0 pb-2 last:pb-0"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">{a.name}</span>
+                      <span className="text-muted-foreground truncate max-w-44">
+                        {a.durationMs}ms · {a.timingFunction} · ×{a.iterations}
+                      </span>
+                    </div>
+                    <p className="text-muted-foreground truncate">
+                      {a.selectorHint}
+                      {a.usageCount > 1 ? ` · x${a.usageCount}` : ''}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {tokens.mediaInventory && tokens.mediaInventory.some((m) => m.kind !== 'image') && (
+            <Card className="p-6 space-y-4 min-w-0">
+              <SectionHeading className="font-mono text-xs uppercase text-accent">
+                Video, Canvas &amp; Embeds
+              </SectionHeading>
+              <div className="space-y-2 text-xs font-mono">
+                {tokens.mediaInventory
+                  .filter((m) => m.kind !== 'image')
+                  .slice(0, 8)
+                  .map((m, idx) => (
+                    <div
+                      key={idx}
+                      className="flex flex-col gap-0.5 border-b border-border/60 last:border-0 pb-2 last:pb-0"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold uppercase text-foreground">{m.kind}</span>
+                        {m.kind === 'video' && m.duration != null && (
+                          <span className="text-muted-foreground tabular-nums">{m.duration}s</span>
+                        )}
+                        {m.kind === 'canvas' && (
+                          <span className="text-muted-foreground tabular-nums">
+                            {m.width ?? '?'}×{m.height ?? '?'}
+                          </span>
+                        )}
+                      </div>
+                      {m.src ? (
+                        <p className="text-muted-foreground truncate" title={m.src}>
+                          {m.src}
+                          {m.kind === 'video'
+                            ? `${m.autoplay ? ' · autoplay' : ''}${m.loop ? ' · loop' : ''}${m.muted ? ' · muted' : ''}${m.poster ? ' · poster' : ''}`
+                            : ''}
+                        </p>
+                      ) : (
+                        <p className="text-muted-foreground truncate">{m.alt}</p>
+                      )}
+                    </div>
+                  ))}
+                <p className="text-muted-foreground text-pretty">
+                  Canvas/WebGL rendering itself can’t be reproduced from CSS tokens — inventory and
+                  dimensions above are the measured evidence.
+                </p>
+              </div>
+            </Card>
+          )}
+
+          {tokens.motion.scroll.samples && tokens.motion.scroll.samples.length > 0 && (
+            <Card className="p-6 space-y-4 min-w-0">
+              <SectionHeading className="font-mono text-xs uppercase text-accent">
+                Scroll-linked Style Changes
+              </SectionHeading>
+              <div className="space-y-2 text-xs font-mono">
+                {tokens.motion.scroll.samples.slice(0, 6).map((s, idx) => (
+                  <div
+                    key={idx}
+                    className="flex flex-col gap-0.5 border-b border-border/60 last:border-0 pb-2 last:pb-0"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground truncate">{s.selectorHint}</span>
+                      <span className="text-muted-foreground tabular-nums shrink-0">@{s.scrollY}px</span>
+                    </div>
+                    <p className="text-muted-foreground truncate">
+                      opacity {s.opacity} · transform {s.transform}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </Card>
           )}
         </div>

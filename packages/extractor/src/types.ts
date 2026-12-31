@@ -254,12 +254,21 @@ export interface InteractionDelta {
   transition?: string;
 }
 
+/** One observed style change of a tracked element at a specific scroll depth. */
+export interface ScrollStyleSample {
+  selectorHint: string;
+  scrollY: number;
+  opacity: string;
+  transform: string;
+}
+
 export interface ScrollBehaviorToken {
   stickyHeader: boolean;
   stickyHeaderHeightPx?: number;
   scrollRevealCount: number;
   observedProperties: string[];
   notes: string[];
+  samples?: ScrollStyleSample[];
 }
 
 export interface ComponentBlueprint {
@@ -324,9 +333,9 @@ export interface FormStateToken {
   fontSizePx: number;
 }
 
-/** Per-element media inventory entry (image srcset candidates / video poster+duration). */
+/** Per-element media inventory entry (image srcset candidates / video poster+duration / canvas / embed). */
 export interface MediaInventoryItem {
-  kind: 'image' | 'video';
+  kind: 'image' | 'video' | 'canvas' | 'embed';
   src: string;
   srcsetCandidates?: string[];
   poster?: string;
@@ -337,6 +346,10 @@ export interface MediaInventoryItem {
   duration?: number | null;
   muted?: boolean;
   loop?: boolean;
+  autoplay?: boolean;
+  playsInline?: boolean;
+  preload?: string;
+  sources?: string[];
 }
 
 export interface VisionAnalysis {
