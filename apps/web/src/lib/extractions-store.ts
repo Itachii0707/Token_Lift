@@ -609,7 +609,7 @@ export async function runDirectExtraction(
     const release = await acquireBrowserSlot();
     let retryInSafeMode = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    // Split the overall budget: a first (rich) attempt gets ~55% so the
+    // Split the overall budget: a first (rich) attempt gets ~45% so the
     // automatic Safe-Mode retry still finishes — and syncs a terminal record —
     // before the serverless function cap kills the instance mid-flight.
     // (overallDeadline is computed at function entry above.)
@@ -618,7 +618,7 @@ export async function runDirectExtraction(
       const remainingMs = Math.max(5_000, overallDeadline - Date.now());
       const attemptTimeoutMs = options?.forceSafeMode
         ? remainingMs
-        : Math.min(remainingMs, Math.max(10_000, Math.floor(DIRECT_JOB_TIMEOUT_MS * 0.55)));
+        : Math.min(remainingMs, Math.max(10_000, Math.floor(DIRECT_JOB_TIMEOUT_MS * 0.45)));
       const timeoutPromise = new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new Error('Extraction timed out before the website finished rendering.')),

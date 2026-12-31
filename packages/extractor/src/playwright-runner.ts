@@ -1522,10 +1522,10 @@ export async function captureInteractionDeltas(
       const ms = d.endsWith('ms') ? parseFloat(d) : parseFloat(d) * 1000;
       return Number.isFinite(ms) ? Math.max(acc, ms) : acc;
     }, 0);
-    return Math.min(800, Math.max(60, Math.ceil(max) + 50));
+    return Math.min(450, Math.max(60, Math.ceil(max) + 50));
   };
 
-  for (const target of targets.slice(0, 8)) {
+  for (const target of targets.slice(0, 6)) {
     if (page.isClosed()) break;
     const locator = page.locator(target.selector).first();
     try {
@@ -1649,7 +1649,7 @@ export async function captureComponentStateMatrix(
     }
   };
 
-  for (const target of targets.slice(0, 6)) {
+  for (const target of targets.slice(0, 4)) {
     if (page.isClosed()) break;
     const locator = page.locator(target.selector).first();
     try {
@@ -1660,7 +1660,7 @@ export async function captureComponentStateMatrix(
       await resolvePair(locator, 'default');
 
       await hoverLocator(page, locator);
-      await page.waitForTimeout(220);
+      await page.waitForTimeout(180);
       const hoverProps = await readElementProps(locator, STATE_PROPS);
       await resolvePair(locator, 'hover');
 
