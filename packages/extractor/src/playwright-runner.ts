@@ -29,6 +29,8 @@ import type {
   BrowserExtractionOptions,
   ComputedAnimationToken,
   FormStateToken,
+  GsapsTweenSpec,
+  SectionCopyEntry,
   MediaInventoryItem,
   KeyframeToken,
   MotionAuditSummary,
@@ -112,6 +114,7 @@ export interface BrowserCaptureOutput {
   textMotion?: TextMotionSpec[];
   componentAnimations?: ComponentMotionBinding[];
   computedAnimations?: ComputedAnimationToken[];
+  gsapTweens?: GsapsTweenSpec[];
   formElements?: FormStateToken[];
   mediaInventory?: MediaInventoryItem[];
   framesScanned?: number;
@@ -124,6 +127,7 @@ export interface BrowserCaptureOutput {
   darkModeColors?: ReturnType<typeof clusterColors>;
   components: ComponentBlueprint[];
   componentStateMatrix?: ComponentStateMatrixEntry[];
+  sectionCopy?: SectionCopyEntry[];
   componentLibrary?: ComponentLibrary[];
   icons: SvgIcon[];
   images: ImageMetric[];
@@ -176,6 +180,7 @@ interface DomEvaluationPayload {
   componentAnimations: ComponentMotionBinding[];
   computedAnimations: ComputedAnimationToken[];
   waapiKeyframes: KeyframeToken[];
+  gsapTweens: GsapsTweenSpec[];
   formElements: FormStateToken[];
   mediaInventory: MediaInventoryItem[];
   framesScanned: number;
@@ -1050,6 +1055,13 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       else if (cs.display.includes('grid') && el.children.length >= 2) kind = 'feature-grid';
       else if (tag === 'article' || /card/i.test(el.className)) kind = 'card';
 
+      const headingEl = el.querySelector('h1, h2, h3, h4');
+      const headingText = headingEl
+        ? (headingEl.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 90) || undefined
+        : undefined;
+      const copyText =
+        (((el as HTMLElement).innerText ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 420) ||
+          undefined);
       sections.push({
         kind,
         tag,
@@ -1065,6 +1077,8 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
         gapPx: cs.gap === 'normal' ? '0px' : cs.gap,
         backgroundHex: cs.backgroundColor,
         borderRadius: cs.borderRadius,
+        headingText,
+        copyText,
       });
     });
 
@@ -1385,6 +1399,62 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       }
     }
 
+    // GSAP tween specs from the live global timeline (best-effort: many sites
+    // bundle GSAP module-scoped, in which case this yields nothing and the
+    // declared/WAAPI captures above still cover the observable motion).
+    const gsapTweens: GsapsTweenSpec[] = [];
+    try {
+      const g = (window as unknown as { gsap?: { globalTimeline?: { getChildren?: () => unknown[] } } }).gsap;
+      const timeline = g?.globalTimeline;
+      if (timeline?.getChildren) {
+        const META_KEYS = new Set([
+          'duration', 'delay', 'ease', 'onComplete', 'onUpdate', 'onStart', 'onRepeat',
+          'repeat', 'yoyo', 'stagger', 'scrollTrigger', 'overwrite', 'paused',
+          'immediateRender', 'defaults', 'id', 'clearProps',
+        ]);
+        const walk = (tl: { getChildren?: () => unknown[] }, depth: number): void => {
+          if (depth > 4 || gsapTweens.length >= 12) return;
+          for (const child of tl.getChildren?.() ?? []) {
+            try {
+              const c = child as {
+                targets?: () => unknown[];
+                vars?: Record<string, unknown>;
+                duration?: unknown;
+                getChildren?: () => unknown[];
+              };
+              const rawTargets = typeof c.targets === 'function' ? c.targets() : undefined;
+              if (Array.isArray(rawTargets) && rawTargets.length > 0 && c.vars) {
+                const props: Record<string, string> = {};
+                for (const [k, v] of Object.entries(c.vars)) {
+                  if (META_KEYS.has(k)) continue;
+                  if (typeof v === 'string' || typeof v === 'number') props[k] = String(v);
+                  if (Object.keys(props).length >= 6) break;
+                }
+                const durRaw = typeof c.duration === 'function' ? (c.duration as () => unknown)() : c.duration;
+                const trigger = (c.vars as { scrollTrigger?: { start?: unknown; end?: unknown } }).scrollTrigger;
+                gsapTweens.push({
+                  targets: rawTargets.slice(0, 3).map((t) => (t instanceof Element ? selectorHint(t) : String(t))),
+                  durationMs: Math.round((typeof durRaw === 'number' ? durRaw : 0) * 1000),
+                  delayMs: Math.round(((c.vars.delay as number) ?? 0) * 1000) || undefined,
+                  ease: String(c.vars.ease ?? ''),
+                  props,
+                  triggerStart: trigger?.start != null ? String(trigger.start) : undefined,
+                  triggerEnd: trigger?.end != null ? String(trigger.end) : undefined,
+                });
+              } else if (typeof c.getChildren === 'function') {
+                walk(c as { getChildren?: () => unknown[] }, depth + 1);
+              }
+            } catch {
+              // Skip malformed tween entries
+            }
+          }
+        };
+        walk(timeline, 0);
+      }
+    } catch {
+      // No GSAP global timeline reachable — declared/WAAPI captures still apply.
+    }
+
     // Animation & 3D library detection
     const detectedLibraries: string[] = [];
     const win = window as unknown as Record<string, unknown>;
@@ -1433,6 +1503,7 @@ export async function evaluateDomTokens(page: Page): Promise<DomEvaluationPayloa
       componentAnimations,
       computedAnimations: Array.from(computedAnimations.values()),
       waapiKeyframes,
+      gsapTweens,
       formElements,
       mediaInventory,
       framesScanned,
@@ -1453,6 +1524,31 @@ async function readElementProps(
     for (const p of list) out[p] = cs[p] ?? '';
     return out;
   }, props);
+}
+
+/** Computed styles of the target's first descendants — JS hover handlers often animate children, not the target itself. */
+async function readDescendantProps(
+  locator: TargetLocator,
+  props: string[]
+): Promise<Array<{ hint: string; props: Record<string, string> }>> {
+  return locator
+    .evaluate((root, list) => {
+      const hintOf = (el: Element): string => {
+        const id = el.id ? `#${el.id}` : '';
+        const cls =
+          typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/)[0]}` : '';
+        return `${el.tagName.toLowerCase()}${id}${cls}`;
+      };
+      return Array.from(root.querySelectorAll('*'))
+        .slice(0, 12)
+        .map((el) => {
+          const cs = getComputedStyle(el) as unknown as Record<string, string>;
+          const out: Record<string, string> = {};
+          for (const p of list) out[p] = cs[p] ?? '';
+          return { hint: hintOf(el), props: out };
+        });
+    }, props)
+    .catch(() => []);
 }
 
 function diffElementProps(
@@ -1535,6 +1631,7 @@ export async function captureInteractionDeltas(
       await page.mouse.move(0, 0);
       await page.waitForTimeout(40);
       const rest = await readElementProps(locator, propsToCompare);
+      const childBefore = await readDescendantProps(locator, propsToCompare);
       await hoverLocator(page, locator);
       await page.waitForTimeout(waitMs);
       let hoverProps = await readElementProps(locator, propsToCompare);
@@ -1548,6 +1645,17 @@ export async function captureInteractionDeltas(
         hoverProps = await readElementProps(locator, propsToCompare);
         hoverChanges = diffElementProps(rest, hoverProps, propsToCompare);
       }
+      // JS-driven hovers often animate descendants (labels/icons inside the
+      // target) rather than the target element itself.
+      const childAfter = await readDescendantProps(locator, propsToCompare);
+      const childChanges = childBefore.flatMap((entry) => {
+        const after = childAfter.find((a) => a.hint === entry.hint);
+        if (!after) return [];
+        return propsToCompare
+          .filter((p) => after.props[p] && after.props[p] !== entry.props[p])
+          .map((p) => ({ property: `${entry.hint} ${p}`, before: entry.props[p], after: after.props[p] }));
+      });
+      hoverChanges.push(...childChanges.slice(0, Math.max(0, 8 - hoverChanges.length)));
       if (hoverChanges.length > 0) {
         deltas.push({
           elementType: target.elementType,
@@ -3049,6 +3157,7 @@ async function runPlaywrightCaptureAttempt(
       textMotion: desktopEval.textMotion,
       componentAnimations: desktopEval.componentAnimations,
       computedAnimations: desktopEval.computedAnimations,
+      gsapTweens: desktopEval.gsapTweens,
       formElements: desktopEval.formElements,
       mediaInventory: desktopEval.mediaInventory,
       framesScanned: desktopEval.framesScanned,
@@ -3060,6 +3169,10 @@ async function runPlaywrightCaptureAttempt(
       cssStats,
       components: blueprints,
       componentStateMatrix: stateMatrixResult.matrix,
+      sectionCopy: desktopEval.sections
+        .filter((s): s is DomSectionSnapshot & { copyText: string } => Boolean(s.copyText))
+        .slice(0, 12)
+        .map((s) => ({ kind: s.kind, heading: s.headingText, text: s.copyText, sourcePage: primaryUrl })),
       componentLibrary,
       icons,
       images,

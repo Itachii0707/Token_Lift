@@ -143,6 +143,39 @@ export function generateDesignSystemMarkdown(tokens: TokensPayload): string {
         '\n'
       : '';
 
+  const gsapSection =
+    tokens.motion.gsapTweens && tokens.motion.gsapTweens.length > 0
+      ? `\n### GSAP Tweens (live global timeline)\n` +
+        tokens.motion.gsapTweens
+          .map(
+            (t) =>
+              '- targets `' +
+              t.targets.join(', ') +
+              '` — `' +
+              t.durationMs +
+              'ms`, ease `' +
+              (t.ease || '—') +
+              '`' +
+              (t.delayMs ? `, delay \`${t.delayMs}ms\`` : '') +
+              (t.triggerStart ? `, ScrollTrigger start \`${t.triggerStart}\`` : '') +
+              (Object.keys(t.props).length > 0
+                ? `, props ${Object.entries(t.props).map(([k, v]) => `\`${k}: ${v}\``).join(', ')}`
+                : '')
+          )
+          .join('\n') +
+        '\n'
+      : '';
+
+  const sectionCopySection =
+    tokens.sectionCopy && tokens.sectionCopy.length > 0
+      ? `\n### Section Copy (verbatim captured text)\n` +
+        tokens.sectionCopy
+          .slice(0, 10)
+          .map((s) => `- **${s.heading ?? s.kind}** — ${s.text.slice(0, 240)}`)
+          .join('\n') +
+        '\n'
+      : '';
+
   const mediaSection = (() => {
     const videos = (tokens.mediaInventory ?? []).filter((m) => m.kind === 'video');
     const canvases = (tokens.mediaInventory ?? []).filter((m) => m.kind === 'canvas');
@@ -394,7 +427,7 @@ ${tokens.synthesis.typographyRules.map((r) => `- ${r}`).join('\n')}
 
 **Easings:** ${tokens.motion.easings.map((e) => `\`${e.value}\``).join(', ') || '`cubic-bezier(0.2, 0.8, 0.2, 1)`'}
 **Durations:** ${tokens.motion.durations.map((d) => `\`${d.value}\``).join(', ') || '`180ms`'}
-${motionLibsLine}${motionAuditLine}${barsSection}${componentAnimationsSection}
+${motionLibsLine}${motionAuditLine}${barsSection}${componentAnimationsSection}${gsapSection}
 ### Interactive State Deltas (\`:hover\`, \`:focus\`, \`:active\`)
 ${interactionSection}
 ${keyframesSection}${computedAnimationsSection}${scrollSamplesSection}${mediaSection}
@@ -404,7 +437,7 @@ ${tokens.synthesis.motionGuidelines.map((g) => `- ${g}`).join('\n')}
 
 ## 8. Component Blueprints & Page Section Architecture
 
-${componentsSection}
+${componentsSection}${sectionCopySection}
 
 ## 9. AI 1-to-1 Rebuild Directive (For Antigravity / Coding Agents)
 

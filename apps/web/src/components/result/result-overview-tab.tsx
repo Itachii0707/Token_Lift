@@ -860,6 +860,7 @@ export function ResultOverviewTab({
           )}
 
           {((tokens.motion.componentAnimations && tokens.motion.componentAnimations.length > 0) ||
+            (tokens.motion.gsapTweens && tokens.motion.gsapTweens.length > 0) ||
             (tokens.motion.detectedLibraries && tokens.motion.detectedLibraries.length > 0)) && (
             <Card className="p-6 space-y-4 min-w-0 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -914,6 +915,30 @@ export function ResultOverviewTab({
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {tokens.motion.gsapTweens && tokens.motion.gsapTweens.length > 0 && (
+                <div className="space-y-2 text-xs font-mono border-t border-border pt-4">
+                  <p className="text-accent uppercase tracking-wider">GSAP Tweens (live timeline)</p>
+                  {tokens.motion.gsapTweens.slice(0, 6).map((t, idx) => (
+                    <div
+                      key={idx}
+                      className="flex flex-col gap-0.5 border-b border-border/60 last:border-0 pb-2 last:pb-0"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-foreground truncate">{t.targets.join(', ')}</span>
+                        <span className="text-muted-foreground tabular-nums shrink-0">
+                          {t.durationMs}ms{t.ease ? ` · ${t.ease}` : ''}
+                        </span>
+                      </div>
+                      <p className="text-muted-foreground truncate">
+                        {Object.entries(t.props)
+                          .map(([k, v]) => `${k}: ${v}`)
+                          .join(' · ') || '—'}
+                        {t.triggerStart ? ` · ScrollTrigger ${t.triggerStart}` : ''}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               )}
             </Card>

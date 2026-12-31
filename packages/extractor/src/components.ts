@@ -112,6 +112,8 @@ export interface DomSectionSnapshot {
   backgroundHex?: string;
   borderRadius?: string;
   sourcePage?: string;
+  headingText?: string;
+  copyText?: string;
 }
 
 /**

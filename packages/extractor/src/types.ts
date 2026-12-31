@@ -203,6 +203,25 @@ export interface TextMotionSpec {
   animationName?: string;
 }
 
+/** One GSAP tween spec read from the live global timeline (best-effort). */
+export interface GsapsTweenSpec {
+  targets: string[];
+  durationMs: number;
+  delayMs?: number;
+  ease: string;
+  props: Record<string, string>;
+  triggerStart?: string;
+  triggerEnd?: string;
+}
+
+/** Verbatim copy captured from a page section, for faithful rebuilds. */
+export interface SectionCopyEntry {
+  kind: ComponentBlueprint['kind'];
+  heading?: string;
+  text: string;
+  sourcePage?: string;
+}
+
 export interface ComponentMotionBinding {
   componentKind: string;
   animationName: string;
@@ -537,11 +556,13 @@ export interface TokensPayload {
     textMotion?: TextMotionSpec[];
     componentAnimations?: ComponentMotionBinding[];
     computedAnimations?: ComputedAnimationToken[];
+    gsapTweens?: GsapsTweenSpec[];
     detectedLibraries?: string[];
     motionAudit?: MotionAuditSummary;
   };
   components: ComponentBlueprint[];
   componentStateMatrix?: ComponentStateMatrixEntry[];
+  sectionCopy?: SectionCopyEntry[];
   componentLibrary?: ComponentLibrary[];
   pageSpecs?: PageSpec[];
   responsiveMap?: ResponsiveMap;

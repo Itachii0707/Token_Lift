@@ -415,4 +415,51 @@ describe.skipIf(!HAS_BROWSER)('Playwright DOM, CSS & interaction integration', (
     expect(pulse!.iterations).toBe('2');
     await page.close();
   });
+
+  it('captures declared bindings, WAAPI keyframes, GSAP tweens, section copy, and descendant hover deltas', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.setContent(
+      `<!doctype html><html><head><style>
+        body { background: #ffffff; color: #111111; font-family: Georgia, serif; }
+        .cta { transition: background-color 150ms ease; background-color: rgb(242, 88, 32); color: #ffffff; padding: 12px 24px; }
+        .cta:hover { background-color: rgb(19, 14, 11); }
+        .cta:hover .label { color: rgb(255, 0, 0); }
+        @keyframes marquee { to { transform: translateX(-50%); } }
+        .marquee { animation: marquee 3s linear infinite; width: 200px; height: 20px; }
+      </style></head><body>
+        <section class="hero"><h2>Hero Heading</h2><p>Hero body copy for fidelity.</p>
+          <button class="cta"><span class="label">Get started</span></button>
+        </section>
+        <div class="marquee"></div>
+        <script>
+          window.__tweenTarget = document.querySelector('.cta');
+          window.gsap = { globalTimeline: { getChildren: () => [Object.assign(
+            { targets: () => [window.__tweenTarget], vars: { x: 120, opacity: 0.4, ease: 'power2.out', duration: 0.6, delay: 0.1, scrollTrigger: { start: 'top 80%', end: 'bottom top' } } },
+            { duration: () => 0.6 }
+          )] } };
+        </script>
+      </body></html>`,
+      { waitUntil: 'load' }
+    );
+    await page.waitForTimeout(150);
+    const dom = await evaluateDomTokens(page);
+
+    const hero = dom.sections.find((s) => s.copyText?.includes('Hero body copy'));
+    expect(hero).toBeTruthy();
+    expect(hero!.headingText).toContain('Hero Heading');
+
+    expect(dom.componentAnimations.some((a) => a.engine === 'css-transition')).toBe(true);
+    expect(dom.waapiKeyframes.some((k) => k.name === 'marquee')).toBe(true);
+
+    expect(dom.gsapTweens.length).toBeGreaterThanOrEqual(1);
+    expect(dom.gsapTweens[0].durationMs).toBe(600);
+    expect(dom.gsapTweens[0].ease).toBe('power2.out');
+    expect(dom.gsapTweens[0].props.x).toBe('120');
+    expect(dom.gsapTweens[0].triggerStart).toContain('top 80%');
+
+    const deltas = await captureInteractionDeltas(page, dom.interactiveTargets);
+    expect(deltas.some((d) => d.changes.some((c) => c.property === 'backgroundColor'))).toBe(true);
+    expect(deltas.some((d) => d.changes.some((c) => c.property.includes('span')))).toBe(true);
+    await page.close();
+  });
 });
