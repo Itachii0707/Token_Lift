@@ -717,7 +717,10 @@ export async function runDirectExtraction(
       if (!options?.forceSafeMode && retryable) {
         // One automatic Safe Mode retry (images/WebGL off, shorter hydration
         // budgets) before surfacing failure — heavy animation-rich pages
-        // regularly exceed rich-mode budgets on serverless instances.
+        // regularly exceed rich-mode budgets on serverless instances. Abort
+        // the abandoned first attempt so its browser work stops competing
+        // with the retry for the remaining budget.
+        abortController.abort(err instanceof Error ? err : undefined);
         retryInSafeMode = true;
         console.warn(`[DirectExtraction] Retrying in Safe Mode for ${url}:`, rawMsg);
       } else {
