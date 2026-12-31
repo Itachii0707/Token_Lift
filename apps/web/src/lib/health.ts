@@ -49,9 +49,7 @@ export function detectPlaywrightBrowsers(env: NodeJS.ProcessEnv = process.env): 
       path.join(process.cwd(), 'node_modules', '@sparticuz', 'chromium', 'bin', 'chromium.br'),
       path.join(process.cwd(), '..', '..', 'node_modules', '@sparticuz', 'chromium', 'bin', 'chromium.br')
     );
-    const found = candidates.some((candidate) => fs.existsSync(candidate));
-    console.error('[health-debug] sparticuz candidates:', JSON.stringify({ cwd: process.cwd(), candidates, found }));
-    return found;
+    return candidates.some((candidate) => fs.existsSync(candidate));
   }
   try {
     const candidates: string[] = [];
