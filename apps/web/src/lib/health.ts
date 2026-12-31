@@ -1,8 +1,9 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { isSqliteActive } from './sqlite-store';
-import { isRedisConfigured, pingRedis } from './queue';
+import { isRateLimitRedisConfigured, isRedisConfigured, pingRateLimitRedis, pingRedis } from './queue';
 import { resolveLlmMode, type LlmMode } from './runtime-config';
 
 export type QueueMode = 'bullmq-redis' | 'redis-unreachable-fallback-direct' | 'in-process-direct';
@@ -21,12 +22,23 @@ export interface HealthSnapshot {
   checks: {
     storage: { ready: boolean; sqlite: boolean; supabase: boolean };
     queue: { configured: boolean; ready: boolean };
+    rateLimit: { configured: boolean; ready: boolean };
     browser: { ready: boolean };
   };
   warnings: string[];
 }
 
 export function detectPlaywrightBrowsers(env: NodeJS.ProcessEnv = process.env): boolean {
+  // Serverless deployments bundle Chromium via @sparticuz/chromium instead of
+  // a Playwright browser cache — report readiness from its traced binary.
+  if (env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME) {
+    try {
+      const pkg = createRequire(import.meta.url).resolve('@sparticuz/chromium/package.json');
+      return fs.existsSync(path.join(path.dirname(pkg), 'bin', 'chromium.br'));
+    } catch {
+      return false;
+    }
+  }
   try {
     const candidates: string[] = [];
     if (env.PLAYWRIGHT_BROWSERS_PATH) candidates.push(env.PLAYWRIGHT_BROWSERS_PATH);
@@ -44,6 +56,8 @@ export function buildHealthSnapshot(input: {
   hasSupabase?: boolean;
   redisConfigured?: boolean;
   redisReady?: boolean;
+  rateLimitConfigured?: boolean;
+  rateLimitReady?: boolean;
   playwrightReady?: boolean;
   cachedExtractionsCount?: number;
   uptimeSec?: number;
@@ -58,6 +72,8 @@ export function buildHealthSnapshot(input: {
   );
   const redisConfigured = input.redisConfigured ?? isRedisConfigured();
   const redisReady = Boolean(input.redisReady) && redisConfigured;
+  const rateLimitConfigured = input.rateLimitConfigured ?? isRateLimitRedisConfigured();
+  const rateLimitReady = Boolean(input.rateLimitReady) && rateLimitConfigured;
   const playwrightReady = input.playwrightReady ?? detectPlaywrightBrowsers(env);
   // SQLite under os.tmpdir() on Vercel is per-instance and lost on cold start: it must
   // not count as durable storage readiness. Hosted deploys need Supabase/Postgres.
@@ -75,6 +91,9 @@ export function buildHealthSnapshot(input: {
   } else if (!storageReady) warnings.push('No durable storage backend is ready; using in-process JSON cache.');
   if (redisConfigured && !redisReady) {
     warnings.push('Redis is configured but unreachable; falling back to in-process direct extraction.');
+  }
+  if (rateLimitConfigured && !rateLimitReady && env.RATE_LIMIT_REDIS_URL?.trim()) {
+    warnings.push('Rate-limit Redis is configured but unreachable; falling back to in-memory quotas.');
   }
   if (!playwrightReady) {
     warnings.push('Playwright browser cache not found; live browser extraction may fail until installed.');
@@ -94,6 +113,7 @@ export function buildHealthSnapshot(input: {
     checks: {
       storage: { ready: storageReady, sqlite: sqliteReady, supabase: hasSupabase },
       queue: { configured: redisConfigured, ready: redisReady },
+      rateLimit: { configured: rateLimitConfigured, ready: rateLimitReady },
       browser: { ready: playwrightReady },
     },
     warnings,
@@ -103,9 +123,13 @@ export function buildHealthSnapshot(input: {
 export async function collectHealthSnapshot(now?: Date): Promise<HealthSnapshot> {
   const redisConfigured = isRedisConfigured();
   const redisReady = redisConfigured ? await pingRedis() : false;
+  const rateLimitConfigured = isRateLimitRedisConfigured();
+  const rateLimitReady = rateLimitConfigured ? await pingRateLimitRedis() : false;
   return buildHealthSnapshot({
     redisConfigured,
     redisReady,
+    rateLimitConfigured,
+    rateLimitReady,
     now,
   });
 }

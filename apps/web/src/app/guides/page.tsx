@@ -17,13 +17,12 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     url: '/guides',
     type: 'website',
-    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: TITLE }],
+    // Images come from this segment's opengraph-image.tsx file convention.
   },
   twitter: {
     card: 'summary_large_image',
     title: TITLE,
     description: DESCRIPTION,
-    images: ['/opengraph-image'],
   },
 };
 

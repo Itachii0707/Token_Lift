@@ -56,6 +56,32 @@ describe('rate limiter configuration handling', () => {
     expect(isRedisConfigured()).toBe(true);
   });
 
+  it('ignores a dedicated loopback RATE_LIMIT_REDIS_URL on Vercel (memory quota applies)', async () => {
+    vi.stubEnv('STRICT_RATE_LIMIT', 'true');
+    vi.stubEnv('REDIS_URL', '');
+    vi.stubEnv('RATE_LIMIT_REDIS_URL', 'redis://127.0.0.1:6399');
+    vi.stubEnv('VERCEL', '1');
+    const { checkRateLimit, isRateLimitRedisConfigured } = await import('@/lib/queue');
+    expect(isRateLimitRedisConfigured()).toBe(false);
+    await expect(checkRateLimit('user-d', 'extract', 2, 3600)).resolves.toMatchObject({
+      allowed: true,
+    });
+  });
+
+  it('fails closed via a dedicated RATE_LIMIT_REDIS_URL when no queue Redis is configured', async () => {
+    vi.stubEnv('STRICT_RATE_LIMIT', 'true');
+    vi.stubEnv('REDIS_URL', '');
+    vi.stubEnv('RATE_LIMIT_REDIS_URL', 'redis://127.0.0.1:6399');
+    vi.stubEnv('VERCEL', '');
+    const { checkRateLimit, isRateLimitRedisConfigured } = await import('@/lib/queue');
+    expect(isRateLimitRedisConfigured()).toBe(true);
+    await expect(checkRateLimit('user-e', 'extract', 2, 3600)).resolves.toMatchObject({
+      allowed: false,
+      remaining: 0,
+      reason: 'strict-redis-unreachable',
+    });
+  });
+
   it('fails closed with a distinct reason when configured Redis is unreachable in strict mode', async () => {
     vi.stubEnv('STRICT_RATE_LIMIT', 'true');
     vi.stubEnv('REDIS_URL', 'redis://127.0.0.1:6399');

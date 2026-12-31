@@ -13,6 +13,20 @@ declare global {
 }
 const activeSse = (globalThis.__tokenlift_sse_connections ??= new Map<string, number>());
 
+/** Approximate pipeline progress from the persisted step label (DB rows carry no progress column). */
+function progressForStep(step: string | null | undefined): number {
+  const s = (step ?? '').toLowerCase();
+  if (s.includes('validat')) return 10;
+  if (s.includes('launch')) return 20;
+  if (s.includes('loading') || s.includes('hydrat')) return 34;
+  if (s.includes('scroll')) return 38;
+  if (s.includes('extracting computed')) return 54;
+  if (s.includes('mobile') || s.includes('responsive')) return 76;
+  if (s.includes('synthes')) return 88;
+  if (s.includes('generating') || s.includes('markdown')) return 96;
+  return 45;
+}
+
 function acquireSseSlot(clientKey: string): (() => void) | null {
   const current = activeSse.get(clientKey) ?? 0;
   if (current >= MAX_CONCURRENT_SSE_PER_CLIENT) return null;
@@ -225,7 +239,7 @@ export async function GET(
           extractionId: id,
           status: latest.status,
           step: latest.step,
-          progress: latest.status === 'done' || latest.status === 'failed' ? 100 : 10,
+          progress: latest.status === 'done' || latest.status === 'failed' ? 100 : progressForStep(latest.step),
           error: latest.error ?? undefined,
         });
 
@@ -248,7 +262,8 @@ export async function GET(
             extractionId: id,
             status: pollData.status,
             step: pollData.step,
-            progress: pollData.status === 'done' || pollData.status === 'failed' ? 100 : 45,
+            progress:
+              pollData.status === 'done' || pollData.status === 'failed' ? 100 : progressForStep(pollData.step),
             error: pollData.error ?? undefined,
           });
 

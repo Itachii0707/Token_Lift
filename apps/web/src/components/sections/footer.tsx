@@ -22,6 +22,7 @@ const FOOTER_LINKS = [
       { label: 'WCAG Contrast Audit', href: '/website-wcag-contrast-audit' },
       { label: 'Design Drift in CI', href: '/design-drift-detection' },
       { label: 'Guides', href: '/guides' },
+      { label: 'Example Specs', href: '/examples' },
       { label: 'Linear Example', href: '/s/preset-linear' },
       { label: 'Stripe Example', href: '/s/preset-stripe' },
       { label: 'Apple Example', href: '/s/preset-apple' },

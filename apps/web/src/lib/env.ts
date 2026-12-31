@@ -9,6 +9,7 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
   DATABASE_URL: z.string().optional(),
   REDIS_URL: z.string().optional(),
+  RATE_LIMIT_REDIS_URL: z.string().optional(),
   STRICT_RATE_LIMIT: z.enum(['true', 'false', '1', '0']).optional(),
   TOKENLIFT_DATA_DIR: z.string().optional(),
   SENTRY_DSN: z.string().optional(),
@@ -50,6 +51,9 @@ export function validateWebEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvVali
 
   if (env.REDIS_URL && !/^rediss?:\/\//i.test(env.REDIS_URL)) {
     errors.push('REDIS_URL must start with redis:// or rediss://');
+  }
+  if (env.RATE_LIMIT_REDIS_URL && !/^rediss?:\/\//i.test(env.RATE_LIMIT_REDIS_URL)) {
+    errors.push('RATE_LIMIT_REDIS_URL must start with redis:// or rediss://');
   }
 
   if (isProd) {

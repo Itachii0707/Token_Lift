@@ -102,13 +102,12 @@ export function guideMetadata(guide: GuideContent) {
       description: guide.description,
       url: `/${guide.slug}`,
       type: 'website' as const,
-      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: guide.title }],
+      // Images come from the segment opengraph-image.tsx file convention.
     },
     twitter: {
       card: 'summary_large_image' as const,
       title: guide.title,
       description: guide.description,
-      images: ['/opengraph-image'],
     },
   };
 }

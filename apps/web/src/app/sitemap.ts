@@ -7,6 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${SITE_ORIGIN}/` },
     ...SEO_PAGE_SLUGS.map((slug) => ({ url: `${SITE_ORIGIN}/${slug}` })),
+    { url: `${SITE_ORIGIN}/examples` },
     { url: `${SITE_ORIGIN}/guides` },
     ...GUIDE_SLUGS.map((slug) => ({ url: `${SITE_ORIGIN}/${slug}` })),
     // Programmatic long-tail examples: "{Site} design tokens / palette / typography".

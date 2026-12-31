@@ -4,6 +4,13 @@ import IORedis from 'ioredis';
 import { parsePositiveInt } from './runtime-config';
 
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
+/**
+ * Optional dedicated Redis for rate limiting only (e.g. Upstash free tier),
+ * decoupled from the BullMQ queue Redis above: when set, quotas are enforced
+ * cross-instance without requiring a worker to consume queue jobs. Falls back
+ * to REDIS_URL when unset.
+ */
+const RATE_LIMIT_REDIS_URL = process.env.RATE_LIMIT_REDIS_URL || '';
 const RATE_LIMIT_MAX_PER_HOUR = parsePositiveInt(process.env.RATE_LIMIT_MAX_PER_HOUR, 20, {
   min: 1,
   max: 10_000,
@@ -30,13 +37,16 @@ return 0
 const memoryBuckets = new Map<string, { count: number; expiresAt: number }>();
 
 let sharedRedis: IORedis | null = null;
+let sharedRateLimitRedis: IORedis | null = null;
 let sharedQueue: Queue | null = null;
 let redisAvailable: boolean | null = null;
+let rateRedisAvailable: boolean | null = null;
 let lastRedisFailureAt = 0;
+let lastRateFailureAt = 0;
 const REDIS_RETRY_COOLDOWN_MS = 5_000;
 
-function createFastRedis(): IORedis {
-  const client = new IORedis(REDIS_URL, {
+function createFastRedis(url: string = REDIS_URL, onError?: () => void): IORedis {
+  const client = new IORedis(url, {
     maxRetriesPerRequest: 1,
     connectTimeout: 2500,
     lazyConnect: true,
@@ -45,8 +55,12 @@ function createFastRedis(): IORedis {
   });
   // Prevent unhandled error event crashes
   client.on('error', () => {
-    redisAvailable = false;
-    lastRedisFailureAt = Date.now();
+    if (onError) {
+      onError();
+    } else {
+      redisAvailable = false;
+      lastRedisFailureAt = Date.now();
+    }
   });
   return client;
 }
@@ -59,8 +73,15 @@ export function getRedisConnection(): IORedis {
   return sharedRedis;
 }
 
-async function ensureRedisReady(timeoutMs = 2500): Promise<IORedis> {
-  const redis = getRedisConnection();
+async function ensureReadyFor(
+  getClient: () => IORedis,
+  setClient: (client: IORedis) => void,
+  url: string,
+  onError: () => void,
+  onRecreate?: () => void,
+  timeoutMs = 2500
+): Promise<IORedis> {
+  const redis = getClient();
   if (redis.status === 'ready') return redis;
   if (redis.status === 'wait') {
     await Promise.race([
@@ -92,15 +113,72 @@ async function ensureRedisReady(timeoutMs = 2500): Promise<IORedis> {
     return redis;
   }
   // If closed/reconnecting, recreate a fresh client
-  sharedRedis = createFastRedis();
-  sharedQueue = null;
+  const fresh = createFastRedis(url, onError);
+  setClient(fresh);
+  onRecreate?.();
   await Promise.race([
-    sharedRedis.connect(),
+    fresh.connect(),
     new Promise<never>((_, reject) =>
       setTimeout(() => reject(new Error('Redis connect timeout')), timeoutMs)
     ),
   ]);
-  return sharedRedis;
+  return fresh;
+}
+
+function markQueueRedisFailure(): void {
+  redisAvailable = false;
+  lastRedisFailureAt = Date.now();
+}
+
+function markRateRedisFailure(): void {
+  rateRedisAvailable = false;
+  lastRateFailureAt = Date.now();
+  if (!isDedicatedRateLimitRedis()) markQueueRedisFailure();
+}
+
+async function ensureRedisReady(timeoutMs = 2500): Promise<IORedis> {
+  return ensureReadyFor(
+    getRedisConnection,
+    (client) => {
+      sharedRedis = client;
+    },
+    REDIS_URL,
+    markQueueRedisFailure,
+    () => {
+      sharedQueue = null;
+    },
+    timeoutMs
+  );
+}
+
+function isDedicatedRateLimitRedis(): boolean {
+  return isConfiguredRedisUrl(RATE_LIMIT_REDIS_URL);
+}
+
+export function getRateLimitRedis(): IORedis {
+  if (!isDedicatedRateLimitRedis()) return getRedisConnection();
+  if (!sharedRateLimitRedis || sharedRateLimitRedis.status === 'end') {
+    sharedRateLimitRedis = createFastRedis(RATE_LIMIT_REDIS_URL, markRateRedisFailure);
+  }
+  return sharedRateLimitRedis;
+}
+
+async function ensureRateLimitReady(timeoutMs = 2500): Promise<IORedis> {
+  return ensureReadyFor(
+    getRateLimitRedis,
+    (client) => {
+      if (isDedicatedRateLimitRedis()) {
+        sharedRateLimitRedis = client;
+      } else {
+        sharedRedis = client;
+        sharedQueue = null;
+      }
+    },
+    isDedicatedRateLimitRedis() ? RATE_LIMIT_REDIS_URL : REDIS_URL,
+    markRateRedisFailure,
+    undefined,
+    timeoutMs
+  );
 }
 
 function isWithinFailureCooldown(): boolean {
@@ -111,24 +189,39 @@ export function createRedisSubscriber(): IORedis {
   return createFastRedis();
 }
 
-function isLoopbackRedisUrl(): boolean {
+function isLoopbackRedisUrl(rawUrl?: string): boolean {
   try {
-    const hostname = new URL(process.env.REDIS_URL || '').hostname.toLowerCase();
+    const hostname = new URL(rawUrl ?? process.env.REDIS_URL ?? '').hostname.toLowerCase();
     return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
   } catch {
     return false;
   }
 }
 
-export function isRedisConfigured(): boolean {
-  if (!process.env.REDIS_URL?.trim()) return false;
+function isConfiguredRedisUrl(rawUrl: string | undefined): boolean {
+  if (!rawUrl?.trim()) return false;
   // A loopback Redis URL can never be reached from Vercel/serverless hosting —
   // copying .env.example's redis://localhost:6379 into Vercel env vars is a
   // common misconfiguration. Treat it as unconfigured there so health reports
   // the real in-process mode and limits use per-instance counters instead of
   // failing every request.
-  if (process.env.VERCEL && isLoopbackRedisUrl()) return false;
+  if (process.env.VERCEL && isLoopbackRedisUrl(rawUrl)) return false;
   return true;
+}
+
+export function isRedisConfigured(): boolean {
+  return isConfiguredRedisUrl(process.env.REDIS_URL);
+}
+
+/** Rate limiting uses the dedicated RATE_LIMIT_REDIS_URL when set, else the queue Redis. */
+export function isRateLimitRedisConfigured(): boolean {
+  return isConfiguredRedisUrl(RATE_LIMIT_REDIS_URL) || isRedisConfigured();
+}
+
+function isRateLimitWithinCooldown(): boolean {
+  return isDedicatedRateLimitRedis()
+    ? rateRedisAvailable === false && Date.now() - lastRateFailureAt < REDIS_RETRY_COOLDOWN_MS
+    : isWithinFailureCooldown();
 }
 
 export type RateLimitResult = {
@@ -159,6 +252,31 @@ export async function pingRedis(timeoutMs = 2000): Promise<boolean> {
   } catch {
     redisAvailable = false;
     lastRedisFailureAt = Date.now();
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** Readiness probe for the rate-limit Redis (dedicated or queue-backed). Never throws. */
+export async function pingRateLimitRedis(timeoutMs = 2000): Promise<boolean> {
+  if (!isRateLimitRedisConfigured()) return false;
+  if (!isDedicatedRateLimitRedis()) return pingRedis(timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    const redis = await ensureRateLimitReady(timeoutMs);
+    const pong = await Promise.race([
+      redis.ping(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Redis ping timeout')), timeoutMs);
+      }),
+    ]);
+    const ok = pong === 'PONG';
+    rateRedisAvailable = ok;
+    if (!ok) lastRateFailureAt = Date.now();
+    return ok;
+  } catch {
+    markRateRedisFailure();
     return false;
   } finally {
     if (timer) clearTimeout(timer);
@@ -215,12 +333,12 @@ export async function checkRateLimit(
   windowSeconds = 3600
 ): Promise<RateLimitResult> {
   const bucketKey = `rl:${scope}:${key}`;
-  if (!isRedisConfigured() || isWithinFailureCooldown()) {
+  if (!isRateLimitRedisConfigured() || isRateLimitWithinCooldown()) {
     return checkMemoryRateLimit(bucketKey, max, windowSeconds);
   }
 
   try {
-    const redis = await ensureRedisReady(2500);
+    const redis = await ensureRateLimitReady(2500);
     const timeoutOp = new Promise<number>((_, reject) =>
       setTimeout(() => reject(new Error('Redis timeout')), 1500)
     );
@@ -228,15 +346,15 @@ export async function checkRateLimit(
       redis.eval(RATE_LIMIT_LUA, 1, bucketKey, String(max), String(windowSeconds)) as Promise<number>,
       timeoutOp,
     ]);
-    redisAvailable = true;
+    rateRedisAvailable = true;
+    if (!isDedicatedRateLimitRedis()) redisAvailable = true;
     return {
       allowed: current <= max,
       remaining: Math.max(0, max - current),
       ...(current > max ? { reason: 'quota' as const } : {}),
     };
   } catch {
-    redisAvailable = false;
-    lastRedisFailureAt = Date.now();
+    markRateRedisFailure();
     return checkMemoryRateLimit(bucketKey, max, windowSeconds);
   }
 }
@@ -256,7 +374,7 @@ function checkMemoryRateLimit(
   max: number,
   windowSeconds: number
 ): RateLimitResult {
-  if (STRICT_RATE_LIMIT && isRedisConfigured()) {
+  if (STRICT_RATE_LIMIT && isRateLimitRedisConfigured()) {
     // A deployment that configured Redis but cannot reach it fails closed
     // rather than allowing unbounded traffic. When no Redis is configured at
     // all (local/open mode, or a loopback URL on serverless hosting), strict
@@ -291,9 +409,9 @@ export async function refundRateLimit(key: string, scope: string = 'extract'): P
   if (bucket && bucket.count > 0) {
     bucket.count -= 1;
   }
-  if (!isRedisConfigured() || isWithinFailureCooldown()) return;
+  if (!isRateLimitRedisConfigured() || isRateLimitWithinCooldown()) return;
   try {
-    const redis = await ensureRedisReady(1500);
+    const redis = await ensureRateLimitReady(1500);
     await Promise.race([
       redis.eval(REFUND_LUA, 1, bucketKey) as Promise<number>,
       new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 1000)),

@@ -44,12 +44,13 @@ npm run dev       # Starts web app on http://localhost:3000
 
 ## Production Deployment
 
-### Option A - Deploy to Vercel
-`vercel.json` is pre-configured for the `@tokenlift/web` monorepo with `maxDuration: 60` on API routes (Hobby plan cap). Accordingly, set `EXTRACTION_TIMEOUT_MS=50000` on Vercel for the in-process fallback path (and `extractions-store.ts` defaults to `50000` ms when `VERCEL` is set) while relying on the BullMQ worker (`apps/worker`, `EXTRACTION_TIMEOUT_MS=180000`) for long extractions:
+### Option A - Deploy to Vercel (zero-infra, $0)
+`vercel.json` is pre-configured for the `@tokenlift/web` monorepo with `maxDuration: 60` on API routes (Hobby plan cap). On Vercel the extractor runs Chromium in-process via the bundled `@sparticuz/chromium` binary (see `launchBrowser` in `packages/extractor/src/playwright-runner.ts`), route handlers keep the instance alive with `after()` until the extraction settles, and terminal results + screenshots sync back to Supabase so detail pages work across instances. Set `EXTRACTION_TIMEOUT_MS=50000` on Vercel (the store also defaults to `50000` ms when `VERCEL` is set).
 1. Connect the repository in Vercel Dashboard (Root Directory: `.`).
-2. Add optional environment variables (`GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). Without any AI key the app runs deterministic synthesis; set `FREE_LLM_ENABLED=true` only if you explicitly want the free third-party LLM tier.
-3. For full Playwright Chromium extraction on serverless, point `REDIS_URL` to Upstash/Redis and run `apps/worker` on a container host.
+2. Add environment variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `AUTH_SECRET` ≥32 chars, `NEXT_PUBLIC_APP_URL` = your production origin). Without any AI key the app runs deterministic synthesis; set `FREE_LLM_ENABLED=true` only if you explicitly want the free third-party LLM tier.
+3. Rate limiting without Redis uses per-instance in-memory counters (`STRICT_RATE_LIMIT=false`). For cross-instance quotas on the free tier, set `RATE_LIMIT_REDIS_URL` to an Upstash `rediss://…` URL — it is used *only* for rate limiting, never for the job queue. Do **not** set `REDIS_URL` unless a BullMQ worker is actually consuming `extraction-jobs` (jobs would otherwise sit queued forever; unset Redis falls back to in-process extraction). Loopback Redis URLs are ignored on Vercel by design.
 4. To enable scheduled rescans/cleanup on Vercel, set `CRON_SECRET`. `vercel.json` runs `/api/cron/rescan` daily (`0 2 * * *`) and `/api/cron/cleanup` daily (`0 3 * * *`) to stay within Vercel Hobby's daily cron limit (use Vercel Pro or an external scheduler if you want hourly rescans).
+5. Long/heavy extractions that exceed the 60s function cap fail with a timeout and offer a one-click Safe Mode retry (also tried automatically once server-side). For guaranteed long extractions, use Option B's worker with `EXTRACTION_TIMEOUT_MS=180000`.
 
 ### Option B - Self-Host with Docker (Railway / Fly / Render / VPS)
 Includes `apps/web/Dockerfile` (`mcr.microsoft.com/playwright:v1.52.0-noble` with built-in Chromium + SQLite + rootless `pwuser`) and `docker-compose.yml`:

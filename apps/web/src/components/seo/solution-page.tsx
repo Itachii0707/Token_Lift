@@ -134,15 +134,13 @@ export function solutionMetadata(content: SolutionPageContent) {
       description: content.description,
       url: `/${content.slug}`,
       type: 'website' as const,
-      // Page-level openGraph replaces the root one, so reference the root
-      // generated image explicitly or subpages ship without og:image.
-      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: content.title }],
+      // No explicit images: the segment's opengraph-image.tsx supplies a
+      // page-specific card (page-level openGraph would otherwise override it).
     },
     twitter: {
       card: 'summary_large_image' as const,
       title: content.title,
       description: content.description,
-      images: ['/opengraph-image'],
     },
   };
 }

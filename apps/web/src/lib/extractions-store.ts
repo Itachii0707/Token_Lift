@@ -334,7 +334,7 @@ export function listLocalExtractions(userId?: string): LocalExtractionRecord[] {
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-const DEFAULT_REUSE_WINDOW_MS =
+export const DEFAULT_REUSE_WINDOW_MS =
   parsePositiveInt(process.env.REUSE_WINDOW_DAYS, 7, { min: 1, max: 365 }) * 24 * 60 * 60 * 1000;
 
 /**
@@ -436,13 +436,41 @@ function fireExtractionWebhook(userId: string, event: 'extraction.completed' | '
  * hosted detail page can render them cross-instance. Fire-and-forget: local
  * saves stay synchronous and never block on the network.
  */
-function syncDirectExtractionToSupabase(record: LocalExtractionRecord): void {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(record.user_id ?? '')) return;
+const SUPABASE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function syncDirectExtractionToSupabase(
+  record: LocalExtractionRecord,
+  screenshots?: { desktop?: Buffer | null; tablet?: Buffer | null; mobile?: Buffer | null }
+): void {
+  if (!SUPABASE_UUID_RE.test(record.user_id ?? '')) return;
   void import('./supabase/admin')
     .then(async ({ createSupabaseAdminClient }) => {
       const admin = createSupabaseAdminClient();
       if (!admin) return;
       const done = record.status === 'done';
+      // Mirror the worker's storage layout so hosted detail pages can sign
+      // screenshot URLs cross-instance instead of relying on instance-local files.
+      let screenshotPath: string | null = null;
+      let tabletScreenshotPath: string | null = null;
+      const uploads: Array<[string, Buffer | null | undefined]> = [
+        [`${record.user_id}/${record.id}/desktop.png`, screenshots?.desktop],
+        [`${record.user_id}/${record.id}/tablet.png`, screenshots?.tablet],
+        [`${record.user_id}/${record.id}/mobile.png`, screenshots?.mobile],
+      ];
+      for (const [storagePath, buffer] of uploads) {
+        if (!buffer) continue;
+        try {
+          const { error: uploadError } = await admin.storage
+            .from('screenshots')
+            .upload(storagePath, buffer, { contentType: 'image/png', upsert: true });
+          if (!uploadError) {
+            if (storagePath.endsWith('/desktop.png')) screenshotPath = storagePath;
+            if (storagePath.endsWith('/tablet.png')) tabletScreenshotPath = storagePath;
+          }
+        } catch {
+          // Screenshot upload is best-effort; tokens/markdown still sync below.
+        }
+      }
       const { error } = await admin.from('extractions').upsert(
         {
           id: record.id,
@@ -456,12 +484,30 @@ function syncDirectExtractionToSupabase(record: LocalExtractionRecord): void {
           tokens: record.tokens,
           markdown: record.markdown,
           icons: record.icons,
+          screenshot_url: screenshotPath,
+          tablet_screenshot_url: tabletScreenshotPath,
           pages_scanned: record.pages_scanned ?? record.tokens?.meta?.pagesScanned?.length ?? 1,
           is_public: record.is_public ?? false,
         },
         { onConflict: 'id' }
       );
       if (error) console.warn('[DirectExtraction] Supabase sync failed:', error.message);
+    })
+    .catch(() => {});
+}
+
+/** Throttled progress mirror so cross-instance detail pages show real steps, not a stale queued row. */
+const lastProgressSyncAt = new Map<string, number>();
+function syncDirectProgressToSupabase(id: string, userId: string, step: string): void {
+  if (!SUPABASE_UUID_RE.test(userId)) return;
+  const now = Date.now();
+  if (now - (lastProgressSyncAt.get(id) ?? 0) < 2000) return;
+  lastProgressSyncAt.set(id, now);
+  void import('./supabase/admin')
+    .then(async ({ createSupabaseAdminClient }) => {
+      const admin = createSupabaseAdminClient();
+      if (!admin) return;
+      await admin.from('extractions').update({ status: 'running', step }).eq('id', id);
     })
     .catch(() => {});
 }
@@ -555,6 +601,7 @@ export async function runDirectExtraction(
   // mid-run after the response is sent).
   return (async () => {
     const release = await acquireBrowserSlot();
+    let retryInSafeMode = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     try {
       if (abortController.signal.aborted) throw abortController.signal.reason;
@@ -588,6 +635,7 @@ export async function runDirectExtraction(
               live_preview: mergedPreview,
             };
             saveLocalExtraction(updated);
+            syncDirectProgressToSupabase(id, userId, step);
             if (preview) {
               extractionEvents.emit(`progress:${id}`, {
                 extractionId: id,
@@ -639,30 +687,49 @@ export async function runDirectExtraction(
         ...extraPatch,
       };
       saveLocalExtraction(completed);
-      syncDirectExtractionToSupabase(completed);
+      syncDirectExtractionToSupabase(completed, {
+        desktop: result.desktopScreenshot,
+        tablet: result.tabletScreenshot,
+        mobile: result.mobileScreenshot,
+      });
       fireExtractionWebhook(userId, 'extraction.completed', completed);
       pruneStaleLocalExtractions();
     } catch (err) {
-      console.error(`[DirectExtraction] Failed for ${url}:`, err);
-      const current = getLocalExtraction(id) || initialRecord;
       const rawMsg = err instanceof Error ? err.message : '';
-      const errorMsg = /page crashed|target closed|has been closed/i.test(rawMsg)
-        ? 'The target website overloaded the headless browser renderer.'
-        : rawMsg || 'Extraction failed: the website refused connection or timed out.';
-      const failed: LocalExtractionRecord = {
-        ...current,
-        status: 'failed',
-        step: 'Extraction failed',
-        progress: 100,
-        error: errorMsg,
-      };
-      saveLocalExtraction(failed);
-      syncDirectExtractionToSupabase(failed);
-      fireExtractionWebhook(userId, 'extraction.failed', failed);
+      const retryable =
+        /timed out|timeout|browserType\.launch|executable|Chromium distribution|page crashed|target closed|has been closed/i.test(
+          rawMsg
+        );
+      if (!options?.forceSafeMode && retryable) {
+        // One automatic Safe Mode retry (images/WebGL off, shorter hydration
+        // budgets) before surfacing failure — heavy animation-rich pages
+        // regularly exceed rich-mode budgets on serverless instances.
+        retryInSafeMode = true;
+        console.warn(`[DirectExtraction] Retrying in Safe Mode for ${url}:`, rawMsg);
+      } else {
+        console.error(`[DirectExtraction] Failed for ${url}:`, err);
+        const current = getLocalExtraction(id) || initialRecord;
+        const errorMsg = /page crashed|target closed|has been closed/i.test(rawMsg)
+          ? 'The target website overloaded the headless browser renderer.'
+          : rawMsg || 'Extraction failed: the website refused connection or timed out.';
+        const failed: LocalExtractionRecord = {
+          ...current,
+          status: 'failed',
+          step: 'Extraction failed',
+          progress: 100,
+          error: errorMsg,
+        };
+        saveLocalExtraction(failed);
+        syncDirectExtractionToSupabase(failed);
+        fireExtractionWebhook(userId, 'extraction.failed', failed);
+      }
     } finally {
       unregisterExtractionAbort(id);
       if (timer) clearTimeout(timer);
       release();
+    }
+    if (retryInSafeMode) {
+      await runDirectExtraction(id, url, viewports, userId, { ...options, forceSafeMode: true });
     }
   })();
 }

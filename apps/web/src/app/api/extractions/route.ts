@@ -12,6 +12,7 @@ import {
 import { createSupabaseAdminClient, signScreenshotUrl } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import {
+  DEFAULT_REUSE_WINDOW_MS,
   findRecentLocalExtraction,
   listLocalExtractions,
   runDirectExtraction,
@@ -22,6 +23,41 @@ import { signWorkspaceCookieSync } from '@/lib/session-crypto';
 import { generateWorkspaceId, getActiveWorkspaceId } from '@/lib/workspace';
 
 export const maxDuration = 60;
+
+type SupabaseAdmin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
+
+/**
+ * Cross-instance reuse: in-process results are mirrored to Supabase on
+ * completion, so a recent done row for the same user + normalized URL +
+ * viewports can be returned instantly instead of re-extracting.
+ */
+async function findRecentSupabaseExtractionId(
+  admin: SupabaseAdmin,
+  normalizedUrl: string,
+  userId: string,
+  viewports: string[]
+): Promise<string | null> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) return null;
+  const since = new Date(Date.now() - DEFAULT_REUSE_WINDOW_MS).toISOString();
+  const { data } = await admin
+    .from('extractions')
+    .select('id, url, viewports')
+    .eq('user_id', userId)
+    .eq('status', 'done')
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(10);
+  for (const row of data ?? []) {
+    const rowViewports = Array.isArray(row.viewports) ? row.viewports : [];
+    if (viewports.some((v) => !rowViewports.includes(v))) continue;
+    try {
+      if (normalizeExtractionUrl(String(row.url)) === normalizedUrl) return String(row.id);
+    } catch {
+      // Ignore invalid cached URLs
+    }
+  }
+  return null;
+}
 
 /** Map a denied rate-limit result to the right response: strict-mode Redis outage is a 503 misconfiguration, not a user quota. */
 function extractionLimitResponse(rate: RateLimitResult, batch = false) {
@@ -319,6 +355,21 @@ export async function POST(req: Request) {
   }
 
   const admin = createSupabaseAdminClient();
+
+  if (!parsed.data.force && admin) {
+    const reusedRemoteId = await findRecentSupabaseExtractionId(
+      admin,
+      normalizedUrl,
+      userId,
+      parsed.data.viewports
+    );
+    if (reusedRemoteId) {
+      await refundRateLimit(rateKey);
+      return attachWorkspaceCookie(
+        NextResponse.json({ id: reusedRemoteId, status: 'done', reused: true }, { status: 200 })
+      );
+    }
+  }
 
   // If Supabase Admin is not configured or in local direct mode, trigger direct in-process extraction
   if (!admin) {
